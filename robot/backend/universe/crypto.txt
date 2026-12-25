@@ -1,0 +1,41 @@
+# Kripto — Binance USDT çiftleri. Satır: COIN  veya  COIN;Ad  (sembol COIN/USDT olur)
+TRX;TRON
+TON;Toncoin
+DOT;Polkadot
+MATIC;Polygon
+SHIB;Shiba Inu
+LTC;Litecoin
+BCH;Bitcoin Cash
+UNI;Uniswap
+ATOM;Cosmos
+XLM;Stellar
+ETC;Ethereum Classic
+FIL;Filecoin
+NEAR;NEAR
+APT;Aptos
+ARB;Arbitrum
+OP;Optimism
+INJ;Injective
+SUI;Sui
+SEI;Sei
+TIA;Celestia
+AAVE;Aave
+MKR;Maker
+RUNE;THORChain
+ALGO;Algorand
+VET;VeChain
+HBAR;Hedera
+ICP;Internet Computer
+GRT;The Graph
+FET;Fetch.ai
+RENDER;Render
+IMX;Immutable
+SAND;The Sandbox
+MANA;Decentraland
+AXS;Axie Infinity
+EGLD;MultiversX
+FTM;Fantom
+PEPE;Pepe
+WIF;dogwifhat
+BONK;Bonk
+JUP;Jupiter

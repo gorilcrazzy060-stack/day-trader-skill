@@ -1,0 +1,28 @@
+# Render Blueprint (depo kökü). Uygulama robot/ klasöründedir.
+services:
+  - type: web
+    name: global-ai-trading
+    runtime: docker
+    dockerfilePath: ./robot/backend/Dockerfile
+    dockerContext: ./robot/backend
+    healthCheckPath: /v1/terminal/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: gat-db, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DOCSTORE
+        value: sql
+      - key: DATA_MODE
+        value: auto
+      - key: MONITOR_ENABLED
+        value: "true"
+      - key: MONITOR_INTERVAL_SEC
+        value: "300"
+      - key: SEED_DEMO
+        value: "true"
+databases:
+  - name: gat-db
+    databaseName: trading
+    user: trading

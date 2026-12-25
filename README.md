@@ -211,6 +211,7 @@ trader-alerts/      SKILL.md, alerts.py, alerts.example.json
 trader-analyst/     SKILL.md, facts.py, metrics.example.json
 trader-pelosi/      SKILL.md, ptr.py
 tests/              unittest suite + offline fixtures
+robot/              CRAZZYGORİLLA web app: the same 11 agents at a 3D trading desk (paper only)
 ```
 
 MIT. Made by [Jake Schincariol](https://opusjake.ai).

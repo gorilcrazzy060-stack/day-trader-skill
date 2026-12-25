@@ -1,0 +1,10 @@
+numpy>=1.26
+PyJWT>=2.8
+starlette>=0.40
+uvicorn>=0.30
+httpx>=0.27
+tzdata
+scikit-learn>=1.3  # isteğe bağlı: 5 günlük yön modeli (yoksa 'kurulu değil' denir)
+Pillow>=10
+edge-tts>=6.1
+imageio-ffmpeg>=0.5

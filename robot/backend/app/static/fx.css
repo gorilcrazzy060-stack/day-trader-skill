@@ -1,0 +1,48 @@
+/* v0.23 — Canlı terminal efektleri. Hepsi kapatılabilir (üst bardaki ✦ düğmesi) ve "hareketi azalt" ayarına uyar. */
+body.fx-on{--fx-g:34,197,94;--fx-r:244,63,94;--fx-b:45,212,191}
+/* sabit arka plan: yavaş kayan ızgara + köşe parıltısı */
+.fx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;
+  background:radial-gradient(700px 420px at 85% -5%,rgba(var(--fx-b),.10),transparent),radial-gradient(600px 380px at -5% 105%,rgba(76,154,255,.08),transparent),
+  linear-gradient(rgba(120,150,200,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(120,150,200,.05) 1px,transparent 1px) 0 0/44px 44px;
+  animation:fxgrid 40s linear infinite}
+@keyframes fxgrid{to{background-position:0 0,0 0,44px 44px,44px 44px}}
+body:not(.fx-on) .fx-bg,body:not(.fx-on) .fx-scan{display:none}
+.app{position:relative;z-index:1}
+/* çok hafif tarama çizgisi */
+.fx-scan{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.07;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+/* kartlar: cam efekti, üstte akan ışık çizgisi, üzerine gelince yükselme */
+body.fx-on .card,body.fx-on .mh-card,body.fx-on .mh-c,body.fx-on .tile{position:relative;backdrop-filter:blur(6px);transition:transform .18s,box-shadow .18s,border-color .18s}
+body.fx-on .card::before,body.fx-on .mh-card::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--fx-b),.7),transparent);background-size:200% 100%;animation:fxline 6s linear infinite;pointer-events:none}
+@keyframes fxline{from{background-position:200% 0}to{background-position:-200% 0}}
+body.fx-on .mh-c:hover,body.fx-on .tile:hover{transform:translateY(-2px);box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 0 1px rgba(var(--fx-b),.35)}
+/* AL / SAT parıltısı */
+body.fx-on .up,body.fx-on .al{text-shadow:0 0 10px rgba(var(--fx-g),.35)}
+body.fx-on .dn,body.fx-on .sat{text-shadow:0 0 10px rgba(var(--fx-r),.35)}
+/* fiyat yanıp sönmesi */
+@keyframes fxu{0%{background:rgba(var(--fx-g),.45)}100%{background:transparent}}
+@keyframes fxd{0%{background:rgba(var(--fx-r),.45)}100%{background:transparent}}
+.fx-up{animation:fxu .9s ease-out;border-radius:3px}.fx-down{animation:fxd .9s ease-out;border-radius:3px}
+/* yeni mesaj kayarak gelir */
+@keyframes fxin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fx-in{animation:fxin .45s ease-out both}
+/* sayfa geçişi */
+#main.fx-page>*{animation:fxin .35s ease-out both}
+/* canlı noktalar nabız atar */
+body.fx-on .dot,body.fx-on .mh-live,body.fx-on .live-dot{animation:fxpulse 1.8s ease-out infinite}
+@keyframes fxpulse{0%{box-shadow:0 0 0 0 rgba(var(--fx-b),.7)}70%{box-shadow:0 0 0 8px rgba(var(--fx-b),0)}100%{box-shadow:0 0 0 0 rgba(var(--fx-b),0)}}
+/* üst çubuk durum rozeti */
+.fx-chip{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font:11.5px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);white-space:nowrap}
+.fx-chip b{color:var(--text);font-weight:600}.fx-chip .ok{color:#4ade80}
+.fx-chip i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2dd4bf;margin-right:4px;animation:fxpulse 1.8s ease-out infinite}
+body:not(.fx-on) .fx-chip{display:none}
+@media(max-width:1300px){.fx-chip{display:none}}
+body.fx-on .clock{white-space:nowrap}
+/* açılış ekranı */
+#fx-boot{position:fixed;inset:0;z-index:999;background:#060a12;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#fx-boot.out{opacity:0;pointer-events:none}
+#fx-boot .bx{width:min(520px,88vw);font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8fa6c8}
+#fx-boot h2{margin:0 0 14px;font:700 20px system-ui,sans-serif;letter-spacing:2px;color:#e6eaf0}
+#fx-boot .ln{opacity:0;animation:fxin .3s forwards}#fx-boot .ln b{color:#4ade80}
+#fx-boot .pb{height:3px;background:#16213a;border-radius:2px;margin-top:16px;overflow:hidden}#fx-boot .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2dd4bf,#3b82f6);transition:width .25s}
+.fx-tog{font-size:15px;padding:4px 9px}.fx-tog.off{opacity:.5}
+@media(prefers-reduced-motion:reduce){.fx-bg,.fx-scan,#fx-boot{display:none!important}body.fx-on *{animation:none!important;transition:none!important}}
