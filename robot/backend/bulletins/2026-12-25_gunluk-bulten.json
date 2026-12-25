@@ -1,0 +1,73 @@
+{
+ "date": "2026-12-25",
+ "generated": 1798237049.3975787,
+ "sig": "d75171398898",
+ "error": "cdn-nfs.faireconomy.media/ff_calendar_thisweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen; cdn-nfs.faireconomy.media/ff_calendar_nextweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen; cdn-nfs.faireconomy.media/ff_calendar_nextweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen",
+ "demo": false,
+ "summary": "25.12.2026 için takvimde Yüksek/Orta etkili olay bulunamadı. Açıklanan ABD verisi yok ya da sinyaller karışık.",
+ "events": [],
+ "short_plan": [],
+ "plan": [],
+ "long": {
+  "ahead": [],
+  "themes": [
+   "Faiz kararları ve enflasyon (CPI/PCE) orta-uzun vadeli yönü belirler; tek veri değil üç veri birlikte okunur: enflasyon, istihdam, faiz beklentisi.",
+   "Beklenti üstü enflasyon/istihdam: faiz indirimi beklentisi azalır → dolar ve getiri güçlü, altın/hisse/kripto için baskı. Beklenti altı: tersi.",
+   "Uzun vadeli sanal pozisyonlar günlük dalgalanmaya göre değil, haftalık/aylık mum kapanışı ve ardışık 2-3 veri yönüyle güncellenir.",
+   "Büyük merkez bankası toplantısı haftasında pozisyon boyutu küçültülür; veri akışı yoğunsa (haftada 3+ yüksek etkili olay) kaldıraçsız kalınır."
+  ],
+  "bias": "Açıklanan ABD verisi yok ya da sinyaller karışık."
+ },
+ "note": "Bu bülten kural tabanlı bir senaryo özetidir; tahmin ve yatırım tavsiyesi değildir. Hesap sanaldır. Rakamlar ekonomik takvimden alınır, yönler 'beklenti üstü/altı gelirse' senaryosudur.",
+ "trades": [],
+ "crew": {
+  "agents": [
+   {
+    "name": "Takvim Okuyucu",
+    "job": "Ekonomik takvimi tarar, olayları etkiye göre ayırır",
+    "says": "0 olay okudum, 0 tanesi yüksek etkili. Kaynak: takvim alınamadı: cdn-nfs.faireconomy.media/ff_calendar_thisweek.json: URLErro."
+   },
+   {
+    "name": "Beklenti Analisti",
+    "job": "Beklenti/önceki karşılaştırması ve 'üstü/altı gelirse' senaryosu",
+    "says": "Açıklanan ABD verisi yok ya da sinyaller karışık."
+   },
+   {
+    "name": "Risk Bekçisi",
+    "job": "Veri yoğunluğuna göre pozisyon dikkati",
+    "says": "Yüksek etkili olay yok: takvim kaynaklı ek risk görünmüyor."
+   },
+   {
+    "name": "Canlı Bülten Ajanı",
+    "job": "7/24 takvimi izler; veri açıklanınca bülteni ve AL/SAT planını günceller",
+    "says": "Nöbette: takvim her 30 sn'de bir kontrol edilir, değişince bülten yeniden yazılır."
+   }
+  ],
+  "system": [
+   {
+    "k": "Veri modu",
+    "v": "simulated"
+   },
+   {
+    "k": "Terminal Masası",
+    "v": "total: 766 · ready: 766 · live: 0 · loop_ms: 13.8"
+   },
+   {
+    "k": "Canlı Borsa Katı",
+    "v": "msgs: 0 · debates: 0 · reactions: 0 · pulses: 0"
+   },
+   {
+    "k": "Yayın Odası",
+    "v": "msgs: 0 · rules: 0 · rejects: 0 · videos: 0"
+   },
+   {
+    "k": "Takvim önbelleği",
+    "v": "count: 0 · error: cdn-nfs.faireconomy.media/ff_calendar_thisweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen; cdn-nfs.faireconomy.media/ff_calendar_nextweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen; cdn-nfs.faireconomy.media/ff_calendar_nextweek.json: URLError <urlopen error Tunnel connection failed: 403 Forbidden (agen"
+   },
+   {
+    "k": "Bülten döngüsü",
+    "v": "10 dk'da bir veri değişimi kontrol edilir"
+   }
+  ]
+ }
+}

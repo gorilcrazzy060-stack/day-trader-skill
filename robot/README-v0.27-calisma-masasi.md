@@ -38,3 +38,8 @@ Her robotun ekranında kendi sonucu görünür. Duvar ekranı grafiği, planı v
 
 ## Dosyalar
 `services/workdesk.py`, `skills/`, `static/masa3d.js`, `static/masa3d.css`, `static/masa_sahne.js`, `static/vendor/three.min.js`, `tests/test_workdesk.py`
+
+## Her sayfa masaya bağlı
+Menüde yalnız Çalışma Masası, Hesabım ve Ayarlar var. Diğer sayfalar masadaki bir ajana bağlıdır (`app.js` içindeki `DESKG`).
+Ajana dokununca raporu ve sayfaları açılır; sayfanın üstündeki "Masaya dön" masaya geri götürür.
+Yeni sayfa eklerken `DESKG`'de ilgili ajanın listesine yazmak yeterlidir.

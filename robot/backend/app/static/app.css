@@ -681,3 +681,5 @@ button.rcard{border:0;padding:0;background:none;text-align:left;font:inherit;col
 .hb-rest{position:absolute;right:0;top:100%;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:2px;padding:6px;border:1px solid #2b3b58;border-radius:13px;background:#0f1828;box-shadow:0 14px 40px rgba(0,0,0,.6)}.hb-rest[hidden]{display:none}.hb-rest a{display:flex;gap:9px;align-items:center;padding:13px 12px;border-radius:9px;color:#e6edf8;font-weight:600;font-size:14px;text-decoration:none}.hb-rest a:hover{background:#1a2942}.hb-rest a[aria-current]{background:#1a2942;color:var(--yellow)}
 .topbar .clock,.topbar .fx-tog,.topbar .fx-chip,.topbar .brand-sub{display:none}
 @media (min-width:861px){.hb-rest{right:auto;left:320px}}
+.hb-back{display:flex;gap:12px;align-items:center;padding:10px 0 0;color:#93a4be;font-weight:600;font-size:13.5px}.hb-back .btn{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+@media (max-width:860px){.bnav{grid-template-columns:repeat(4,1fr)}}

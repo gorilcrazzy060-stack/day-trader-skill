@@ -80,26 +80,39 @@ async function refreshBadges() {
 }
 
 /* ---------------------------------------------------------------- nav + router */
+/* Menüde 3 başlık var. Diğer bütün sayfalar 3D masadaki bir ajana bağlıdır: [ajan kimliği, ajan adı, sayfaları]. */
 const NAVG = [
-  ["Ana Sayfa", [["#/overview", "🏠", "Özet"], ["#/critical", "⚡", "Kritik Veri"], ["#/bulletin", "📰", "Günlük Bülten"], ["#/ready", "🎓", "Hazırlık Karnesi"]]],
-  ["Piyasalar", [["#/markets", "📊", "Tüm Piyasalar"], ["#/signals", "⚑", "Sinyaller"], ["#/ind", "📉", "İndikatörler"], ["#/screener", "🔎", "Tarayıcı"], ["#/updown", "🎯", "Yön Olasılığı"], ["#/intraday", "⏱", "Gün İçi"], ["#/dip", "🪂", "Dip Avcısı"]]],
-  ["Çalışma Masası", [["#/masa3d", "🖥", "3D Masa"], ["#/daytrader", "🎯", "Day Trader"], ["#/swarm", "🧠", "Ajan Ordusu"], ["#/auto", "🤖", "Otomatik Al/Sat"], ["#/agents", "🤖", "Ajan Masası"], ["#/floor", "🎙", "Borsa Katı"], ["#/desk", "🖥", "Terminal"], ["#/robo3d", "🤖", "3D Robotlar"], ["#/crypto", "₿", "Kripto Robotu"], ["#/co/amd", "◆", "AMD Robotu"], ["#/co/nvda", "◆", "NVIDIA Robotu"]]],
-  ["Haberler", [["#/news", "📰", "Canlı Haberler"], ["#/tv", "📺", "TradingView"], ["#/ai", "✦", "AI Analist"], ["#/context", "🌐", "Küresel Veri"], ["#/global", "◈", "Yarı İletken"], ["#/countries", "🗺", "Ülkeler"], ["#/intel", "✉", "Haber & Analist"], ["#/newsroom", "📡", "Yayın Odası"], ["#/studio", "🎥", "İçerik Stüdyosu"], ["#/dj", "🎧", "DJ Stüdyosu"]]],
-  ["Hesabım", [["#/portfolio", "💼", "Portföy"], ["#/trades", "📈", "Açık İşlemler"], ["#/history", "📒", "Geçmiş"], ["#/backtest", "↻", "Backtest"], ["#/replay", "⏪", "Replay"], ["#/strategies", "🏆", "Stratejiler"]]],
+  ["Çalışma Masası", [["#/masa3d", "🖥", "3D Masa"]]],
+  ["Hesabım", [["#/overview", "🏠", "Özet"], ["#/portfolio", "💼", "Portföy"], ["#/trades", "📈", "Açık İşlemler"], ["#/history", "📒", "Geçmiş"]]],
   ["Ayarlar", [["#/phone", "📱", "Telefona Kur"], ["#/risk", "⛨", "Risk & Kurallar"], ["#/notify", "✆", "Bildirimler"]]],
 ];
-const NAV_IC = { "Ana Sayfa": "🏠", "Piyasalar": "📊", "Çalışma Masası": "🖥", "Haberler": "📰", "Hesabım": "💼", "Ayarlar": "⚙" };
+const DESKG = [
+  ["scanner", "Tarayıcı", [["#/markets", "📊", "Piyasalar"], ["#/screener", "🔎", "Tarama Filtresi"], ["#/signals", "⚑", "Sinyaller"], ["#/dip", "🪂", "Dip Avcısı"]]],
+  ["news", "Haberci", [["#/news", "📰", "Canlı Haberler"], ["#/bulletin", "📰", "Günlük Bülten"], ["#/intel", "✉", "Haber & Analist"], ["#/tv", "📺", "TradingView"]]],
+  ["analyst", "Bilançocu", [["#/co/amd", "◆", "AMD Robotu"], ["#/co/nvda", "◆", "NVIDIA Robotu"], ["#/global", "◈", "Yarı İletken"]]],
+  ["congress", "Kongre Takipçisi", [["#/context", "🌐", "Küresel Veri"], ["#/countries", "🗺", "Ülkeler"]]],
+  ["entry", "Giriş Zamanlayıcı", [["#/daytrader", "🎯", "Day Trader"], ["#/intraday", "⏱", "Gün İçi"], ["#/ind", "📉", "İndikatörler"], ["#/updown", "🎯", "Yön Olasılığı"]]],
+  ["council", "Karar Kurulu", [["#/ai", "✦", "AI Analist"], ["#/swarm", "🧠", "Ajan Ordusu"], ["#/agents", "🤖", "Ajan Masası"], ["#/robo3d", "🤖", "3D Robotlar"]]],
+  ["exit", "Çıkış Planlayıcı", [["#/strategies", "🏆", "Stratejiler"]]],
+  ["timemachine", "Time Machine", [["#/backtest", "↻", "Backtest"], ["#/replay", "⏪", "Replay"]]],
+  ["budget", "Bütçeci", [], ["#/portfolio", "#/overview"]],
+  ["risk", "Risk Müdürü", [["#/ready", "🎓", "Hazırlık Karnesi"]], ["#/risk"]],
+  ["broker", "Emir Masası", [["#/auto", "🤖", "Otomatik Al/Sat"], ["#/crypto", "₿", "Kripto Robotu"], ["#/desk", "🖥", "Terminal"]], ["#/trades"]],
+  ["alerts", "Alarmcı", [["#/critical", "⚡", "Kritik Veri"], ["#/floor", "🎙", "Borsa Katı"], ["#/newsroom", "📡", "Yayın Odası"], ["#/studio", "🎥", "İçerik Stüdyosu"], ["#/dj", "🎧", "DJ Stüdyosu"]], ["#/notify"]],
+];
+const NAV_IC = { "Çalışma Masası": "🖥", "Hesabım": "💼", "Ayarlar": "⚙" };
 const navHit = (r, h) => h === r || h.startsWith(r + "/");
-const navGroup = (h) => (h.startsWith("#/market/") ? NAVG[1] : NAVG.find(([, its]) => its.some((i) => navHit(i[0], h))));
-/* Ana başlığa dokununca o bölümde en son açık kalan sayfa gelir; zaten içindeysen ilk sayfaya döner. */
-const navHref = ([g, its]) => (navGroup(state.route || "")?.[0] === g ? its[0][0] : state.navLast?.[g] || its[0][0]);
+const inGroup = (its, h) => its.some((i) => navHit(i[0], h));
+const deskGroup = (h) => (h.startsWith("#/market/") ? DESKG[0] : DESKG.find((d) => inGroup(d[2], h)));
+const navGroup = (h) => NAVG.find(([, its]) => inGroup(its, h)) || (deskGroup(h) ? NAVG[0] : undefined);
+/* ajanın kendi sayfaları + menüde duran ilgili sayfalar */
+const deskPages = (id) => { const d = DESKG.find((x) => x[0] === id); return d ? [...d[2], ...(d[3] || []).map((r) => NAVG.flatMap((g) => g[1]).find((i) => i[0] === r))] : []; };
+const deskLink = (o) => `<a class="dk-pg" href="${o[0]}"><span class="ic">${o[1]}</span>${esc(o[2])}${o[0] === "#/news" && state.newsUnread ? `<span class="ct">+${state.newsUnread}</span>` : ""}</a>`;
 function renderNav() {
-  const g = navGroup(state.route || ""), it = g?.[1].find((i) => navHit(i[0], state.route));
-  if (it) (state.navLast = state.navLast || {})[g[0]] = it[0];
-  const badge = (n) => (n === "Haberler" && state.newsUnread ? `<span class="ct">+${state.newsUnread}</span>` : "");
-  $("#nav").innerHTML = NAVG.map((x) => `<a class="nav-m ${g === x ? "active" : ""}" ${g === x ? 'aria-current="page"' : ""} href="${navHref(x)}"><span class="ic">${NAV_IC[x[0]]}</span>${esc(x[0])}${badge(x[0])}</a>`).join("") + `<a class="nav-all ${state.route === "#/hub" ? "active" : ""}" href="#/hub">Tüm sayfalarda ara</a>`;
+  const h = state.route || "", g = navGroup(h), a = (x, on) => `class="${on ? "on active" : ""} nav-m" ${on ? 'aria-current="page"' : ""} href="${x}"`;
+  $("#nav").innerHTML = NAVG.map((x) => `<a ${a(x[1][0][0], g === x)}><span class="ic">${NAV_IC[x[0]]}</span>${esc(x[0])}</a>`).join("") + `<a class="nav-all ${h === "#/hub" ? "active" : ""}" href="#/hub">Tüm sayfalarda ara</a>`;
   $("#nav").onclick = (e) => { if (e.target.closest("a")) $("#side").classList.remove("open"); };
-  const bn = $("#bnav"); if (bn) bn.innerHTML = NAVG.slice(0, 5).map((x) => `<a href="${navHref(x)}" class="${g === x ? "on" : ""}" ${g === x ? 'aria-current="page"' : ""}><span class="ic">${NAV_IC[x[0]]}</span>${x[0] === "Çalışma Masası" ? "Masa" : esc(x[0])}</a>`).join("");
+  const bn = $("#bnav"); if (bn) bn.innerHTML = [...NAVG.map((x) => [x[1][0][0], NAV_IC[x[0]], x[0], g === x]), ["#/hub", "🔎", "Ara", h === "#/hub"]].map((x) => `<a href="${x[0]}" class="${x[3] ? "on" : ""}" ${x[3] ? 'aria-current="page"' : ""}><span class="ic">${x[1]}</span>${esc(x[2])}</a>`).join("");
 }
 async function route() {
   const h = decodeURIComponent(state.vh || location.hash || "#/masa3d"); state.route = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
@@ -111,19 +124,21 @@ async function route() {
     await Promise.resolve();
   } catch (e) { main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
-const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
+const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
 /* açık sekme telefonda şeridin dışında kalmasın */
 const hubBarShow = () => { const c = $("#hubbar .hb-chips"), o = c?.querySelector(".on"); if (o) c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; };
 /* ---- Merkez: tek sayfada tüm seçenekler + her seçeneğin ajanı ---- */
 const HUB = { data: null, t: 0 };
-function hubOptions() { const seen = new Set(), out = []; NAVG.forEach(([g, its]) => its.forEach((i) => { if (seen.has(i[0])) return; seen.add(i[0]); out.push({ route: i[0], icon: i[1], name: i[2], group: g }); })); return out; }
+function hubOptions() { return [...NAVG, ...DESKG.map((d) => [d[1], d[2]])].flatMap(([g, its]) => its.map((i) => ({ route: i[0], icon: i[1], name: i[2], group: g }))); }
 function hubKey(r) { const opts = HUB.data?.options || {}; if (opts[r]) return r; const k = Object.keys(opts).find((x) => r.startsWith(x) && x !== "#/overview"); return k || r; }
-/* Bölüm başına en çok 4 sekme; kalanlar "Diğer"in içinde. Açık sayfa "Diğer"dense o da şeritte görünür. */
+/* Üst şerit: masaya bağlı sayfada "Masaya dön" + o ajanın sayfaları; Hesabım ve Ayarlar'da bölümün sekmeleri; masanın kendisinde boş. */
 const TAB_MAX = 4;
 function hubBarHtml() {
-  const cur = state.route || "", its = navGroup(cur)?.[1] || [], on = (o) => navHit(o[0], cur), top = its.length > TAB_MAX + 1 ? its.slice(0, TAB_MAX) : its, rest = its.slice(top.length), act = rest.find(on);
+  const cur = state.route || "", d = deskGroup(cur), its = d ? d[2] : cur === "#/masa3d" ? [] : navGroup(cur)?.[1] || [], on = (o) => navHit(o[0], cur);
+  if (!its.length) return "";
+  const top = its.length > TAB_MAX ? its.slice(0, TAB_MAX) : its, rest = its.slice(top.length), act = rest.find(on);
   const a = (o) => `<a class="hb-c ${on(o) ? "on" : ""}" ${on(o) ? 'aria-current="page"' : ""} href="${o[0]}">${esc(o[2])}</a>`;
-  return `<nav class="hb-row" aria-label="Bölüm sayfaları"><div class="hb-chips">${top.map(a).join("")}${act ? a(act) : ""}</div>${rest.length ? `<button type="button" class="hb-c hb-more" id="hb-more" aria-expanded="false" aria-controls="hb-rest">Diğer ▾</button>` : ""}</nav>${rest.length ? `<div class="hb-rest" id="hb-rest" hidden>${rest.map((o) => `<a href="${o[0]}" ${on(o) ? 'aria-current="page"' : ""}><span class="ic">${o[1]}</span>${esc(o[2])}</a>`).join("")}</div>` : ""}`;
+  return `${d ? `<div class="hb-back"><a class="btn small" href="#/masa3d">← Masaya dön</a><span>${esc(d[1])}</span></div>` : ""}<nav class="hb-row" aria-label="Bölüm sayfaları"><div class="hb-chips">${top.map(a).join("")}${act ? a(act) : ""}</div>${rest.length ? `<button type="button" class="hb-c hb-more" id="hb-more" aria-expanded="false" aria-controls="hb-rest">Diğer ▾</button>` : ""}</nav>${rest.length ? `<div class="hb-rest" id="hb-rest" hidden>${rest.map((o) => `<a href="${o[0]}" ${on(o) ? 'aria-current="page"' : ""}><span class="ic">${o[1]}</span>${esc(o[2])}</a>`).join("")}</div>` : ""}`;
 }
 function hubBarBind() { const m = $("#hb-more"), r = $("#hb-rest"); if (m) m.onclick = () => { r.hidden = !r.hidden; m.setAttribute("aria-expanded", String(!r.hidden)); }; }
 document.addEventListener("click", (e) => { const r = $("#hb-rest"); if (r && !r.hidden && !e.target.closest("#hb-rest,#hb-more")) { r.hidden = true; $("#hb-more").setAttribute("aria-expanded", "false"); } });
