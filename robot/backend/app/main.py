@@ -22,6 +22,15 @@ from app.services import bootstrap
 VERSION = "0.3.0"
 
 
+class FreshStatic(StaticFiles):
+    """Arayüz dosyaları her açılışta sunucuya sorulur (telefonda eski sürüm kalmasın)."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return resp
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # MVP convenience. Use Alembic / migrations/*.sql before production deployments.
@@ -58,7 +67,7 @@ app.include_router(analyst_router, dependencies=[Depends(require_user)])
 
 # v0.3 trading terminal: JSON API + web dashboard
 app.mount("/v1/terminal", build_terminal_api())
-app.mount("/app", StaticFiles(directory=str(Path(__file__).parent / "static"), html=True), name="dashboard")
+app.mount("/app", FreshStatic(directory=str(Path(__file__).parent / "static"), html=True), name="dashboard")
 
 
 @app.get("/", include_in_schema=False)

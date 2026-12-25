@@ -13,7 +13,9 @@ const dt = (ts) => new Date(ts * 1000).toLocaleString("tr-TR", { day: "2-digit",
 const ACT = { BUY: "AL", SELL: "SAT", HOLD: "BEKLE", NO_TRADE: "İŞLEM YOK", EXIT: "ÇIKIŞ" };
 const chip = (a, l) => `<span class="chip ${esc(a)}">${esc(l || ACT[a] || a)}</span>`;
 const mem = {};
-const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { mem[k] = v; } }, del(k) { try { sessionStorage.removeItem(k); } catch { delete mem[k]; } } };
+/* Ana ekrandan açılınca iPhone oturumu her kapanışta siler; kurulu uygulamada giriş, süresi dolana ya da "Çıkış"a kadar telefonda saklanır. */
+const box = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches ? localStorage : sessionStorage; } catch { return null; } })();
+const store = { get(k) { try { return box.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { try { box.setItem(k, v); } catch { mem[k] = v; } }, del(k) { try { box.removeItem(k); } catch { delete mem[k]; } } };
 const go = (h) => { state.vh = h; route(); try { history.pushState(null, "", h); } catch { /* sandboxed */ } };
 window.go = go;
 const state = { token: store.get("gat_token"), user: null, markets: [], overview: null, timer: null, route: "" };
@@ -71,7 +73,7 @@ async function refreshBadges() {
     const o = state.overview = await api("/overview");
     const sim = o.macro && o.macro.data_source === "simulated" || o.data_mode === "simulated";
     $("#top-badges").innerHTML = `<span class="pill paper">PAPER</span>` +
-      (sim ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON VERİSİ</span>` : `<span class="pill live">CANLI VERİ</span>`) +
+      (sim ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON<span class="wd"> VERİSİ</span></span>` : `<span class="pill live">CANLI VERİ</span>`) +
       (o.kill_switch.active ? `<span class="pill kill-on">KILL SWITCH AKTİF</span>` : `<span class="pill kill-off">Kill switch kapalı</span>`) + streamPill();
     renderNav();
   } catch { /* ignore */ }
@@ -79,26 +81,28 @@ async function refreshBadges() {
 
 /* ---------------------------------------------------------------- nav + router */
 const NAVG = [
-  ["Ana", [["#/overview", "🏠", "Ana Sayfa"], ["#/markets", "📊", "Piyasalar"], ["#/signals", "⚑", "Sinyaller (Al/Sat)"], ["#/ind", "📉", "İndikatörler (tümü)"], ["#/screener", "🔎", "Tarayıcı (filtreler)"], ["#/updown", "🎯", "Yön Olasılığı"], ["#/intraday", "⏱", "Gün İçi Zamanlama"], ["#/dip", "🪂", "Dip Avcısı (BIST)"], ["#/replay", "⏪", "Replay (geçmişi oynat)"], ["#/ready", "🎓", "Canlıya Hazırlık Karnesi"]]],
-  ["Ajan Masaları", [["#/masa3d", "🖥", "Çalışma Masası 3D"], ["#/daytrader", "🎯", "Day Trader (ORB + Time Machine)"], ["#/agents", "🤖", "Ajan Masası"], ["#/swarm", "🧠", "Ajan Ordusu (100)"], ["#/robo3d", "🤖", "3D Robot Ordusu"], ["#/floor", "🎙", "Canlı Borsa Katı"], ["#/desk", "🖥", "Terminal Masası"]]],
-  ["Robotlar", [["#/crypto", "₿", "Kripto Robotu"], ["#/auto", "🤖", "Otomatik Al/Sat"], ["#/co/amd", "◆", "AMD Robotu"], ["#/co/nvda", "◆", "NVIDIA Robotu"]]],
-  ["İstihbarat", [["#/bulletin", "📰", "Günlük Bülten (takvim)"], ["#/ai", "✦", "Yapay Zekâ Merkezi (AI Analist)"], ["#/tv", "📺", "TradingView Canlı"], ["#/critical", "⚡", "Kritik Veri (7/24)"], ["#/news", "📰", "Canlı Haberler"], ["#/global", "◈", "Küresel Yarı İletken"], ["#/countries", "🗺", "Dünya Ülkeleri"], ["#/context", "🌐", "Küresel Veri"], ["#/intel", "✉", "Haber & Analist"]]],
-  ["Yayın Stüdyosu", [["#/newsroom", "📡", "Yayın Odası 7/24"], ["#/studio", "🎥", "İçerik Stüdyosu"], ["#/dj", "🎧", "DJ Stüdyosu"]]],
-  ["Varlıklar", [["#/portfolio", "💼", "Portföy (paper)"], ["#/trades", "📈", "Açık işlemler"], ["#/history", "📒", "Geçmiş işlemler"], ["#/backtest", "↻", "Backtest"], ["#/strategies", "🏆", "Strateji Kütüphanesi"]]],
-  ["Ayarlar", [["#/risk", "⛨", "Risk & Kurallar"], ["#/notify", "✆", "Bildirimler"], ["#/phone", "📱", "Telefona Kur"]]],
+  ["Ana Sayfa", [["#/overview", "🏠", "Özet"], ["#/critical", "⚡", "Kritik Veri"], ["#/bulletin", "📰", "Günlük Bülten"], ["#/ready", "🎓", "Hazırlık Karnesi"]]],
+  ["Piyasalar", [["#/markets", "📊", "Tüm Piyasalar"], ["#/signals", "⚑", "Sinyaller"], ["#/ind", "📉", "İndikatörler"], ["#/screener", "🔎", "Tarayıcı"], ["#/updown", "🎯", "Yön Olasılığı"], ["#/intraday", "⏱", "Gün İçi"], ["#/dip", "🪂", "Dip Avcısı"]]],
+  ["Çalışma Masası", [["#/masa3d", "🖥", "3D Masa"], ["#/daytrader", "🎯", "Day Trader"], ["#/swarm", "🧠", "Ajan Ordusu"], ["#/agents", "🤖", "Ajan Masası"], ["#/floor", "🎙", "Borsa Katı"], ["#/desk", "🖥", "Terminal"], ["#/robo3d", "🤖", "3D Robotlar"], ["#/crypto", "₿", "Kripto Robotu"], ["#/auto", "🤖", "Otomatik Al/Sat"], ["#/co/amd", "◆", "AMD Robotu"], ["#/co/nvda", "◆", "NVIDIA Robotu"]]],
+  ["Haberler", [["#/news", "📰", "Canlı Haberler"], ["#/tv", "📺", "TradingView"], ["#/ai", "✦", "AI Analist"], ["#/global", "◈", "Yarı İletken"], ["#/countries", "🗺", "Ülkeler"], ["#/context", "🌐", "Küresel Veri"], ["#/intel", "✉", "Haber & Analist"], ["#/newsroom", "📡", "Yayın Odası"], ["#/studio", "🎥", "İçerik Stüdyosu"], ["#/dj", "🎧", "DJ Stüdyosu"]]],
+  ["Hesabım", [["#/portfolio", "💼", "Portföy"], ["#/trades", "📈", "Açık İşlemler"], ["#/history", "📒", "Geçmiş"], ["#/backtest", "↻", "Backtest"], ["#/replay", "⏪", "Replay"], ["#/strategies", "🏆", "Stratejiler"]]],
+  ["Ayarlar", [["#/phone", "📱", "Telefona Kur"], ["#/risk", "⛨", "Risk & Kurallar"], ["#/notify", "✆", "Bildirimler"]]],
 ];
-const BNAV = [["#/overview", "🏠", "Ana Sayfa"], ["#/markets", "📊", "Piyasalar"], ["#/auto", "🤖", "Robotlar"], ["#/critical", "⚡", "Kritik"], ["#/portfolio", "💼", "Varlıklar"]];
+const NAV_IC = { "Ana Sayfa": "🏠", "Piyasalar": "📊", "Çalışma Masası": "🖥", "Haberler": "📰", "Hesabım": "💼", "Ayarlar": "⚙" };
+const navHit = (r, h) => h === r || h.startsWith(r + "/");
+const navGroup = (h) => (h.startsWith("#/market/") ? NAVG[1] : NAVG.find(([, its]) => its.some((i) => navHit(i[0], h))));
+/* Ana başlığa dokununca o bölümde en son açık kalan sayfa gelir; zaten içindeysen ilk sayfaya döner. */
+const navHref = ([g, its]) => (navGroup(state.route || "")?.[0] === g ? its[0][0] : state.navLast?.[g] || its[0][0]);
 function renderNav() {
-  state.navShut = state.navShut || JSON.parse(store.get("gat_navshut") || "null") || { "Ana": true, "Ajan Masaları": false, "Yayın Stüdyosu": true, "Robotlar": true, "İstihbarat": true, "Varlıklar": true, "Ayarlar": true, Piyasa: true };
-  const link = (i) => `<a class="nav-i ${state.route === i[0] || (i[0] !== "#/overview" && state.route.startsWith(i[0])) ? "active" : ""}" href="${i[0]}"><span style="width:18px;text-align:center">${i[1]}</span>${esc(i[2])}${i[0] === "#/news" && state.newsUnread ? `<span class="ct">+${state.newsUnread}</span>` : ""}</a>`;
-  const open = {}; (state.overview?.markets || []).forEach((m) => (open[m.id] = m.open));
-  $("#nav").innerHTML = `<a class="nav-i ${state.route === "#/hub" ? "active" : ""}" href="#/hub"><span style="width:18px;text-align:center">🧭</span><b>Merkez (tüm seçenekler)</b></a>` + NAVG.map(([g, its]) => `<button class="nav-g ${state.navShut[g] ? "shut" : ""}" data-g="${esc(g)}">${esc(g)}<span class="car">▾</span></button>${state.navShut[g] ? "" : its.map(link).join("")}`).join("")
-    + `<button class="nav-g ${state.navShut.Piyasa ? "shut" : ""}" data-g="Piyasa">Piyasalar (hızlı)<span class="car">▾</span></button>` + (state.navShut.Piyasa ? "" : state.markets.map((m) => `<a class="nav-i ${state.route.startsWith("#/market/" + m.id) ? "active" : ""}" href="#/market/${esc(m.id)}"><span class="dot ${open[m.id] ?? m.status.open ? "on" : ""}"></span>${esc(m.name)}</a>`).join(""));
-  $("#nav").onclick = (e) => { const g = e.target.closest(".nav-g"); if (g) { state.navShut[g.dataset.g] = !state.navShut[g.dataset.g]; store.set("gat_navshut", JSON.stringify(state.navShut)); renderNav(); return; } if (e.target.closest("a")) $("#side").classList.remove("open"); };
-  const bn = $("#bnav"); if (bn) bn.innerHTML = BNAV.map((i) => `<a href="${i[0]}" class="${state.route === i[0] || (i[0] !== "#/overview" && state.route.startsWith(i[0])) || (i[0] === "#/auto" && (state.route.startsWith("#/co/") || state.route.startsWith("#/crypto"))) ? "on" : ""}"><span class="ic">${i[1]}</span>${esc(i[2])}</a>`).join("");
+  const g = navGroup(state.route || ""), it = g?.[1].find((i) => navHit(i[0], state.route));
+  if (it) (state.navLast = state.navLast || {})[g[0]] = it[0];
+  const badge = (n) => (n === "Haberler" && state.newsUnread ? `<span class="ct">+${state.newsUnread}</span>` : "");
+  $("#nav").innerHTML = NAVG.map((x) => `<a class="nav-m ${g === x ? "active" : ""}" ${g === x ? 'aria-current="page"' : ""} href="${navHref(x)}"><span class="ic">${NAV_IC[x[0]]}</span>${esc(x[0])}${badge(x[0])}</a>`).join("") + `<a class="nav-all ${state.route === "#/hub" ? "active" : ""}" href="#/hub">Tüm sayfalarda ara</a>`;
+  $("#nav").onclick = (e) => { if (e.target.closest("a")) $("#side").classList.remove("open"); };
+  const bn = $("#bnav"); if (bn) bn.innerHTML = NAVG.slice(0, 5).map((x) => `<a href="${navHref(x)}" class="${g === x ? "on" : ""}" ${g === x ? 'aria-current="page"' : ""}><span class="ic">${NAV_IC[x[0]]}</span>${x[0] === "Çalışma Masası" ? "Masa" : esc(x[0])}</a>`).join("");
 }
 async function route() {
-  const h = decodeURIComponent(state.vh || location.hash || "#/hub"); state.route = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
+  const h = decodeURIComponent(state.vh || location.hash || "#/masa3d"); state.route = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
   const main = $("#main"); main.innerHTML = `<div class="skeleton"></div>`; main.scrollTop = 0;
   try {
     if (h.startsWith("#/co/")) return await pageCompany(h.split("/")[2]);
@@ -107,18 +111,20 @@ async function route() {
     await Promise.resolve();
   } catch (e) { main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
-const setMain = (html) => { $("#main").innerHTML = (state.route && state.route !== "#/hub" ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); };
+const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
+/* açık sekme telefonda şeridin dışında kalmasın */
+const hubBarShow = () => { const c = $("#hubbar .hb-chips"), o = c?.querySelector(".on"); if (o) c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; };
 /* ---- Merkez: tek sayfada tüm seçenekler + her seçeneğin ajanı ---- */
 const HUB = { data: null, t: 0, open: false };
 function hubOptions() { const seen = new Set(), out = []; NAVG.forEach(([g, its]) => its.forEach((i) => { if (seen.has(i[0])) return; seen.add(i[0]); out.push({ route: i[0], icon: i[1], name: i[2], group: g }); })); return out; }
 function hubKey(r) { const opts = HUB.data?.options || {}; if (opts[r]) return r; const k = Object.keys(opts).find((x) => r.startsWith(x) && x !== "#/overview"); return k || r; }
 function hubBarHtml() {
-  const cur = state.route || "", key = hubKey(cur), a = HUB.data?.options?.[key], opts = hubOptions();
+  const cur = state.route || "", key = hubKey(cur), a = cur === "#/masa3d" ? null : HUB.data?.options?.[key], opts = navGroup(cur)?.[1] || [];
   const strip = a ? `<div class="hb-ag ${a.level}"><span class="hb-n">🤖 <b>${esc(a.agent)}</b> · ${esc(a.role)}</span><span class="hb-s">${esc(a.status)}</span>${a.ideas.length ? `<button class="hb-i" id="hb-i">💡 ${a.ideas.length} geliştirme önerisi ${HUB.open ? "▴" : "▾"}</button>` : `<span class="hb-ok">✔ öneri yok</span>`}</div>${HUB.open && a.ideas.length ? `<div class="hb-ideas">${a.ideas.map((x) => `<div>• ${esc(x)}</div>`).join("")}<div class="dim small">Ajanlar öneri üretir, kodu kendileri değiştirmez; önerileri uygulamak için geliştiriciye (bana) iletin.</div></div>` : ""}` : "";
-  return `<div class="hb-chips"><a class="hb-c hub" href="#/hub">🧭 Merkez</a>${opts.map((o) => `<a class="hb-c ${cur === o.route || (o.route !== "#/overview" && cur.startsWith(o.route)) ? "on" : ""}" href="${o.route}">${o.icon} ${esc(o.name)}</a>`).join("")}</div>${strip}`;
+  return `<nav class="hb-chips" aria-label="Bölüm sayfaları">${opts.map((o) => `<a class="hb-c ${navHit(o[0], cur) ? "on" : ""}" href="${o[0]}">${esc(o[2])}</a>`).join("")}</nav>${strip}`;
 }
-function hubBarBind() { const i = $("#hb-i"); if (i) i.onclick = () => { HUB.open = !HUB.open; const b = $("#hubbar"); if (b) { b.innerHTML = hubBarHtml(); hubBarBind(); } }; hubLoad(); }
-async function hubLoad(force) { if (!state.token || (!force && Date.now() - HUB.t < 30000)) return; HUB.t = Date.now(); try { HUB.data = await api("/hub/agents"); const b = $("#hubbar"); if (b) { b.innerHTML = hubBarHtml(); hubBarBind(); } if ($("#hub-grid")) hubPaint(); } catch { /* sessiz */ } }
+function hubBarBind() { const i = $("#hb-i"); if (i) i.onclick = () => { HUB.open = !HUB.open; const b = $("#hubbar"); if (b) { b.innerHTML = hubBarHtml(); hubBarBind(); hubBarShow(); } }; hubLoad(); }
+async function hubLoad(force) { if (!state.token || (!force && Date.now() - HUB.t < 30000)) return; HUB.t = Date.now(); try { HUB.data = await api("/hub/agents"); const b = $("#hubbar"); if (b) { b.innerHTML = hubBarHtml(); hubBarBind(); hubBarShow(); } if ($("#hub-grid")) hubPaint(); } catch { /* sessiz */ } }
 function hubPaint() {
   const host = $("#hub-grid"); if (!host) return; const q = ($("#hub-q")?.value || "").toLowerCase(), opts = HUB.data?.options || {}, groups = {};
   hubOptions().filter((o) => !q || (o.name + " " + (opts[o.route]?.role || "") + " " + (opts[o.route]?.status || "")).toLowerCase().includes(q)).forEach((o) => (groups[o.group] = groups[o.group] || []).push(o));
@@ -164,7 +170,7 @@ async function pageBulletin() {
 }
 async function pageHub() {
   setMain(`<div class="mh"><div class="mh-top" id="dk-top"><span class="dim">canlı fiyat bekleniyor…</span></div>
-  <div class="mh-hero"><div><h1>🧭 Merkez</h1><p>Tüm seçenekler tek yerde. Karta tıkla, aç; ajan ve önerileri sağda gör.</p></div><div class="mh-stats" id="mh-stats"></div><input id="mh-q" class="mh-q" placeholder="🔎 Seçenek ara…"></div>
+  <div class="mh-hero"><div><h1>🧭 Tüm sayfalar</h1><p>Tüm seçenekler tek yerde. Karta tıkla, aç; ajan ve önerileri sağda gör.</p></div><div class="mh-stats" id="mh-stats"></div><input id="mh-q" class="mh-q" placeholder="🔎 Seçenek ara…"></div>
   <div class="mh-body"><div class="mh-opts" id="mh-opts"><div class="dim" style="padding:20px">ajanlar yükleniyor…</div></div>
   <aside class="mh-side"><div id="dk-side"></div><div class="mh-card"><h3><span class="mh-live"></span>Ajanlar canlı konuşuyor</h3><div id="dk-feed" class="dk-feed"><span class="dim">ajanlar yükleniyor…</span></div></div>
   <div class="mh-card"><h3>🚦 En güçlü sinyaller</h3><div id="dk-sig" class="dk-sig"><span class="dim">yükleniyor…</span></div></div></aside></div></div>`);
@@ -2243,8 +2249,12 @@ const CH = { open: false, hist: [], busy: false };
 const CH_TOOLS = { get_analysis: "analiz", scan_market: "piyasa taraması", verify_signal: "sinyal doğrulama", get_account: "sanal hesap", get_news: "haberler", list_instruments: "enstrüman listesi", propose_trade: "işlem önerisi" };
 function chatInit() {
   if ($("#ch-fab")) return;
-  document.body.insertAdjacentHTML("beforeend", `<button id="ch-fab" class="ch-fab" title="AI asistanla konuş">💬<span>AI</span></button><div id="ch-box" class="ch-box" hidden><div class="ch-h"><b>🤖 AI Asistan</b><span class="small dim">canlı veriyle konuşur · yalnız danışman</span><button class="btn small" id="ch-x">✕</button></div><div id="ch-log" class="ch-log"></div><div class="ch-in"><input id="ch-q" class="inp" maxlength="800" placeholder="Örn: Bugün hangi kripto güçlü? BTC'de AL mantıklı mı?"><button class="btn primary" id="ch-go">Gönder</button></div></div>`);
-  $("#ch-fab").onclick = () => chatToggle(); $("#ch-x").onclick = () => chatToggle(false);
+  document.body.insertAdjacentHTML("beforeend", `<button id="ch-fab" class="ch-fab" title="Yardımcılar" aria-label="Yardımcılar" aria-expanded="false">💬<span>AI</span></button><div id="ch-menu" class="ch-menu" hidden><button type="button" data-a="chat">AI asistanla konuş</button><button type="button" data-a="brief">Günlük sunum</button><button type="button" data-a="dock"></button></div><div id="ch-box" class="ch-box" hidden><div class="ch-h"><b>🤖 AI Asistan</b><span class="small dim">canlı veriyle konuşur · yalnız danışman</span><button class="btn small" id="ch-x">✕</button></div><div id="ch-log" class="ch-log"></div><div class="ch-in"><input id="ch-q" class="inp" maxlength="800" placeholder="Örn: Bugün hangi kripto güçlü? BTC'de AL mantıklı mı?"><button class="btn primary" id="ch-go">Gönder</button></div></div>`);
+  const mn = $("#ch-menu"), dk = () => document.body.classList.contains("dock-on"), show = (v) => { mn.hidden = !v; $("#ch-fab").setAttribute("aria-expanded", String(v)); mn.querySelector('[data-a="dock"]').textContent = dk() ? "Canlı akışı gizle" : "Canlı akışı göster"; };
+  document.body.classList.toggle("dock-on", store.get("gat_dock") === "1");
+  $("#ch-fab").onclick = () => (CH.open ? chatToggle(false) : show(mn.hidden));
+  mn.onclick = (e) => { const a = e.target.closest("button")?.dataset.a; if (!a) return; show(false); if (a === "chat") chatToggle(true); else if (a === "brief") briefToggle(true); else { document.body.classList.toggle("dock-on"); store.set("gat_dock", dk() ? "1" : "0"); } };
+  document.addEventListener("click", (e) => { if (!mn.hidden && !e.target.closest("#ch-menu,#ch-fab")) show(false); }); $("#ch-x").onclick = () => chatToggle(false);
   $("#ch-go").onclick = chatSend; $("#ch-q").onkeydown = (e) => { if (e.key === "Enter") chatSend(); };
   chatPaint();
 }
@@ -2399,15 +2409,14 @@ async function pagePhone() {
   const j = await fetch((typeof API !== "undefined" ? API : "/v1/terminal") + "/phone-info").then((r) => r.json()).catch(() => ({ urls: [] }));
   const here = location.origin + "/app/", lan = !/^(localhost|127\.)/.test(location.hostname);
   setMain(`<div class="page-head"><div><h2>Telefona Kur</h2><div class="muted">Uygulama telefonda tarayıcıdan açılır ve ana ekrana eklenince normal uygulama gibi çalışır</div></div></div>
-  <div class="card"><h3>1 · Aynı Wi-Fi'den aç (en kolay)</h3>
+  <div class="card"><h3>1 · Laptop olmadan, her yerden</h3>${location.protocol === "https:" ? `<div class="small">Uygulama şu an internetteki adresinden açık: <b>${esc(here)}</b>. Laptop gerekmez; 2. adıma geç.</div>` : `<div class="small">Uygulamanın internette bir adresi olmalı. <a href="https://render.com/deploy?repo=https://github.com/gorilcrazzy060-stack/day-trader-skill/tree/claude/vigilant-bohr-umu0id" target="_blank" rel="noopener"><b>Render'da ücretsiz yayınla</b></a>: hesap aç, onayla, birkaç dakika bekle. Sana verilen adresin sonuna <b>/app/</b> ekleyip Safari'de aç.</div>`}
+   <div class="small dim" style="margin-top:6px">Ücretsiz planda 15 dakika kullanılmayınca uyur, ilk açılış yaklaşık 1 dakika sürer ve uyurken tarama yapmaz. Ücretsiz veritabanının süresi 30 günde dolar.</div></div>
+  <div class="card" style="margin-top:12px"><h3>2 · Ana ekrana ekle (uygulama gibi)</h3>
+   <div class="small"><b>iPhone (Safari):</b> Paylaş düğmesi → <b>Ana Ekrana Ekle</b> → <b>Ekle</b>. Artık ana ekrandaki simgeden tam ekran açılır.<br><b>Android (Chrome):</b> ⋮ menü → <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b>.</div></div>
+  <details class="card" style="margin-top:12px"><summary>Yedek yol: bilgisayar açıkken aynı Wi-Fi'den</summary>
    <ol class="small"><li>Bilgisayarda <b>BASLAT-WINDOWS.bat telefon</b> ile başlatın (Mac/Linux: <b>./baslat.sh telefon</b>). Güvenlik duvarı sorarsa "Özel ağlara izin ver".</li><li>Telefon aynı Wi-Fi'de olsun; tarayıcıya bu adresi yazın:</li></ol>
    ${(j.urls || []).map((u, n) => `<div style="font-size:18px;margin:6px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b><a href="${esc(u)}">${esc(u)}</a></b>${n === 0 ? '<span class="bdg on">büyük olasılıkla bu</span>' : ""}<button class="btn small" data-cp="${esc(u)}">Kopyala</button></div>`).join("") || `<div class="dim">Adres bulunamadı. Bilgisayarda <b>ipconfig</b> ile IPv4 adresini bulup <b>http://ADRES:8000/app/</b> yazın.</div>`}
-   <div class="small dim">${lan ? "Şu an zaten ağ adresinden açıksınız." : "Şu an bu bilgisayardan (localhost) açıksınız; yukarıdaki adres telefon içindir."} Bilgisayar kapalı/uykudaysa uygulama da durur.</div></div>
-  <div class="card" style="margin-top:12px"><h3>2 · Ana ekrana ekle (uygulama gibi)</h3>
-   <div class="small"><b>iPhone (Safari):</b> Paylaş ▢↑ → <b>Ana Ekrana Ekle</b>.<br><b>Android (Chrome):</b> ⋮ menü → <b>Uygulamayı yükle</b> / <b>Ana ekrana ekle</b>.</div></div>
-  <div class="card" style="margin-top:12px"><h3>3 · Her yerden, 7/24 (bilgisayar açık kalmadan)</h3>
-   <div class="small">Projede <b>render.yaml</b> ve <b>DEPLOY-RENDER.md</b> hazır: Render'a yükleyince HTTPS adresi alırsınız, telefondan her yerden açılır. Ücretsiz planlar uykuya geçebilir; 7/24 tarama için ücretli (her zaman açık) plan gerekir. Anahtarları (.env değerleri) Render "Environment" bölümüne yazın, kod içine değil.</div></div>
-  <div class="small dim" style="margin-top:8px">Telefonda açılmazsa: (1) ikisi de aynı Wi-Fi'de mi, (2) bat dosyasını <b>telefon</b> ile başlattın mı, (3) Windows güvenlik duvarı sorusuna "Özel ağlara izin ver" dedin mi, (4) başka adres dene (listede birden fazla olabilir). Uygulama güncellenince telefon sayfayı otomatik tazeler; kilitten dönünce veriler hemen yenilenir.</div>
+   <div class="small dim">${lan ? "Şu an zaten ağ adresinden açıksınız." : "Şu an bu bilgisayardan (localhost) açıksınız; yukarıdaki adres telefon içindir."} Bilgisayar kapalı/uykudaysa uygulama da durur.</div><div class="small dim" style="margin-top:8px">Telefonda açılmazsa: (1) ikisi de aynı Wi-Fi'de mi, (2) bat dosyasını <b>telefon</b> ile başlattın mı, (3) Windows güvenlik duvarı sorusuna "Özel ağlara izin ver" dedin mi, (4) başka adres dene (listede birden fazla olabilir). Uygulama güncellenince telefon sayfayı otomatik tazeler; kilitten dönünce veriler hemen yenilenir.</div></details>
   <div class="small dim" style="margin-top:8px">Güvenlik: adresi yalnızca kendi ağınızda kullanın; internete açacaksanız güçlü şifre ve HTTPS (Render) kullanın. Uygulama yalnızca paper işlem yapar.</div>`);
   document.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));
 }
