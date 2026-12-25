@@ -60,7 +60,7 @@ function m3Wall() {
 /* ---------- panel ---------- */
 const m3Badge = (st) => `<span class="m3-st" style="--c:${M3_COL[st]}">${M3_ST[st]}</span>`;
 function m3Rail() {
-  const h = $("#m3-rail"); if (!h) return;
+  const h = $("#m3-rail"); if (!h) return; h.hidden = !(M3.pick || M3.busy || !M3.eng); /* yalnız birleştirirken, çalışırken ya da 3D yokken gerekli */
   h.innerHTML = M3.ros.agents.map((a, i) => { const st = m3Stat(a.id); return `<button type="button" class="m3-step ${M3.sel === a.id ? "sel" : ""} ${st === "work" ? "work" : ""} ${M3.pick?.includes(a.id) ? "pick" : ""}" data-id="${a.id}" style="--c:${M3_COL[st]};--t:${m3Team(a.team).color}" title="${esc(a.role)}"><i>${i + 1}</i><span>${esc(a.name)}</span></button>`; }).join("");
 }
 function m3Side() {

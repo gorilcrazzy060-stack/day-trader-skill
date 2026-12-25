@@ -677,3 +677,7 @@ button.rcard{border:0;padding:0;background:none;text-align:left;font:inherit;col
   .ch-fab{width:48px;height:48px;bottom:calc(76px + env(safe-area-inset-bottom))}.ch-menu{bottom:calc(132px + env(safe-area-inset-bottom))}.ch-box{bottom:calc(70px + env(safe-area-inset-bottom));height:min(560px,70vh);height:min(560px,70dvh)}.hdock{right:70px;bottom:calc(72px + env(safe-area-inset-bottom))}
   .main input,.main select,.main textarea,.login input,.ch-box input{font-size:16px} /* iPhone alanlara dokununca sayfayı büyütmesin */
 }
+.hubbar{position:sticky}.hb-row{display:flex;align-items:stretch}.hb-chips{min-width:0}.hb-more{cursor:pointer;font-family:inherit}.hb-more[aria-expanded=true]{color:#fff}
+.hb-rest{position:absolute;right:0;top:100%;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));gap:2px;padding:6px;border:1px solid #2b3b58;border-radius:13px;background:#0f1828;box-shadow:0 14px 40px rgba(0,0,0,.6)}.hb-rest[hidden]{display:none}.hb-rest a{display:flex;gap:9px;align-items:center;padding:13px 12px;border-radius:9px;color:#e6edf8;font-weight:600;font-size:14px;text-decoration:none}.hb-rest a:hover{background:#1a2942}.hb-rest a[aria-current]{background:#1a2942;color:var(--yellow)}
+.topbar .clock,.topbar .fx-tog,.topbar .fx-chip,.topbar .brand-sub{display:none}
+@media (min-width:861px){.hb-rest{right:auto;left:320px}}
