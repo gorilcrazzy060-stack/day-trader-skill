@@ -9,6 +9,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 TOKEN_RE = re.compile(r"\d{6,12}:[A-Za-z0-9_-]{30,60}")
 WANT = {"trades": True, "summary": True, "signals": True, "news": True}
@@ -64,9 +65,17 @@ def _why(code: int, desc: str) -> str:
     return "Telegram isteği kabul etmedi."
 
 
-def call(method: str, token: str | None = None, timeout: int = 12, **params):
+def _form(params: dict, file: tuple[str, str, str, bytes]) -> tuple[bytes, str]:
+    b, (field, name, kind, data) = uuid.uuid4().hex, file
+    head = "".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in params.items())
+    head += f'--{b}\r\nContent-Disposition: form-data; name="{field}"; filename="{name}"\r\nContent-Type: {kind}\r\n\r\n'
+    return head.encode() + data + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}"
+
+
+def call(method: str, token: str | None = None, timeout: int = 12, file: tuple | None = None, **params):
     base = os.environ.get("TELEGRAM_API_BASE", "").strip() or "https://api.telegram.org"
-    req = urllib.request.Request(f"{base}/bot{token or creds()[0]}/{method}", data=urllib.parse.urlencode(params).encode(), headers={"User-Agent": "GlobalAITrading"})
+    body, kind = _form(params, file) if file else (urllib.parse.urlencode(params).encode(), "application/x-www-form-urlencoded")
+    req = urllib.request.Request(f"{base}/bot{token or creds()[0]}/{method}", data=body, headers={"User-Agent": "GlobalAITrading", "Content-Type": kind})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (sabit https adresi)
             d = json.loads(r.read(4_000_000))

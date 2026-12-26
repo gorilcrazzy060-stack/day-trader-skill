@@ -32,7 +32,14 @@ const SW_AG = (() => {
   return raw.map((r, i) => ({ r, i })).sort((a, b) => a.r[0] - b.r[0] || a.i - b.i).map(({ r }, i) => ({ id: i + 1, l: r[0], g: r[1], name: r[2] }));
 })();
 
-const SW = { live: {}, army: null, sel: 0, q: "", fm: "Tümü", fl: "Tümü", raf: 0, lc: 0, say: {} };
+const SW = { live: {}, army: null, sel: 0, q: "", fm: "Tümü", fl: "Tümü", raf: 0, lc: 0, say: {}, tg: {} };
+/* satırdaki piyasanın resmini kanala yollar; liste 10 sn'de bir yenilendiği için düğmenin durumu SW.tg'de durur */
+async function swSend(k) {
+  if (SW.tg[k]) return; const put = (t) => { SW.tg[k] = t; const b = document.querySelector(`[data-tg="${k}"]`); if (b) { b.disabled = !!t; b.textContent = t || "Telegram'a resim gönder"; } };
+  put("Resim hazırlanıyor…");
+  try { await api("/notify/telegram/market", { method: "POST", body: { name: k } }); put("Gönderildi ✓"); toast(k + " resmi Telegram'a gitti", "ok"); setTimeout(() => put(""), 6000); }
+  catch (e) { put(""); toast(e.message, "bad"); }
+}
 const swTk = (r) => r && r.agents.find((a) => a.id === "taker");
 function swVerdict(r) {
   if (!r) return { t: "veri yok", c: "#807c6f" };
@@ -68,7 +75,7 @@ function swPaintPlan() {
 function swPaintLive() {
   const b = $("#sw-live"); if (!b) return;
   b.innerHTML = SW_MK.map((m, i) => { const r = SW.live[m.k], v = swVerdict(r);
-    return `<div class="sw-row ${i === SW.sel ? "on" : ""}" data-i="${i}"><span class="sw-dot" style="background:${m.c}"></span><b>${m.k}</b><span class="dim small">${esc(m.s)}${r ? " · " + price(r.price) : ""}</span><span class="sw-v" style="color:${v.c}">${esc(v.t)}</span></div>`; }).join("");
+    return `<div class="sw-row ${i === SW.sel ? "on" : ""}" data-i="${i}"><span class="sw-dot" style="background:${m.c}"></span><b>${m.k}</b><span class="dim small">${esc(m.s)}${r ? " · " + price(r.price) : ""}</span><span class="sw-v" style="color:${v.c}">${esc(v.t)}</span><button type="button" class="btn sw-tg" data-tg="${m.k}" ${SW.tg[m.k] ? "disabled" : ""}>${SW.tg[m.k] || "Telegram'a resim gönder"}</button></div>`; }).join("");
   const sim = Object.values(SW.live).some((r) => r && r.simulated), none = Object.values(SW.live).every((r) => !r);
   const w = $("#sw-warn"); if (w) w.innerHTML = none ? `<div class="banner sim">Canlı karar verisi alınamadı. Sunucu çalışıyor mu kontrol et.</div>` : sim ? `<div class="banner sim">Veri SİMÜLASYON: gerçek piyasa sonucu değildir.</div>` : "";
 }
@@ -141,7 +148,7 @@ function pageSwarm() {
   $("#sw-q").oninput = (e) => { SW.q = e.target.value; swPaintRoster(); };
   $("#sw-fm").onchange = (e) => { SW.fm = e.target.value; swPaintRoster(); };
   $("#sw-fl").onchange = (e) => { SW.fl = e.target.value; swPaintRoster(); };
-  $("#sw-live").onclick = (e) => { const r = e.target.closest(".sw-row"); if (r) { SW.sel = +r.dataset.i; swPaintLive(); swPaintChain(); swPaintPlan(); rxLoad(); } };
+  $("#sw-live").onclick = (e) => { const g = e.target.closest("[data-tg]"); if (g) return swSend(g.dataset.tg); const r = e.target.closest(".sw-row"); if (r) { SW.sel = +r.dataset.i; swPaintLive(); swPaintChain(); swPaintPlan(); rxLoad(); } };
   $("#sw-voice").onclick = () => VOICE.toggle();
   $("#sw-min").onclick = () => { SW.lc = SW.lc ? 0 : 1; $("#sw-livebar").classList.toggle("min", !!SW.lc); $("#sw-min").textContent = SW.lc ? "▼ Aç" : "▲ Küçült"; };
   swPaintLive(); swPaintChain(); swPaintPlan(); swPaintRoster(); swReactor(); swRefresh(); flEmbed(); rxMount();

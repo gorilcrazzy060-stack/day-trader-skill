@@ -252,6 +252,20 @@ def notify_tg_unlink(ctx):
     return _tg(lambda L: L.unlink())
 
 
+@route("POST", "/notify/telegram/market")
+def notify_tg_market(ctx):
+    """Ajan Ordusu listesindeki bir piyasanın resmini ve bilgisini kanala gönderir."""
+    from app.services import market_card, telegram_link
+    try:
+        return market_card.send(str(ctx.body.get("name", "")))
+    except telegram_link.TgError as e:
+        raise ApiError(400, str(e))
+    except ValueError as e:
+        raise ApiError(400, str(e)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(503, "Bu piyasanın fiyatı şu an alınamadı, birazdan tekrar dene") from exc
+
+
 @route("GET", "/notify/telegram-id")
 def notify_tg_id(ctx):
     """Bota Telegram'da /start yazdıktan sonra sohbet numaranı bulur (token .env'den okunur)."""

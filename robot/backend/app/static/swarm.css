@@ -45,3 +45,4 @@
 .sw-say{margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.35}
 .sw-say:empty{display:none}
 @media(max-width:900px){.sw-live{top:0;margin:-14px -14px 12px;padding:8px 14px 6px}.sw-live .fl-feed{height:140px}}
+.sw-row{flex-wrap:wrap}.sw-row .sw-tg{flex:1 0 100%;min-height:44px;margin-top:4px}
