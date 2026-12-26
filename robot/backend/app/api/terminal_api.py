@@ -76,7 +76,7 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 @route("GET", "/health", auth=False)
 def health(ctx):
     from app.services import econ_alert, goril_spiker, keep_awake
-    return {"goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"]}}
+    return {"goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"], "tufe_rate": (econ_alert._tf["last"] or {}).get("year"), "tufe_next": "-".join(map(str, econ_alert._tf["next"]))}}
 
 
 def _feed() -> dict:

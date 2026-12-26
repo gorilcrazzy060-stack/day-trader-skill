@@ -1,6 +1,6 @@
 """Fed faizi ve önemli ekonomik veriler: Telegram'a önceden haber, açıklanınca sonuç.
 Saat, beklenti ve önceki değer ekonomik takvimden gelir; takvim açıklanan değeri vermez. Sonuç bu yüzden yalnız resmî kaynaktan okunur:
-Fed kararı federalreserve.gov, Türkiye kararı ve toplantı günleri tcmb.gov.tr, enflasyon ve istihdam ABD istatistik kurumu (BLS). Kaynağı okunamayan sonuç yazılmaz, tahmin edilmez."""
+Fed kararı federalreserve.gov, Türkiye kararı ve toplantı günleri tcmb.gov.tr, Türkiye enflasyonu TÜİK, ABD enflasyon ve istihdam ABD istatistik kurumu (BLS). Kaynağı okunamayan sonuç yazılmaz, tahmin edilmez."""
 from __future__ import annotations
 
 import html
@@ -26,9 +26,10 @@ PPK = TCMB + "/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Polit
 DUY = TCMB + "/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/basin/{}/duy{}"
 AYLAR = ("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık")
 PPK_2027 = ((1, 21), (3, 18), (4, 22), (6, 10), (7, 22), (9, 16), (10, 21), (12, 16))     # resmî takvim; karar saat 14.00'te yayımlanır
+TUIK = "https://veriportali.tuik.gov.tr"
 FED_NAMES = ("federal funds rate", "fomc statement")
 NAMES = [("federal funds rate", "Fed faiz kararı"), ("fomc statement", "Fed karar metni"), ("fomc economic projections", "Fed ekonomik tahminleri"), ("fomc meeting minutes", "Fed toplantı tutanakları"),
-         ("fed chair", "Fed başkanı konuşuyor"), ("core cpi m/m", "Çekirdek enflasyon (aylık)"), ("core cpi y/y", "Çekirdek enflasyon (yıllık)"), ("cpi m/m", "Enflasyon (aylık)"), ("cpi y/y", "Enflasyon (yıllık)"),
+         ("fed chair", "Fed başkanı konuşuyor"), ("core cpi m/m", "Çekirdek enflasyon (aylık)"), ("core cpi y/y", "Çekirdek enflasyon (yıllık)"), ("turkish cpi", "Türkiye enflasyonu (TÜFE)"), ("cpi m/m", "Enflasyon (aylık)"), ("cpi y/y", "Enflasyon (yıllık)"),
          ("adp non-farm", "Özel sektör istihdamı (ADP)"), ("non-farm employment change", "Tarım dışı istihdam"), ("average hourly earnings", "Ortalama saatlik kazanç (aylık)"), ("unemployment rate", "İşsizlik oranı"),
          ("unemployment claims", "Haftalık işsizlik başvuruları"), ("core pce price index", "Fed'in izlediği enflasyon (çekirdek PCE)"), ("core ppi", "Çekirdek üretici fiyatları (aylık)"), ("ppi m/m", "Üretici fiyatları (aylık)"),
          ("gdp price index", "Büyüme verisinin fiyat endeksi"), ("gdp", "Ekonomik büyüme"), ("ism manufacturing pmi", "Sanayi endeksi (ISM)"), ("ism services pmi", "Hizmet endeksi (ISM)"), ("core retail sales", "Çekirdek perakende satışlar"),
@@ -42,6 +43,7 @@ _FRAC = r"(\d+(?:\.\d+)?(?:-\d/\d)?|\d/\d)"
 _tries: dict[str, int] = {}
 _fed_at = 0.0
 _tc = {"at": 0.0, "day": None, "meet": {2027: [(2027, *d) for d in PPK_2027]}, "rate": "", "skip": set()}
+_tf = {"at": 0.0, "day": None, "next": (2027, 1, 4), "last": None}       # sıradaki günü her bülten kendisi yazar
 src: dict[str, str] = {}                       # kaynakların son durumu (sağlık sayfasında görünür)
 _th: threading.Thread | None = None
 
@@ -82,8 +84,9 @@ def groups(rows: list[dict]) -> list[dict]:
         g["fed"] = any(is_fed(e) for e in g["items"])
         g["items"].sort(key=lambda e: not is_fed(e))
         g["tcmb"] = any(e.get("tcmb") for e in g["items"])
+        g["tufe"] = any(e.get("tufe") for e in g["items"])
         g["title"] = name(g["items"][0]["title"])
-        g["result"] = g["fed"] or g["tcmb"] or any(_series(e) for e in g["items"])
+        g["result"] = g["fed"] or g["tcmb"] or g["tufe"] or any(_series(e) for e in g["items"])
     return sorted(out.values(), key=lambda g: g["ts"])
 
 
@@ -111,7 +114,7 @@ def when(ts: float, now: float) -> str:
 
 
 def _line(e: dict) -> str:
-    return f"• {name(e['title'])}" + (f": şu an {val(e['previous'])}" if e.get("tcmb") and e["previous"] else f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
+    return f"• {name(e['title'])}" + (f": {e['now']}" if e.get("now") else f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
 
 
 def pre_text(g: dict, now: float) -> str:
@@ -234,11 +237,11 @@ def tcmb_events(now: float) -> list[dict]:
     """Sıradaki Kurul toplantısı (ve az önce yapılmış olan). Beklenti yazılmaz: resmî bir beklenti kaynağı yok."""
     ts = sorted(datetime(*d, 14, tzinfo=_tz()).timestamp() for ds in _tc["meet"].values() for d in ds)
     past, nxt = [t for t in ts if 0 <= now - t < 4 * 3600], [t for t in ts if t > now][:1]
-    return [{"ts": t, "title": "One-Week Repo Rate", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": _tc["rate"], "actual": "", "tcmb": True} for t in past + nxt]
+    return [{"ts": t, "title": "One-Week Repo Rate", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": "", "actual": "", "tcmb": True, "now": f"şu an {val(_tc['rate'])}" if _tc["rate"] else ""} for t in past + nxt]
 
 
 def rows(now: float) -> list[dict]:
-    return [e for e in ev.events()["events"] if e["country"] != "TRY" or ev.category(e["title"])[0] != "rate"] + tcmb_events(now)
+    return [e for e in ev.events()["events"] if e["country"] != "TRY"] + tcmb_events(now) + tufe_events(now)
 
 
 def tcmb_refresh(now: float) -> None:
@@ -284,6 +287,76 @@ def tcmb_text(d: dict) -> str:
     p = lambda v: "%" + f"{v:g}".replace(".", ",")  # noqa: E731
     out = ["🏦 Merkez Bankası faizi " + head, "🇹🇷 Türkiye", "", f"Politika faizi: {p(r['new'])}"] + ([f"Önceki: {p(r['old'])}"] if bp else [])
     return "\n".join([*out, "", "Kaynak: TCMB", "", SIGN])
+
+
+# ------------------------------------------------------------------ Türkiye enflasyonu (TÜİK)
+def _api(path: str):
+    return json.loads(_get(f"{TUIK}/api/tr/{path}"))["data"]
+
+
+def _yuzde(v: float) -> str:
+    return ("-" if v < 0 else "") + "%" + tr(abs(v))
+
+
+def tufe_bulletin(no: str) -> dict:
+    """TÜİK bülteni: yıllık ve aylık oran, dönem, açıklanma günü, sonraki bültenin günü. Kalıba uymayan oran None kalır."""
+    d = _api("press/" + no)
+    t = _text(d["content"])
+    m = re.search(r"TÜFE\) yıllık %(\d+(?:,\d+)?) (arttı|azaldı), aylık %(\d+(?:,\d+)?) (arttı|azaldı)", t)
+    y, a = ((float(m.group(i).replace(",", ".")) * (1 if m.group(i + 1) == "arttı" else -1)) for i in (1, 3)) if m else (None, None)
+    n = re.search(r"sonraki haber bülteninin yayımlanma tarihi:?(.{0,30})", t)
+    old = next((p["url"].rsplit("/", 1)[1] for p in d.get("previousPresses") or []), None)
+    return {"no": no, "period": d["period"], "date": d["date"][:10], "year": y, "month": a, "next": _gun(n.group(1)) if n else None, "old": old, "link": f"{TUIK}/tr/press/{no}"}
+
+
+def tufe_no() -> str:
+    """Son TÜFE bülteninin numarası: yeni yayımlananlar listesinden, orada yoksa gösterge sayfasından."""
+    T = "Tüketici Fiyat Endeksi"
+    got = [p["url"] for p in _api("press/latest") if p["name"].strip() == T and "/press/" in p["url"]] or [p["pressUrl"] for p in _api("indicators") if p["title"].strip() == T]
+    return got[0].rsplit("/", 1)[1]
+
+
+def tufe_events(now: float) -> list[dict]:
+    t, b = datetime(*_tf["next"], 10, tzinfo=_tz()).timestamp(), _tf["last"]
+    if now - t > 4 * 3600:
+        return []
+    return [{"ts": t, "title": "Turkish CPI", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": "", "actual": "", "tufe": True,
+             "now": f"{b['period']} yıllık {_yuzde(b['year'])}, aylık {_yuzde(b['month'])}" if b and b["year"] is not None else ""}]
+
+
+def tufe_text(b: dict, old: dict | None) -> str:
+    if b["year"] is None:
+        return "\n".join(["📢 Türkiye enflasyonu açıklandı", "", "TÜİK bülteni: " + b["link"], "", SIGN])
+    o = old if old and old["year"] is not None else None
+    was = lambda k: f" (önceki {_yuzde(o[k])})" if o else ""  # noqa: E731
+    out = ["📢 Türkiye enflasyonu açıklandı", f"🇹🇷 {b['period']}, TÜFE", "", f"Yıllık: {_yuzde(b['year'])}{was('year')}", f"Aylık: {_yuzde(b['month'])}{was('month')}"]
+    if o:
+        out += ["", "Yıllık enflasyon " + ("yükseldi." if b["year"] > o["year"] else "düştü." if b["year"] < o["year"] else "değişmedi.")]
+    return "\n".join([*out, "", "Kaynak: TÜİK", "", SIGN])
+
+
+def _tufe(gs: list[dict], now: float) -> list[str]:
+    if now - _tf["at"] < (18 if _near(gs, "tufe", now) else 1800):
+        return []
+    _tf["at"] = now
+    no, day = tufe_no(), datetime.fromtimestamp(now, _tz()).date()
+    if _tf["last"] and _tf["last"]["no"] == no and _tf["day"] == day:
+        return []
+    b = tufe_bulletin(no)
+    if b["date"] == day.isoformat() and b["link"] not in _sent():
+        try:
+            old = tufe_bulletin(b["old"]) if b["old"] else None
+        except Exception:  # noqa: BLE001 (önceki ay okunamazsa sonuç yine gider)
+            old = None
+        if not _send(b["link"], tufe_text(b, old), now):
+            _tf["at"] = now - 1740
+            return []
+        out = [b["link"]]
+    else:
+        out = []
+    _tf.update(day=day, last=b, next=b["next"] or _tf["next"])
+    src["tufe"] = "ok"
+    return out
 
 
 # ------------------------------------------------------------------ BLS verileri
@@ -380,9 +453,9 @@ def tick(now: float | None = None) -> list[str]:
         k, left = g["key"], g["ts"] - now
         if 120 < left <= LEAD and k + ":once" not in done:
             out += [k + ":once"] if _send(k + ":once", pre_text(g, now), now) else []
-        elif (g["fed"] or g["tcmb"]) and 2 * LEAD < left <= DAY and k + ":gun" not in done:
+        elif (g["fed"] or g["tcmb"] or g["tufe"]) and 2 * LEAD < left <= DAY and k + ":gun" not in done:
             out += [k + ":gun"] if _send(k + ":gun", pre_text(g, now), now) else []
-        elif 0 <= -left <= RESULT_WAIT and not g["fed"] and not g["tcmb"] and g["result"] and k + ":sonuc" not in done:
+        elif 0 <= -left <= RESULT_WAIT and not g["fed"] and g["country"] == "USD" and g["result"] and k + ":sonuc" not in done:
             i = _tries.get(k, 0)
             if i < len(BLS_TRIES) and -left >= BLS_TRIES[i]:
                 _tries[k] = i + 1
@@ -393,7 +466,7 @@ def tick(now: float | None = None) -> list[str]:
                 if got and (len(got) == sum(bool(_series(e)) for e in g["items"]) or i + 1 >= len(BLS_TRIES) - 2):
                     if _send(k + ":sonuc", result_text(g, got), now):
                         out.append(k + ":sonuc")
-    for k, job in (("fed", _fed), ("tcmb", _tcmb)):       # biri kapalıysa öteki yine çalışır
+    for k, job in (("fed", _fed), ("tcmb", _tcmb), ("tufe", _tufe)):       # biri kapalıysa öteki yine çalışır
         try:
             out += job(gs, now)
         except Exception as e:  # noqa: BLE001
@@ -427,9 +500,9 @@ def start() -> None:
 
 # ------------------------------------------------------------------ ekran ve düğme
 def _next(now: float, limit: int = 6) -> list[dict]:
-    """Sıradakiler; TCMB toplantısı uzakta olsa da listenin sonunda görünür."""
+    """Sıradakiler; Türkiye faizi ve enflasyonu uzakta olsa da listenin sonunda görünür."""
     gs = [g for g in groups(rows(now)) if g["ts"] > now]
-    return gs[:limit] + [g for g in gs[limit:] if g["tcmb"]]
+    return gs[:limit] + [g for g in gs[limit:] if g["country"] == "TRY"]
 
 
 def upcoming(limit: int = 6) -> dict:

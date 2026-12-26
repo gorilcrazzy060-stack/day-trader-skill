@@ -24,6 +24,7 @@ def tg(monkeypatch):
     monkeypatch.setattr(n, "deliver", lambda t, png=None: out.append(t) or {"telegram": "ok"})
     monkeypatch.setattr(A, "_fed_at", 0.0); A._tries.clear()
     monkeypatch.setattr(A, "_get", lambda *a: "")
+    monkeypatch.setattr(A, "_tf", {"at": 0.0, "day": None, "next": (2020, 1, 1), "last": None})
     return out
 
 
@@ -164,7 +165,45 @@ def test_old_tcmb_decision_is_not_news_and_outage_does_not_stop_fed(tg, tcmb, mo
     A.tick(datetime(2027, 1, 23, 11, 0, tzinfo=timezone.utc).timestamp()); assert A.src["tcmb"] == "ZeroDivisionError" and A.src["fed"] == "ok"
 
 
-def test_next_meeting_is_always_listed(tcmb, monkeypatch):
+def test_next_meeting_is_always_listed(tg, tcmb, monkeypatch):
     now = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
     cal(monkeypatch, [e("GDP q/q", now + 3600 * i, f="1%") for i in range(1, 9)])
     g = A._next(now); assert len(g) == 7 and g[-1]["tcmb"] and g[-1]["title"] == "TCMB faiz kararı"
+
+
+# --------------------------------------------------------------- Türkiye enflasyonu
+def bulten(period, date, y, m, nxt, old, w=("arttı", "arttı")):
+    c = f"<strong>Tüketici fiyat endeksi (TÜFE) yıllık %{y} {w[0]}, aylık %{m} {w[1]}</strong>\r\n<br>TÜFE gıdada yıllık %31,50 arttı <strong>Bu konu ile ilgili bir sonraki haber bülteninin yayımlanma tarihi: {nxt}</strong>"
+    return {"id": 1, "date": date + "T10:00:00", "title": "Tüketici Fiyat Endeksi", "period": period, "content": c, "previousPresses": [{"url": f"/tr/press/{old}"}]}
+
+
+@pytest.fixture
+def tuik(tg, monkeypatch):
+    monkeypatch.setattr(A, "_tf", {"at": 0.0, "day": None, "next": (2027, 1, 4), "last": None})
+    monkeypatch.setattr(A, "_tcmb", lambda *a: [])
+    cal(monkeypatch, [])
+    api = {"press/latest": [{"name": "Yurt Dışı Üretici Fiyat Endeksi", "url": "/tr/press/5"}], "indicators": [{"title": "Tüketici Fiyat Endeksi", "pressUrl": "/tr/press/58299"}],
+           "press/58299": bulten("Kasım 2026", "2026-12-03", "30,08", "1,11", "04 Ocak 2027", 58291)}
+    monkeypatch.setattr(A, "_get", lambda u, d=None: json.dumps({"data": api[u.split("/api/tr/")[1]]}) if u.startswith(A.TUIK) else "")
+    return api
+
+
+def test_turkish_inflation_day_hour_and_result(tg, tuik):
+    t = datetime(2027, 1, 4, 7, 0, tzinfo=timezone.utc).timestamp()            # 10.00 Türkiye
+    A.tick(t - 3 * 86400); assert not tg and A._tf["last"]["year"] == 30.08
+    A.tick(t - 20 * 3600); A.tick(t - 3000)
+    assert len(tg) == 2 and "Türkiye enflasyonu (TÜFE)" in tg[0] and "Kasım 2026 yıllık %30,08, aylık %1,11" in tg[0] and "bugün 10:00" in tg[1]
+    A.tick(t + 20); assert len(tg) == 2                                        # eski ay yeni diye yazılmaz
+    tuik["press/latest"].append({"name": "Tüketici Fiyat Endeksi", "url": "/tr/press/60001"})
+    tuik["press/60001"] = bulten("Aralık 2026", "2027-01-04", "29,95", "0,80", "03 Şubat 2027", 58299)
+    for k in (45, 90, 5000):
+        A.tick(t + k)
+    assert len(tg) == 3 and "Yıllık: %29,95 (önceki %30,08)" in tg[2] and "Aylık: %0,80 (önceki %1,11)" in tg[2] and "düştü" in tg[2] and tg[2].endswith("Goril sinyali")
+    assert A._tf["next"] == (2027, 2, 3)
+
+
+def test_turkish_inflation_never_guessed(tg, tuik):
+    tuik["press/9"] = bulten("Ocak 2027", "2027-02-03", "28,10", "0,40", "03 Mart 2027", 58299, ("arttı", "azaldı"))
+    b = A.tufe_bulletin("9"); assert b["month"] == -.4 and "Aylık: -%0,40" in A.tufe_text(b, None) and "önceki" not in A.tufe_text(b, None)
+    tuik["press/9"]["content"] = "Metin değişti"
+    t = A.tufe_text(A.tufe_bulletin("9"), None); assert "%" not in t and "press/9" in t
