@@ -76,6 +76,7 @@ async function refreshBadges() {
     const [o, lv] = await Promise.all([api("/overview"), api("/app/live")]); state.overview = o; state.live = lv;
     clearTimeout(state.lvT); if (lv.state === "wait") state.lvT = setTimeout(refreshBadges, 8000);   // fiyat gelince etiket hemen düzelsin
     const apLv = $("#ap-lv"); if (apLv && typeof stateNote === "function") apLv.innerHTML = stateNote(lv);
+    if (typeof hatShow === "function") hatShow();
     $("#top-badges").innerHTML = `<span class="pill paper">PAPER</span>` +
       (lv.state === "sim" ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON<span class="wd"> VERİSİ</span></span>` : lv.state === "live" ? `<span class="pill live stream" title="${lv.fresh} varlığın fiyatı canlı">● CANLI</span>` : `<span class="pill sim" title="${esc(lv.error || "Fiyat kaynağından yanıt bekleniyor")}">FİYAT BEKLENİYOR</span>`) +
       (o.kill_switch.active ? `<span class="pill kill-on">KILL SWITCH AKTİF</span>` : "") + streamPill();
@@ -121,7 +122,7 @@ function renderNav() {
   const bn = $("#bnav"); if (bn) bn.innerHTML = NAVG.slice(0, 5).map((x) => `<a href="${x[1][0][0]}" class="${g === x ? "on" : ""} ${x[0] === "Masa" ? "mid" : ""}" ${g === x ? 'aria-current="page"' : ""}><span class="ic">${x[0] === "Masa" ? face : ik(x[1][0][1])}</span>${esc(x[0])}</a>`).join("");
 }
 async function route() {
-  const h = decodeURIComponent(state.vh || location.hash || "#/bugun"); state.route = h; if (NAVG.slice(0, 5).some((g) => g[1][0][0] === h)) state.from = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
+  const h = decodeURIComponent(state.vh || location.hash || "#/bugun"); state.route = h; if (NAVG.slice(0, 5).some((g) => g[1][0][0] === h)) state.from = h; renderNav(); if (typeof hatShow === "function") hatShow(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
   const main = $("#main"); main.innerHTML = `<div class="skeleton"></div>`; main.scrollTop = 0;
   const nav = (state.nav = (state.nav || 0) + 1), run = (f) => { state.inPage = nav; try { return f(); } finally { state.inPage = 0; } };
   try {
@@ -2709,7 +2710,7 @@ function handleEvent(chunk) {
   } else if (type === "comment") {
     cmAdd(d);
   } else if (type === "alert") {
-    toast((d.level === "warn" ? "⚠ " : "● ") + d.message, d.level === "warn" ? "err" : "ok");
+    if (!["no_data", "stale", "co_outage"].includes(d.kind)) toast((d.level === "warn" ? "⚠ " : "● ") + d.message, d.level === "warn" ? "err" : "ok");   // veri kesintisi yalnız Uyarılar sayfasına yazılır
     if (state.route === "#/overview") { clearTimeout(state.refT); state.refT = setTimeout(route, 1500); }
   }
 }

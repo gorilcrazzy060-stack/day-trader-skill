@@ -146,6 +146,51 @@ async function islPaint() {
   document.querySelectorAll(".ap-seg button").forEach((b) => (b.onclick = () => { APP.seg = b.dataset.s; islPaint(); })); bindTrades("#ap-isl");
 }
 
+/* ---------- Canlı şerit: fiyatlar telefona doğrudan borsadan akar (yavaş sunucuyu beklemez), solda bağlantı hızı ----------
+   Doğrudan hat kopar ya da engellenirse sunucu akışı kesintisiz sürer. Simülasyonda gerçek fiyat karıştırılmaz. */
+const HAT = { ws: null, i: 0, bad: 0, q: {}, at: 0, ms: null, t: null, seen: false, urls: ["wss://data-stream.binance.vision/stream", "wss://stream.binance.com:9443/stream"] };
+const hatPairs = () => (state.markets.find((m) => m.id === "crypto")?.instruments || []).filter((i) => /\/USDT$/.test(i.symbol));
+const hatDirect = () => Date.now() - HAT.at < 6000;
+function hatShow() {
+  const el = $("#hat"); if (!el || !state.markets) return;
+  const on = ["#/bugun", "#/piyasa", "#/robotlar", "#/islemler", "#/ayarlar"].includes(state.route) || (state.route || "").startsWith("#/market/"); el.hidden = !on;
+  if (!HAT.seen && on) {
+    HAT.seen = true;
+    el.innerHTML = `<button type="button" class="hat-s" id="hat-s" aria-label="Bağlantı bilgisi"></button><div class="hat-r">${hatPairs().map((i) => `<a href="#/market/crypto/${encodeURIComponent(i.symbol)}"><b>${esc(i.symbol.split("/")[0])}</b><span data-px="crypto:${esc(i.symbol)}">—</span><i class="chg flat" data-ch="crypto:${esc(i.symbol)}"></i></a>`).join("")}</div>`;
+    $("#hat-s").onclick = hatSheet;
+    api("/app/quotes?market=crypto").then((d) => patchPrices(Object.fromEntries(d.rows.filter((r) => !hatDirect()).map((r) => ["crypto:" + r.symbol, [r.price, r.change_pct]])))).catch(() => {});
+    setInterval(hatPing, 20000); setInterval(hatFlush, 400); hatPing();
+  }
+  hatPaint(); hatOpen();
+}
+const hatSpeed = () => (!navigator.onLine ? ["off", "İnternet yok"] : HAT.ms == null ? ["mid", "Ölçülüyor"] : HAT.ms < 0 ? ["off", "Sunucu yanıt vermiyor"] : [HAT.ms < 500 ? "ok" : HAT.ms < 1500 ? "mid" : "off", (HAT.ms < 500 ? "Hızlı" : HAT.ms < 1500 ? "Orta" : "Yavaş") + " " + HAT.ms + " ms"]);
+function hatPaint() { const b = $("#hat-s"); if (!b) return; const [c, t] = hatSpeed(); if (b.textContent !== t) b.textContent = t; b.className = "hat-s " + c; }
+async function hatPing() {
+  if (document.hidden || !state.token) return;
+  const t0 = performance.now(), c = new AbortController(), k = setTimeout(() => c.abort(), 10000);
+  try { const r = await fetch(API + "/health", { cache: "no-store", signal: c.signal }); await r.text(); HAT.ms = r.ok ? Math.round(performance.now() - t0) : -1; } catch { HAT.ms = -1; }
+  clearTimeout(k); hatPaint();
+}
+function hatOpen() {
+  if (HAT.ws || HAT.t || window.__DEMO || document.hidden || !state.token || !state.live || state.live.state === "sim") return;
+  const map = Object.fromEntries(hatPairs().map((i) => [i.symbol.replace("/", ""), "crypto:" + i.symbol])); if (!Object.keys(map).length) return;
+  let ws; try { ws = new WebSocket(HAT.urls[HAT.i % HAT.urls.length] + "?streams=" + Object.keys(map).map((s) => s.toLowerCase() + "@miniTicker").join("/")); } catch { return; }
+  HAT.ws = ws; let last = Date.now(); const dog = setInterval(() => { if (Date.now() - last > 9000) { drop(); ws.close(); } }, 3000);   // sessizce kopan hatta kapanma haberi beklenmez
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data).data; } catch { return; } const k = m && map[m.s]; if (!k) return; last = HAT.at = Date.now(); HAT.bad = 0; HAT.q[k] = [+m.c, +m.o > 0 ? (+m.c / +m.o - 1) * 100 : null]; };
+  function drop() { clearInterval(dog); if (HAT.ws !== ws) return; HAT.ws = null; if (document.hidden) return; HAT.i++; HAT.bad++; HAT.t = setTimeout(() => { HAT.t = null; hatOpen(); }, Math.min(60000, 1000 * 2 ** HAT.bad)); }
+  ws.onclose = drop;
+}
+function hatFlush() {
+  const p = HAT.q; if (document.hidden || !Object.keys(p).length) return; HAT.q = {};
+  Object.entries(p).forEach(([k, v]) => { lvPut(k, v[0], v[1], true); DOCK.px[k] = v; }); patchPrices(p); appTick(p);
+}
+function hatSheet() {
+  const [c, t] = hatSpeed();
+  sheet(`<h2>Bağlantı</h2><dl class="ap-dl"><dt>Sunucu yanıtı</dt><dd class="${c === "ok" ? "up" : c === "off" ? "down" : ""}">${t}</dd><dt>Kripto fiyatları</dt><dd>${state.live?.state === "sim" ? "Simülasyon" : hatDirect() ? "Doğrudan borsadan, her saniye" : "Sunucudan, birkaç saniyede bir"}</dd><dt>Son fiyat</dt><dd>${state.lastTick || HAT.at ? ago(Math.max(HAT.at / 1000, state.lastTick || 0)) : "bekleniyor"}</dd></dl><p class="muted">Yavaş görünüyorsa Wi-Fi ya da mobil verini kontrol et. Sunucu yeni uyandıysa bir dakika sürebilir.</p>`);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { const w = HAT.ws; HAT.ws = null; w?.close(); } else { clearTimeout(HAT.t); HAT.t = null; HAT.bad = 0; hatOpen(); hatPing(); } });
+window.addEventListener("online", () => { hatPing(); hatOpen(); }); window.addEventListener("offline", hatPaint);
+
 /* ---------- Ayarlar ---------- */
 function pageAyarlar() {
   const row = (ic, t, s, at) => `<${at.startsWith("href") ? "a" : 'button type="button"'} class="ap-set" ${at}>${ik(ic)}<span><b>${t}</b><small>${s}</small></span>${ik("caret-right")}</${at.startsWith("href") ? "a" : "button"}>`;
