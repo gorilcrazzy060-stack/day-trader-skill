@@ -146,3 +146,24 @@ def test_summary_once_per_slot(tg, monkeypatch):
         n = notifier.Notifier(); n._maybe_summary(); n._maybe_summary(); n._flush()
     t = [x["text"] for x in tg["sent"][1:]]
     assert len(t) == 1 and t[0].startswith("📊 Akşam özeti") and "Açık işlemler (1)" in t[0]
+
+
+def test_lot_messages_and_fast_steps_once(tg, monkeypatch):
+    from app.services import events, lot_desk as L
+    monkeypatch.setattr(L, "quote", lambda t, k, i, net=True: {"mid": px[0], "bid": px[0], "ask": px[0], "live": True, "open": True})
+    link(tg); st, n = tg["store"], notifier.Notifier(); got = []
+    monkeypatch.setattr(events, "publish", lambda k, d: got.append({"type": k, "data": d}))
+
+    class T:
+        store = st
+        price_of = staticmethod(lambda m, s: px[0])
+    px = [4000.0]; L.open_trade(T, {}, "gold", "buy", 0.1, 3900, 4100)
+    for px[0] in (4030.0, 4055.0, 4060.0):
+        L.check(T, {})
+    assert [g["data"]["step"] for g in got] == [0, 25, 50]
+    for g in got:
+        n.handle(g); n.handle(g)
+    for q in n._queue:
+        q["due"] = 0
+    n._flush(); t = [x["text"] for x in tg["sent"][1:]]
+    assert len(t) == 2 and t[0].startswith("🟢 BUY 0,10 lot Altın") and "yol: %50" in t[1]

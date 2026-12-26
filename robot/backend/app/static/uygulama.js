@@ -39,6 +39,7 @@ function appFill() {
 }
 /* canlı fiyat gelince açık işlemlerin kâr/zararı anında güncellenir */
 function appTick(prices) {
+  lotTick(prices);
   if (!APP.tr || !prices) return; let hit = false;
   APP.tr.rows.forEach((p) => { if (p.status !== "open") return; const v = prices[p.market + ":" + p.symbol]; if (!v) return; const g = (v[0] - p.entry) * p.qty * (p.side === "long" ? 1 : -1); APP.tr.delta = (APP.tr.delta || 0) + g - p.pnl; p.pnl = g; p.mark = v[0]; p.pnl_pct = (g / (p.entry * p.qty)) * 100; hit = true;
     document.querySelectorAll(`[data-pos="${p.id}"]`).forEach((el) => { const n = el.querySelector(".tpl"); if (n) { n.textContent = signed(g); n.className = "tpl " + cls(g); } const q = el.querySelector(".tq"); if (q) q.textContent = pct(p.pnl_pct); const k = el.querySelector(".tk"); if (k) k.style.left = posAt(p, v[0]) + "%"; const c = el.querySelector(".tc"); if (c) c.textContent = price(v[0]); }); });
@@ -135,7 +136,7 @@ function robSheet(r, i, d, send) {
 }
 
 /* ---------- İşlemler ---------- */
-async function pageIslemler() { setMain(`<div class="ap"><div class="ap-top"><h1>İşlemler</h1></div><div id="ap-isl">${loading}</div></div>`); appFill(); }
+async function pageIslemler() { setMain(`<div class="ap"><div class="ap-top"><h1>İşlemler</h1></div><a class="btn primary yd-w lt-link" href="#/alsat">Altın, Bitcoin, S&P 500: Al / Sat</a><div id="ap-isl">${loading}</div></div>`); appFill(); }
 async function islPaint() {
   let d; try { d = await appTrades(); if (!here("#/islemler")) return; } catch (e) { if (here("#/islemler")) fail("#ap-isl", e, islPaint); return; }
   const op = d.rows.filter((r) => r.status === "open"), cl = d.rows.filter((r) => r.status !== "open"), s = d.stats, o = APP.seg === "open";

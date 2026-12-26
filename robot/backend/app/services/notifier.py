@@ -191,7 +191,7 @@ class Notifier:
 
     # ---- işlemler ve özetler (sıralı, kaybolmadan)
     def _fill(self, d: dict) -> bool:
-        key = f"fill:{d['id']}:{d['what']}:{int(d['ts'])}"
+        key = f"fill:{'lot' if d.get('lot') else ''}{d['id']}:{d['what']}{d.get('step') or ''}:{int(d['ts'])}"
         if key in self._seen:
             return False
         self._seen.add(key)
@@ -203,6 +203,11 @@ class Notifier:
         from app.execution import paper_trading
         from app.services.terminal import get_terminal
         store = get_terminal().store
+        if d.get("lot"):
+            p = store.get("lot", str(d["id"]))
+            if not p or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
+                return None
+            return {"open": trade_messages.lot_opened, "step": trade_messages.lot_step, "close": trade_messages.lot_closed}[d["what"]](p)
         p = store.get("position", str(d["id"]))
         if not p or d["what"] == "close" and p.get("status") != "closed":
             return None                     # hesap bu arada sıfırlanmış ya da yedekten dönülmüş
@@ -220,6 +225,8 @@ class Notifier:
         m, late = max(m, time.time() - 6 * 3600), []
         for p in get_terminal().store.list("position", 200):
             late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
+        for p in get_terminal().store.list("lot", 200):
+            late += [{"what": w, "id": p["id"], "ts": p[k], "lot": True} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
         for d in sorted(late, key=lambda x: x["ts"]):
             self.handle({"type": "fill", "data": d})
 

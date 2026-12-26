@@ -65,6 +65,31 @@ def closed(p: dict, balance: float | None = None) -> str:
             (f"\nSanal bakiye: {n(balance)}" if balance is not None else "") + f"\n\n{FOOT}")
 
 
+def _lot(p: dict) -> str:
+    return f"{'BUY' if p['side'] == 'long' else 'SELL'} {n(p['lot'])} lot {p['name']} ({p['symbol']})"
+
+
+def _usd(v: float) -> str:
+    return f"{'+' if v > 0 else '-' if v < 0 else ''}{n(abs(v))} $"
+
+
+def lot_opened(p: dict) -> str:
+    k = p["qty"]
+    return (f"{'🟢' if p['side'] == 'long' else '🔴'} {_lot(p)}\n\nGiriş: {price(p['entry'])}\nTP: {price(p['target'])} ({_usd(abs(p['target'] - p['entry']) * k)})\n"
+            f"SL: {price(p['stop'])} ({_usd(-abs(p['entry'] - p['stop']) * k)})\n\n{FOOT}")
+
+
+def lot_step(p: dict) -> str:
+    return (f"📈 Kârda: {_lot(p)}\n\nŞu an: {_usd(p['step_pnl'])}\nHedefe giden yol: %{p['step']}\n"
+            f"Giriş: {price(p['entry'])}\nFiyat: {price(p['step_px'])}\nTP: {price(p['target'])}\n\n{FOOT}")
+
+
+def lot_closed(p: dict) -> str:
+    head = {"hedef": "🎯 TP geldi", "stop": "🛑 SL geldi", "teminat": "⚠️ Teminat bitti, işlem kapandı"}.get(p["reason"], "✅ Kârla kapatıldı" if p["pnl"] > 0 else "🔻 Zararla kapatıldı" if p["pnl"] < 0 else "⚪ Başa baş kapatıldı")
+    return (f"{head}: {_lot(p)}\n\nSonuç: {_usd(p['pnl'])}\nGiriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\n"
+            f"Süre: {_held(p['closed_ts'] - p['opened_ts'])}\nSanal bakiye: {n(p['balance'])} $\n\n{FOOT}")
+
+
 def summary(acc: dict, closed_rows: list[dict], label: str, robots_on: int) -> str:
     day = [p for p in closed_rows if p.get("closed_ts", 0) > time.time() - 86400]
     win = sum(p["pnl"] > 0 for p in day)

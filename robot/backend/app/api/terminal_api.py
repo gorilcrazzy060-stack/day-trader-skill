@@ -661,6 +661,38 @@ def paper_close(ctx):
     return clean(paper_trading.close_position(T().store, pid, px, f"manuel kapatma ({ctx.user})"))
 
 
+def _lot(fn):
+    from app.services import lot_desk, ticker
+    try:
+        return clean(fn(lot_desk, ticker.get_ticker().ticks))
+    except ValueError as exc:
+        raise ApiError(409, str(exc)) from exc
+
+
+@route("GET", "/lot")
+def lot_view(ctx):
+    return _lot(lambda L, ticks: L.view(T(), ticks))
+
+
+@route("POST", "/lot/open")
+def lot_open(ctx):
+    b = ctx.body
+    return _lot(lambda L, ticks: L.open_trade(T(), ticks, b.get("item"), b.get("side"), b.get("lot"), b.get("sl"), b.get("tp"), b.get("ref")))
+
+
+@route("POST", "/lot/close/{id}")
+def lot_close(ctx):
+    return _lot(lambda L, ticks: L.close_trade(T(), ticks, int(ctx.path["id"])))
+
+
+@route("POST", "/lot/reset")
+def lot_reset(ctx):
+    if ctx.body.get("confirm") != "SIFIRLA":
+        raise ApiError(422, "Onay için confirm='SIFIRLA' gönderin")
+    _lot(lambda L, ticks: L.reset(T().store))
+    return {"ok": True}
+
+
 @route("POST", "/paper/reset")
 def paper_reset(ctx):
     if ctx.body.get("confirm") != "SIFIRLA":

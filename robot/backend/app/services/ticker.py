@@ -204,6 +204,12 @@ class Ticker:
             self._yahoo_next = time.time() + YAHOO_TICK_SEC
             self._do_yahoo(om["yahoo"], changed)
         self.status["cycles"] += 1
+        try:
+            from app.services import lot_desk
+            from app.services.terminal import get_terminal
+            lot_desk.check(get_terminal(), self.ticks)
+        except Exception as e:
+            self.status["lot_err"] = str(e)[:120]
         if changed:
             events.publish("tick", {"prices": changed, "n": len(changed), "lat_ms": self.status.get("lat_ms")})
             try:
