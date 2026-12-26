@@ -77,7 +77,13 @@ def _yahoo_step(market: str, symbol: str, ysym: str, tf: str, venue: str) -> Fra
 def _live_frame(market: str, symbol: str, timeframe: str, limit: int) -> Frame:
     if market == "crypto":
         ins = get_instrument(market, symbol)
-        return live.fetch_binance(market, symbol, ins.binance, timeframe, max(limit, 400))
+        try:
+            return live.fetch_binance(market, symbol, ins.binance, timeframe, max(limit, 400))
+        except live.LiveFeedError as exc:
+            try:
+                return live.fetch_kraken(market, symbol, ins.binance, timeframe)
+            except Exception as exc2:
+                raise live.LiveFeedError(f"{exc} | {exc2}") from exc
     if market == "macro":
         ysym = next(v[0] for v in MACRO_REFS.values() if v[0] == symbol)
         venue = next(v[1] for v in MACRO_REFS.values() if v[0] == symbol)

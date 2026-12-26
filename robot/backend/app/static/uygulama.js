@@ -17,7 +17,7 @@ function sheet(html) {
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-x]")) close(); }; document.addEventListener("keydown", esc_); s.firstChild.focus();
   return { el: s, close };
 }
-const stateNote = (lv) => !lv ? "" : lv.state === "live" ? `<span class="ap-live on"><i></i>Canlı, ${lv.fresh} varlık izleniyor</span>` : lv.state === "sim" ? `<span class="ap-live"><i></i>Simülasyon: fiyatlar gerçek değil</span>` : `<span class="ap-live"><i></i>Canlı fiyat bekleniyor</span>`;
+const stateNote = (lv) => !lv ? "" : lv.state === "live" ? `<span class="ap-live on"><i></i>Canlı, ${lv.fresh} varlık izleniyor</span>` : lv.state === "sim" ? `<span class="ap-live"><i></i>Simülasyon: fiyatlar gerçek değil</span>` : `<span class="ap-live"><i></i>${lv.error ? "Fiyat kaynağı yanıt vermiyor, yeniden deneniyor" : "Sunucu uyanıyor, canlı fiyatlar birazdan gelecek"}</span>`;
 const fail = (sel, e, retry) => { const el = $(sel); if (el) el.innerHTML = `<div class="ap-empty">Yüklenemedi: ${esc(e.message || e)} <button class="btn small" type="button">Tekrar dene</button></div>`; const b = $(sel + " .ap-empty button"); if (b) b.onclick = retry; };
 const loading = `<div class="ap-load"></div>`;
 

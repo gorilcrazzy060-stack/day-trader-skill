@@ -210,11 +210,15 @@ def quotes(market: str) -> list[dict]:
         v, sim = tk.get(f"{market}:{ins.symbol}"), False
         if v:
             px, chg = v[0], v[1]
-        else:
+        if not v or chg is None:   # yüzde akışta yoksa bellekteki mumlardan
             f = feed.peek(market, ins.symbol)
             if f is None or not len(f.c):
-                continue
+                if not v:
+                    continue
+                f = None
+        if not v:
             px, sim = float(f.c[-1]), bool(f.is_simulated)
+        if not v or (chg is None and f is not None and not f.is_simulated):
             day = [float(c) for t, c in zip(f.t, f.c) if t <= f.t[-1] - 86400]
             chg = (px / day[-1] - 1) * 100 if day and day[-1] else None
         out.append({"market": market, "symbol": ins.symbol, "name": ins.name, "price": px, "change_pct": chg, "simulated": sim})

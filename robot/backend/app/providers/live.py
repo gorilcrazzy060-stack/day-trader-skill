@@ -43,6 +43,35 @@ def _http_get(url: str, timeout: float = 12.0) -> bytes:
         raise LiveFeedError(f"{type(exc).__name__}: {exc}") from exc
 
 
+# ---------------------------------------------------------------- Kraken (Binance'in yedeği, anahtarsız)
+KRAKEN = "https://api.kraken.com/0/public/"
+KRAKEN_MIN = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "4h": 240, "1d": 1440}
+_KR = {"BTCUSDT": "XBTUSDT", "DOGEUSDT": "XDGUSDT"}
+
+
+def _kraken(path: str) -> dict:
+    d = json.loads(_http_get(KRAKEN + path, timeout=8))
+    if d.get("error"):
+        raise LiveFeedError(f"Kraken: {d['error'][0]}")
+    return d["result"]
+
+
+def kraken_prices(symbols: list[str]) -> dict[str, float]:
+    """{'BTCUSDT': son_fiyat}"""
+    back = {_KR.get(s, s): s for s in symbols}
+    return {back[k]: float(v["c"][0]) for k, v in _kraken("Ticker?pair=" + ",".join(back)).items() if k in back}
+
+
+def fetch_kraken(market: str, symbol: str, provider_symbol: str, timeframe: str) -> Frame:
+    r = _kraken(f"OHLC?pair={_KR.get(provider_symbol, provider_symbol)}&interval={KRAKEN_MIN[timeframe]}")
+    rows = next(v for k, v in r.items() if k != "last")
+    if not rows:
+        raise LiveFeedError("Kraken boş veri döndürdü")
+    a = np.array([[float(x) for x in (*b[:5], b[6])] for b in rows], dtype=float)
+    f = Frame(market, symbol, timeframe, "kraken", a[:, 0], a[:, 1], a[:, 2], a[:, 3], a[:, 4], a[:, 5])
+    return drop_forming(f, "CRYPTO", datetime.now(timezone.utc))
+
+
 # ---------------------------------------------------------------- Binance
 BINANCE_INTERVAL = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "4h": "4h", "1d": "1d"}
 

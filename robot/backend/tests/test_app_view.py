@@ -118,3 +118,42 @@ def test_quotes_prefer_live_tick_and_never_invent(term):
     assert set(d) == {"BTC/USDT", "ETH/USDT"}
     assert d["BTC/USDT"]["price"] == 123.0 and not d["BTC/USDT"]["simulated"]
     assert d["ETH/USDT"]["simulated"]
+
+
+def test_binance_mini_change_is_computed():
+    got = ticker.parse_binance_24h([{"symbol": "BTCUSDT", "openPrice": "200", "lastPrice": "210"}])
+    assert abs(got["BTCUSDT"] - 5.0) < 1e-9
+
+
+def test_kraken_takes_over_when_binance_is_down(term, monkeypatch):
+    import json
+    from app.providers import live
+    from app.services import market_feed as feed
+    monkeypatch.setattr(runtime.CFG, "data_mode", "auto")
+    now = int(time.time()) // 3600 * 3600
+
+    def get(url, timeout=0):
+        if "kraken" not in url:
+            raise live.LiveFeedError("HTTP 451", status=451)
+        if "Ticker" in url:
+            return json.dumps({"error": [], "result": {"XBTUSDT": {"c": ["50000.5", "1"]}}}).encode()
+        return json.dumps({"error": [], "result": {"XBTUSDT": [[now - 3600 * i, "1", "3", "1", "2", "1.5", "9", 4] for i in range(5, -1, -1)], "last": now}}).encode()
+    monkeypatch.setattr(live, "_http_get", get)
+    monkeypatch.setattr(ticker, "_http_get", get)
+    tk = ticker.get_ticker()
+    tk._do_crypto([("crypto", "BTC/USDT", "BTCUSDT")], {})
+    assert tk.ticks["crypto:BTC/USDT"][0] == 50000.5 and app_view.live_state()["state"] == "live"
+    feed.clear_cache()
+    f = feed.get_frame("crypto", "BTC/USDT", "1h", 100)
+    assert f.source == "kraken" and not f.is_simulated and len(f) == 5
+    feed.clear_cache()
+
+
+def test_light_mode_switch(monkeypatch):
+    monkeypatch.delenv("LIGHT", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    assert not runtime.light()
+    monkeypatch.setenv("RENDER", "true")
+    assert runtime.light()
+    monkeypatch.setenv("LIGHT", "0")
+    assert not runtime.light()

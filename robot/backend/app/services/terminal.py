@@ -217,7 +217,7 @@ class Terminal:
         from concurrent.futures import ThreadPoolExecutor, wait
         cache = self.__dict__.setdefault("_scan_cache", {})
         c = cache.get((market, persist))
-        if c and _t.time() - c[0] < 15:
+        if c and _t.time() - c[0] < (60 if runtime.light() else 15):   # hafif kipte tarama pahalı; fiyatlar zaten ayrı akıştan gelir
             return c[1]
         inst = list(get_market(market).instruments)
 

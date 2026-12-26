@@ -38,16 +38,20 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
             ticker.get_ticker().start()
             from app.services import live_quotes
             live_quotes.get_quotes().start()
-            from app.services import desk_engine
-            desk_engine.maybe_start()
+            heavy = not runtime.light()   # hafif kipte bu üçü yalnız kendi sayfası açılınca başlar
+            if heavy:
+                from app.services import desk_engine
+                desk_engine.maybe_start()
             from app.services import newsroom
             newsroom.maybe_start()
-            from app.services import floor
-            floor.maybe_start()
+            if heavy:
+                from app.services import floor
+                floor.maybe_start()
             from app.services import econ_bulletin
             econ_bulletin.maybe_start()
-            from app.services import dip_crew
-            dip_crew.maybe_start()
+            if heavy:
+                from app.services import dip_crew
+                dip_crew.maybe_start()
             if os.environ.get("STUDIO_AUTO", "1") != "0":   # Yayın Ekibi sunucu açılır açılmaz çalışsın (sayfa açık olmasa da)
                 from app.services import studio_crew
                 studio_crew.get_crew().start()

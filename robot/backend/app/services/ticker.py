@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from app.core import runtime
 from app.markets.registry import MARKETS, venue_is_open
+from app.providers import live
 from app.providers.live import BINANCE_HOSTS, LiveFeedError, _http_get
 from app.services import events
 
@@ -29,7 +30,14 @@ def parse_binance_prices(raw: list) -> dict[str, float]:
 
 
 def parse_binance_24h(raw: list) -> dict[str, float]:
-    return {r["symbol"]: float(r["priceChangePercent"]) for r in raw if "symbol" in r and "priceChangePercent" in r}
+    """24 saatlik % değişim. MINI yanıtında hazır yüzde yoktur; açılış ve son fiyattan hesaplanır."""
+    out = {}
+    for r in raw:
+        if "priceChangePercent" in r:
+            out[r["symbol"]] = float(r["priceChangePercent"])
+        elif float(r.get("openPrice") or 0) > 0 and r.get("lastPrice"):
+            out[r["symbol"]] = (float(r["lastPrice"]) / float(r["openPrice"]) - 1) * 100
+    return out
 
 
 def parse_yahoo_spark(payload: dict) -> dict[str, tuple[float, float | None]]:
@@ -64,6 +72,7 @@ class Ticker:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._yahoo_next = 0.0
+        self._kraken_next = 0.0
         self._chg_next = 0.0
         self._yahoo_fail_until = 0.0
         self._pri: dict[str, tuple[str, float]] = {}  # anahtar -> (kaynak, geliş zamanı): anahtarlı canlı kaynak öncelikli
@@ -122,7 +131,22 @@ class Ticker:
             self.status["crypto"] = {"ok": True, "err": None, "ts": now}
             self.status["lat_ms"] = int((now - t_req) * 1000)
         except Exception as e:
-            self.status["crypto"] = {"ok": False, "err": str(e)[:160], "ts": time.time()}
+            self._do_kraken(items, changed, str(e)[:120])
+
+    def _do_kraken(self, items: list, changed: dict, why: str) -> None:
+        """Yedek kaynak: Binance yanıt vermezse Kraken (anahtarsız). 24 saatlik % bu uçta yoktur, eldeki değer korunur."""
+        if time.time() < self._kraken_next:
+            return
+        self._kraken_next = time.time() + 5
+        try:
+            prices = live.kraken_prices([p for _, _, p in items])
+            now = time.time()
+            for mid, sym, ps in items:
+                if ps in prices:
+                    self._set(f"{mid}:{sym}", prices[ps], self._chg.get(ps), now, changed)
+            self.status["crypto"] = {"ok": True, "err": None, "ts": now, "src": "kraken"}
+        except Exception as e:
+            self.status["crypto"] = {"ok": False, "err": f"{why} | Kraken: {e}"[:200], "ts": time.time()}
 
     def _do_yahoo(self, items: list, changed: dict) -> None:
         if time.time() < self._yahoo_fail_until:
@@ -199,7 +223,7 @@ class Ticker:
                 self.cycle()
             except Exception as e:
                 self.status["crypto"]["err"] = f"döngü hatası: {e}"[:160]
-            self._stop.wait(max(0.2, TICK_SEC - (time.time() - t0)))
+            self._stop.wait(max(0.2, (3.0 if runtime.light() else TICK_SEC) - (time.time() - t0)))
 
     def snapshot(self) -> dict:
         return {"ticks": self.ticks, "status": self.status, "tick_sec": TICK_SEC, "yahoo_tick_sec": YAHOO_TICK_SEC, "mode": runtime.CFG.data_mode}

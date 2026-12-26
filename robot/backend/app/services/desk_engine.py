@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from app.core import runtime
 from app.markets.registry import EXTRA, MARKETS
 from app.services import market_feed as feed
 
@@ -107,6 +108,7 @@ class DeskEngine:
     def _one(self, job):
         m, ins = job
         key = f"{m}:{ins.symbol}"
+        cpu0 = time.thread_time()
         try:
             f = feed.get_frame(m, ins.symbol, "1d", 400, allow_sim=AGENT_SIM)
             b = build_base(f.c, f.h, f.l)
@@ -115,13 +117,15 @@ class DeskEngine:
             return key, b, {"m": m, "s": ins.symbol, "n": ins.name, "src": f.source, "sim": bool(f.is_simulated), "dl": bool(f.delayed)}, None
         except Exception as exc:  # noqa: BLE001 - tek sembol motoru durdurmasın
             return key, None, None, f"{type(exc).__name__}: {str(exc)[:80]}"
+        finally:
+            runtime.breathe(cpu0, 0.04)
 
     def refresh_bases(self) -> None:
         jobs = universe()
         with self._lock:
             self.stats.update(total=len(jobs), refreshing=True)
         try:
-            with ThreadPoolExecutor(max_workers=12, thread_name_prefix="deskbase") as ex:
+            with ThreadPoolExecutor(max_workers=1 if runtime.light() else 12, thread_name_prefix="deskbase") as ex:
                 for key, b, meta, err in ex.map(self._one, jobs):
                     with self._lock:
                         if b:
@@ -187,7 +191,7 @@ class DeskEngine:
                 self.compute()
             except Exception as exc:  # noqa: BLE001
                 self.stats["err"] = f"{type(exc).__name__}: {exc}"[:160]
-            self._stop.wait(max(0.2, 1.0 - (time.time() - t0)))
+            self._stop.wait(5.0 if runtime.light() else max(0.2, 1.0 - (time.time() - t0)))
 
     def start(self) -> None:
         if self._th and self._th.is_alive():

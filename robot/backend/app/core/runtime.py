@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 
 
@@ -65,6 +66,18 @@ def load() -> RuntimeConfig:
 
 
 CFG = load()
+
+
+def light() -> bool:
+    """Zayıf sunucu kipi (Render ücretsiz plan: 0,1 işlemci). LIGHT=0/1 ile elle seçilir; verilmezse Render'da açıktır."""
+    return _b("LIGHT", bool(os.environ.get("RENDER")))
+
+
+def breathe(cpu0: float, share: float = 0.02) -> None:
+    """Hafif kipte arka plan işi: harcanan işlemci süresinin karşılığı kadar uyur ki canlı fiyat ve sayfalar beklemesin.
+    cpu0 = işten önceki time.thread_time()."""
+    if light():
+        time.sleep(min(20.0, max(0.05, (time.thread_time() - cpu0) / share)))
 
 
 def reload() -> RuntimeConfig:

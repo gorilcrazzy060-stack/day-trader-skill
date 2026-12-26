@@ -74,6 +74,8 @@ function tickClock() { const n = new Date(); $("#clock").textContent = "UTC " + 
 async function refreshBadges() {
   try {
     const [o, lv] = await Promise.all([api("/overview"), api("/app/live")]); state.overview = o; state.live = lv;
+    clearTimeout(state.lvT); if (lv.state === "wait") state.lvT = setTimeout(refreshBadges, 8000);   // fiyat gelince etiket hemen düzelsin
+    const apLv = $("#ap-lv"); if (apLv && typeof stateNote === "function") apLv.innerHTML = stateNote(lv);
     $("#top-badges").innerHTML = `<span class="pill paper">PAPER</span>` +
       (lv.state === "sim" ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON<span class="wd"> VERİSİ</span></span>` : lv.state === "live" ? `<span class="pill live stream" title="${lv.fresh} varlığın fiyatı canlı">● CANLI</span>` : `<span class="pill sim" title="${esc(lv.error || "Fiyat kaynağından yanıt bekleniyor")}">FİYAT BEKLENİYOR</span>`) +
       (o.kill_switch.active ? `<span class="pill kill-on">KILL SWITCH AKTİF</span>` : "") + streamPill();

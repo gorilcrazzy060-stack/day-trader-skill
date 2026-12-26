@@ -74,7 +74,12 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 # ------------------------------------------------------------------ public
 @route("GET", "/health", auth=False)
 def health(ctx):
-    return {"status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode}
+    return {"status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed()}
+
+
+def _feed() -> dict:
+    from app.services import app_view
+    return {k: v for k, v in app_view.live_state().items() if k != "mode"}
 
 
 @route("GET", "/auth/status", auth=False)
@@ -1050,6 +1055,8 @@ def floor_state(ctx):
         after = int(ctx.q.get("after") or 0)
     except ValueError:
         raise ApiError(400, "after sayı olmalı") from None
+    if runtime.light():
+        floor.maybe_start()
     return clean(floor.get_floor().state(after))
 
 
@@ -1247,6 +1254,8 @@ def agents_dip_crew(ctx):
         after = int(ctx.q.get("after") or 0)
     except ValueError:
         raise ApiError(400, "after sayı olmalı") from None
+    if runtime.light():
+        dip_crew.maybe_start()
     return clean(dip_crew.get_crew().state(after))
 
 

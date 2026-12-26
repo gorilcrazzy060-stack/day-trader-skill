@@ -25,6 +25,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from app.core import runtime
+
 UA = os.getenv("SEC_USER_AGENT") or (f"GlobalAITrading research {os.getenv('SEC_EMAIL')}" if os.getenv("SEC_EMAIL") else "GlobalAITrading research (contact: set SEC_USER_AGENT in .env)")
 
 
@@ -535,7 +537,7 @@ class CompanyRobot:
                 self.cycle()
             except Exception as e:  # tek hata döngüyü öldürmesin
                 self.health["predict"]["err"] = f"döngü: {e}"[:160]
-            self._stop.wait(float(os.getenv("CO_TICK_SEC", "1")))
+            self._stop.wait(float(os.getenv("CO_TICK_SEC", "5" if runtime.light() else "1")))
 
     def cycle(self, now: float | None = None) -> None:
         t0 = time.perf_counter()

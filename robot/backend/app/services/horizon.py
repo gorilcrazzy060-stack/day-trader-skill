@@ -8,6 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
+from app.core import runtime
 from app.markets.registry import MARKETS, venue_is_open
 from app.services import signal_watch as sw
 
@@ -78,11 +79,14 @@ class HorizonScanner:
                         continue
                     if tf == "1d" and not (open_ or full):
                         continue
+                    cpu0 = time.thread_time()
                     try:
                         rep = self.t.analyze(mid, ins.symbol, tf, persist=False)
                     except Exception:
                         self.status["errors"] += 1
                         continue
+                    finally:
+                        runtime.breathe(cpu0)
                     if not rep.get("ok"):
                         continue
                     new = summarize(rep)

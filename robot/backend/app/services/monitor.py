@@ -79,6 +79,7 @@ class Monitor:
                 if only and mid not in only:
                     continue
                 for ins in m.instruments:
+                    cpu0 = time.thread_time()
                     try:
                         rep = self.t.analyze(mid, ins.symbol, None, persist=False)
                         n += 1
@@ -86,6 +87,9 @@ class Monitor:
                         prices[f"{mid}:{ins.symbol}"] = [rep.get("price"), rep.get("change_pct"), rep.get("action"), rep.get("confidence")]
                     except Exception as exc:
                         errs.append(f"{mid}/{ins.symbol}: {type(exc).__name__}: {exc}"[:200])
+                    finally:
+                        if threading.current_thread() is self._thread:   # elle "Şimdi tara" bekletilmez
+                            runtime.breathe(cpu0)
             try:
                 self.t.housekeeping()
             except Exception as exc:
