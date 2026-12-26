@@ -137,7 +137,7 @@ class Notifier:
 
     def settings(self) -> dict:
         w = telegram_link.want()
-        return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "summary": w["summary"],
+        return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "summary": w["summary"], "video": w["video"],
                 "news": w["news"] and _env("NOTIFY_NEWS") != "0", "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
                 "keywords": [k.strip().lower() for k in (_env("NOTIFY_NEWS_KEYWORDS") or DEFAULT_KW).split(",") if k.strip()],
                 "max_per_hour": int(_env("NOTIFY_MAX_PER_HOUR") or 20)}
@@ -242,6 +242,10 @@ class Notifier:
             self._queue.pop(0)
             if q.get("fill"):
                 telegram_link.mark(fill_ts=q["fill"]["ts"])
+                if text and q["fill"]["what"] == "open":
+                    from app.services import goril_spiker
+                    from app.services.terminal import get_terminal
+                    goril_spiker.note(get_terminal().store.get("lot" if q["fill"].get("lot") else "position", str(q["fill"]["id"])))
 
     def _maybe_summary(self) -> None:
         if not channels() or not self.settings()["summary"] or runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
@@ -321,7 +325,8 @@ class Notifier:
             self._stop.wait(1.0)
 
     def snapshot(self) -> dict:
-        return {**self.settings(), "status": self.status, "recent": self.sent[-10:]}
+        from app.services import goril_spiker
+        return {**self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
 
 
 _N: Notifier | None = None

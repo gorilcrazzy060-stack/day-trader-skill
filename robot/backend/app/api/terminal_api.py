@@ -74,8 +74,8 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 # ------------------------------------------------------------------ public
 @route("GET", "/health", auth=False)
 def health(ctx):
-    from app.services import keep_awake
-    return {"status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state()}
+    from app.services import goril_spiker, keep_awake
+    return {"goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state()}
 
 
 def _feed() -> dict:
@@ -250,6 +250,13 @@ def notify_tg_want(ctx):
 @route("POST", "/notify/telegram/unlink")
 def notify_tg_unlink(ctx):
     return _tg(lambda L: L.unlink())
+
+
+@route("POST", "/notify/telegram/video")
+def notify_tg_video(ctx):
+    """Goril spiker şimdi bir bülten hazırlayıp kanala göndersin."""
+    from app.services import goril_spiker
+    return _tg(lambda L: goril_spiker.ask())
 
 
 @route("POST", "/notify/telegram/market")

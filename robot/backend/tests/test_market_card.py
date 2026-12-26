@@ -20,8 +20,8 @@ def test_every_row_sends_its_own_picture(sent, name):
     C.send(name); C.send(name)                      # üst üste dokunuş tek resim
     assert len(sent) == 1
     m, k = sent[0]
-    assert m == "sendPhoto" and k["caption"].split(":")[0].endswith(name) and "SİMÜLASYON" in k["caption"] and len(k["caption"]) < 1024
-    assert Image.open(io.BytesIO(k["file"][3])).size == (C.W, C.H)
+    assert m == "sendPhoto" and name + ": " in k["caption"] and "SİMÜLASYON" in k["caption"] and len(k["caption"]) < 1024
+    assert Image.open(io.BytesIO(k["file"][3])).size[0] == C.W
 
 
 def test_buy_picture_has_levels_and_failure_can_be_retried(sent, monkeypatch):
@@ -33,7 +33,7 @@ def test_buy_picture_has_levels_and_failure_can_be_retried(sent, monkeypatch):
     with pytest.raises(tl.TgError):
         C.send("Kripto")
     monkeypatch.setattr(tl, "call", ok); C.send("Kripto")
-    t = sent[0][1]["caption"]; assert t.startswith("🔴 Kripto") and "kararı: SAT" in t and "TP: " in t and "SL: " in t
+    t = sent[0][1]["caption"]; assert t.startswith("🔴 Kripto") and "SAT · UYGULANABİLİR" in t and "Hedef: " in t and "Stop: " in t
 
 
 def test_needs_link_and_known_name(sent, monkeypatch):

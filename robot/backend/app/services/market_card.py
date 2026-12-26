@@ -1,23 +1,24 @@
-"""Bir piyasanın Telegram'a giden resmi: fiyat, saatlik mum grafiği, ajan kararı ve 5 ajanın oyu.
-Resimdeki her değer Ajan Masası çıktısından (agent_desk) gelir; ekrandaki listeyle aynı hesaptır."""
+"""Ajan Masası'ndaki işlem görselinin Telegram'a giden hâli: mum grafiği, giriş, stop ve hedef bölgeleri, plan ve ajan oyları.
+Resimdeki her değer Ajan Masası çıktısından (agent_desk) gelir; ekrandaki grafikle aynı hesaptır. Goril spikerin videosu da bu çizimi kullanır."""
 from __future__ import annotations
 
 import io
+import os
 import threading
 import time
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from app.markets.registry import get_instrument, venue_is_open
 from app.services.trade_messages import FOOT, price
 
-_DIR = Path(__file__).resolve().parents[1] / "static"
-_LOCK = threading.Lock()                # 512 MB sunucuda aynı anda tek resim
-W, H = 1080, 1350
-BG, PANEL, LINE, TEXT, MUTED, UP, DOWN, AMBER = "#12120d", "#1c1c15", "#3a392b", "#f1ece0", "#aca692", "#0ecb81", "#f6465d", "#e8953a"
-ACCENT = {"Kripto": "#f59e0b", "Forex": "#3b82f6", "Hisse": "#22c55e", "Endeksler": "#a78bfa", "Emtia": "#eab308", "Vadeli": "#ef4444"}
+DIR = Path(__file__).resolve().parents[1] / "static"
+LOCK = threading.Lock()                 # 512 MB sunucuda aynı anda tek çizim (resim ya da video)
+W = 1080
+PAPER, CARD, LINE, INK, MUTED, UP, DOWN, BLUE, WAIT = "#f9f8f6", "#ffffff", "#e6e3dc", "#2a2a20", "#77736a", "#16a34a", "#dc2626", "#2563eb", "#b45309"
 VOTE = {"LONG": ("AL", UP), "SHORT": ("SAT", DOWN), "FLAT": ("NÖTR", MUTED), "PASS": ("GEÇ", MUTED)}
-ROLE = {"spotter": "Yön ve güç", "prior": "Geçmiş başarı", "edge": "Avantaj", "kelly": "Pozisyon boyutu", "closer": "Çıkış planı"}
+ROLE = {"spotter": "Yön", "prior": "Olasılık", "edge": "Avantaj", "kelly": "Boyut", "closer": "Çıkış"}
 
 
 def rows() -> dict[str, tuple[str, str]]:
@@ -25,12 +26,29 @@ def rows() -> dict[str, tuple[str, str]]:
     return {n: (m, s) for n, m, s in ARMY}
 
 
-def verdict(r: dict) -> tuple[str, str]:
-    n = next(a for a in r["agents"] if a["id"] == "taker")["metrics"]["agree"]
-    return ("AL" if r["side"] == "LONG" else "SAT", UP if r["side"] == "LONG" else DOWN) if r["go"] else (f"İŞLEM YOK, {n}/5 AJAN", TEXT)
+def agent(r: dict, k: str) -> dict:
+    return next(a for a in r["agents"] if a["id"] == k)
 
 
-def _state(r: dict) -> str:
+def levels(r: dict, pos: dict | None = None) -> dict | None:
+    """Giriş, stop, hedef. pos verilirse açılmış sanal işlemin kendi seviyeleri; yoksa masanın planı. Yön yoksa None."""
+    if pos:
+        return {"side": pos["side"].upper(), "entry": pos["entry"], "stop": pos["stop"], "target": pos["target"]}
+    c = agent(r, "closer")["metrics"]
+    return None if r["side"] == "FLAT" or c.get("stop") is None else {"side": r["side"], "entry": r["price"], "stop": c["stop"], "target": c["target"]}
+
+
+def verdict(r: dict, pos: dict | None = None) -> tuple[str, str]:
+    """Masadaki rozetin aynısı: (yazı, renk)."""
+    if pos:
+        return ("AL · İŞLEM AÇIK", UP) if pos["side"] == "long" else ("SAT · İŞLEM AÇIK", DOWN)
+    if r["side"] == "FLAT":
+        return "YÖN YOK", MUTED
+    w = "AL" if r["side"] == "LONG" else "SAT"
+    return (f"{w} · UYGULANABİLİR", UP if w == "AL" else DOWN) if r["go"] else (f"{w} YÖNÜ · KOŞULLU", WAIT)
+
+
+def state(r: dict) -> str:
     if r["simulated"]:
         return "SİMÜLASYON: fiyatlar gerçek değil"
     if not venue_is_open(get_instrument(r["market"], r["symbol"]).venue):
@@ -38,147 +56,224 @@ def _state(r: dict) -> str:
     return "Canlı fiyat" if r.get("live") else "Fiyat gecikmeli olabilir"
 
 
-def _now() -> str:
-    import os
+def now() -> datetime:
     from zoneinfo import ZoneInfo
-    return datetime.now(ZoneInfo(os.environ.get("REPORT_TZ", "").strip() or "Europe/Istanbul")).strftime("%d.%m.%Y %H:%M")
+    return datetime.now(ZoneInfo(os.environ.get("REPORT_TZ", "").strip() or "Europe/Istanbul"))
 
 
-def _head(size: int):
-    """Uygulamanın başlık yazısı iki dosyadadır (Latin + Türkçe ek harfler); okunamazsa DejaVu kullanılır."""
+@lru_cache(maxsize=64)
+def font(size: int, weight: int = 400):
     from PIL import ImageFont
-    out = []
+    f = ImageFont.truetype(str(DIR / "fonts" / "inter.ttf"), size)
+    f.set_variation_by_axes([weight])
+    return f
+
+
+def title(d, x: float, y: float, s: str, size: int, fill: str) -> float:
+    """Uygulamanın başlık yazısı (Latin + Türkçe ek harfler iki dosyada). Taban çizgisi y'de; bittiği x'i döndürür."""
+    from PIL import ImageFont
+    fs = []
     for f in ("big-shoulders-latin.woff2", "big-shoulders-latin-ext.woff2"):
         try:
-            x = ImageFont.truetype(str(_DIR / "fonts" / f), size)
-            x.set_variation_by_axes([900])
-            out.append(x)
-        except (OSError, NotImplementedError):
-            return None
-    return out
-
-
-def _title(d, x: float, y: float, s: str, size: int, fill: str) -> float:
-    """Taban çizgisi y'de; yazının bittiği x'i döndürür."""
-    from app.services.video_render import _font
-    h = _head(size)
-    if not h:
-        f = _font(int(size * .72))
-        d.text((x, y), s, font=f, fill=fill, anchor="ls")
-        return x + d.textlength(s, font=f)
+            v = ImageFont.truetype(str(DIR / "fonts" / f), size)
+            v.set_variation_by_axes([900])
+            fs.append(v)
+        except (OSError, NotImplementedError):          # woff2 okunamayan kurulumda düz kalın yazı
+            fs = [font(int(size * .8), 900)] * 2
+            break
     for ch in s:
-        f = h[1] if ch in "ğĞşŞİ" else h[0]
+        f = fs[1] if ch in "ğĞşŞİ" else fs[0]
         d.text((x, y), ch, font=f, fill=fill, anchor="ls")
         x += d.textlength(ch, font=f)
     return x
 
 
-def _body(size: int):
-    from PIL import ImageFont
+def spaced(d, x: float, y: float, s: str, f, fill: str, gap: float) -> float:
+    for ch in s:
+        d.text((x, y), ch, font=f, fill=fill, anchor="ls")
+        x += d.textlength(ch, font=f) + gap
+    return x
 
-    from app.services.video_render import _font
-    try:
-        return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", size)
-    except OSError:
-        return _font(size)
+
+def face(size: int):
+    from PIL import Image, ImageDraw
+    im = Image.open(DIR / "goril-dusun.jpg").convert("RGB").resize((size, size), Image.LANCZOS)
+    m = Image.new("L", (size * 4, size * 4))
+    ImageDraw.Draw(m).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    im.putalpha(m.resize((size, size), Image.LANCZOS))
+    return im
+
+
+def _mix(a: str, b: str, k: float) -> tuple[int, ...]:
+    A, B = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (a, b))
+    return tuple(round(x * k + y * (1 - k)) for x, y in zip(A, B))
+
+
+def chart(r: dict, w: int, h: int, u: float = 1.0, pos: dict | None = None, candles: bool = True, plan: bool = True):
+    """Masadaki «FİYAT · İŞLEM NOKTASI» grafiği. Etiketler sağdaki boşlukta durur, mumların üstünü kapatmaz.
+    candles / plan kapatılınca aynı ölçekte yarım çizim döner (videoda sırayla belirir)."""
+    from PIL import Image, ImageDraw
+    S = 2                                                    # iki kat çizilip küçültülür: kenarlar pürüzsüz
+    W2, H2, bg = w * S, h * S, "#fefdfc"
+    im = Image.new("RGB", (W2, H2), bg)
+    d = ImageDraw.Draw(im)
+    s, L, px = r["series"], levels(r, pos), r["price"]
+    o, hi, lo, c = (s[k][-96:] for k in "ohlc")
+    n = len(c)
+    f1, f2 = font(round(25 * u * S), 800), font(round(25 * u * S), 500)
+    tags = [("HEDEF", L["target"], UP), ("STOP", L["stop"], DOWN), (f"GİRİŞ · {'AL' if L['side'] == 'LONG' else 'SAT'}", L["entry"], BLUE)] if L else [("FİYAT", px, BLUE)]
+    size = lambda t, v: d.textlength(t + " ", font=f1) + d.textlength(price(v), font=f2) + 34 * u * S
+    gut = max(size(t, v) for t, v, _ in tags) + 18 * u * S
+    vals = [*hi, *lo, *(v for _, v, _ in tags)]
+    mx, mn = max(vals), min(vals)
+    pad = (mx - mn or mx * .01 or 1) * .07
+    Y = lambda v: (mx + pad - v) / (mx - mn + 2 * pad) * H2
+    x1 = W2 - gut
+    if L and plan:
+        e = Y(L["entry"])
+        for v, col in ((L["target"], UP), (L["stop"], DOWN)):
+            d.rectangle((0, min(e, Y(v)), W2, max(e, Y(v))), fill=_mix(col, bg, .10))
+    if candles:
+        step = x1 / (n + 1)
+        for i in range(n):
+            x, col = step * (i + .8), UP if c[i] >= o[i] else DOWN
+            d.line((x, Y(hi[i]), x, Y(lo[i])), fill=col, width=max(2, round(1.2 * S * u)))
+            a, b = sorted((Y(o[i]), Y(c[i])))
+            d.rectangle((x - step * .33, a, x + step * .33, max(b, a + S)), fill=col)
+    if plan:
+        for t, v, col in tags:
+            y, dash = Y(v), v not in (L or {}).values() or t[0] != "G"
+            for x in range(0, W2, round(13 * u * S)) if dash and L else (0,):
+                d.line((x, y, x + (8 * u * S if dash and L else W2), y), fill=col, width=round(2.4 * u * S))
+        ph, at = 42 * u * S, sorted(([Y(v), t, v, col] for t, v, col in tags), key=lambda q: q[0])
+        for i in range(1, len(at)):                             # etiketler üst üste binmez; çizgiler gerçek yerinde kalır
+            at[i][0] = max(at[i][0], at[i - 1][0] + ph + 5 * S)
+        over = max(0, at[-1][0] + ph / 2 + 4 * S - H2)
+        for i in range(len(at) - 1, -1, -1):
+            at[i][0] = max(ph / 2 + 4 * S, min(at[i][0], at[-1][0] - over if i == len(at) - 1 else at[i + 1][0] - ph - 5 * S))
+        for y, t, v, col in at:
+            tw = size(t, v)
+            d.rounded_rectangle((W2 - tw - 8 * u * S, y - ph / 2, W2 - 8 * u * S, y + ph / 2), 11 * u * S, fill=col)
+            x = W2 - tw - 8 * u * S + 17 * u * S
+            d.text((x, y), t + " ", font=f1, fill="#fff", anchor="lm")
+            d.text((x + d.textlength(t + " ", font=f1), y), price(v), font=f2, fill="#fff", anchor="lm")
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def label(r: dict) -> str:
+    return r["symbol"].strip("^").split("=")[0]
+
+
+def change(r: dict) -> float:
+    """Son 24 saatlik mumdaki değişim, yüzde."""
+    c = r["series"]["c"]
+    return (r["price"] / c[-25] - 1) * 100 if len(c) > 25 and c[-25] else 0.0
+
+
+def pc(v: float) -> str:
+    return ("+" if v > 0 else "-" if v < 0 else "") + "%" + f"{abs(v):.2f}".replace(".", ",")
+
+
+def pill(d, x1: float, y: float, s: str, col: str, size: int) -> float:
+    f = font(size, 800)
+    w = d.textlength(s, font=f) + size * 1.3
+    d.rounded_rectangle((x1 - w, y - size * .95, x1, y + size * .95), size, fill=col)
+    d.text((x1 - w / 2, y), s, font=f, fill="#fff", anchor="mm")
+    return w
 
 
 def render(name: str, r: dict) -> bytes:
     from PIL import Image, ImageDraw
-
-    from app.services.video_render import _font
-    im = Image.new("RGB", (W, H), BG)
+    L, M, P = levels(r), 40, 76
+    H = 1444 if L else 1266
+    im = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(im)
-    M, f_s, f_m, f_b = 56, _body(26), _body(30), _font(30)
-    face = Image.open(_DIR / "goril-mini.jpg").convert("RGB").resize((76, 76))
-    mask = Image.new("L", (304, 304))
-    ImageDraw.Draw(mask).ellipse((0, 0, 303, 303), fill=255)
-    im.paste(face, (M, 44), mask.resize((76, 76)))
-    _title(d, M + 94, 100, "CRAZZYGORİLLA", 52, TEXT)
-    d.text((W - M, 98), _now(), font=f_s, fill=MUTED, anchor="rs")
-    ins = get_instrument(r["market"], r["symbol"])
-    d.rounded_rectangle((M, 160, M + 12, 298), 6, fill=ACCENT.get(name, AMBER))
-    d.text((M + 36, 188), f"{name}, {ins.name}", font=f_m, fill=MUTED, anchor="ls")
-    _title(d, M + 34, 296, price(r["price"]), 106, TEXT)
-    c = r["series"]["c"][-60:]
-    ch = (c[-1] / c[0] - 1) * 100
-    d.text((W - M, 256), f"{'+' if ch > 0 else '-' if ch < 0 else ''}%{abs(ch):.2f}".replace(".", ","), font=_font(42), fill=UP if ch > 0 else DOWN if ch < 0 else MUTED, anchor="rs")
-    d.text((W - M, 296), f"son {len(c)} saatlik mum", font=f_s, fill=MUTED, anchor="rs")
-    # --- grafik (saatlik mumlar)
-    x0, y0, x1, y1 = M, 336, W - M, 836
-    d.rounded_rectangle((x0, y0, x1, y1), 20, fill=PANEL)
-    o, h, lo = (r["series"][k][-60:] for k in "ohl")
-    closer = next(a for a in r["agents"] if a["id"] == "closer")["metrics"]
-    marks = [(closer["target"], "TP", UP), (closer["stop"], "SL", DOWN)] if r["go"] and closer["stop"] else []
-    vals = [*h, *lo, *(m[0] for m in marks)]
-    mx, mn = max(vals), min(vals)
-    pad = (mx - mn or mx * .01 or 1) * .06
-    mx, mn = mx + pad, mn - pad
-    gx1 = x1 - 176
-    Y = lambda v: y0 + 26 + (mx - v) / (mx - mn) * (y1 - y0 - 52)
-    for i in range(5):
-        v = mn + (mx - mn) * (i + .5) / 5
-        d.line((x0 + 24, Y(v), gx1, Y(v)), fill="#2b2a20", width=2)
-        if abs(Y(v) - Y(c[-1])) > 34:
-            d.text((gx1 + 14, Y(v)), price(v), font=_body(24), fill=MUTED, anchor="lm")
-    step = (gx1 - x0 - 34) / len(c)
-    for i in range(len(c)):
-        x, col = x0 + 28 + step * (i + .5), UP if c[i] >= o[i] else DOWN
-        d.line((x, Y(h[i]), x, Y(lo[i])), fill=col, width=2)
-        a, b = sorted((Y(o[i]), Y(c[i])))
-        d.rectangle((x - step * .33, a, x + step * .33, max(b, a + 2)), fill=col)
-    for v, t, col in marks:
-        d.line((x0 + 24, Y(v), gx1, Y(v)), fill=col, width=3)
-        d.text((x0 + 32, Y(v) - 6), f"{t} {price(v)}", font=_font(24), fill=col, anchor="ls")
-    yl = Y(c[-1])
-    d.line((x0 + 24, yl, gx1, yl), fill=AMBER, width=2)
-    d.rounded_rectangle((gx1 + 4, yl - 21, x1 - 8, yl + 21), 8, fill=AMBER)
-    d.text(((gx1 + x1 - 4) / 2, yl), price(c[-1]), font=_font(24), fill="#14140d", anchor="mm")
-    # --- karar ve oylar
+    im.paste(f := face(92), (M, 34), f)
+    title(d, M + 112, 100, "CRAZZYGORİLLA", 60, INK)
+    d.text((W - M, 70), now().strftime("%d.%m.%Y"), font=font(26), fill=MUTED, anchor="rs")
+    d.text((W - M, 104), now().strftime("%H:%M"), font=font(26, 700), fill=INK, anchor="rs")
+
+    def card(y0, y1):
+        d.rounded_rectangle((M, y0, W - M, y1), 28, fill=CARD, outline=LINE, width=2)
+    ins, st = get_instrument(r["market"], r["symbol"]), state(r)
+    card(156, 330)
+    d.text((P, 212), f"{name}: {ins.name}", font=font(32, 600), fill=MUTED, anchor="ls")
+    d.text((P, 294), price(r["price"]), font=font(74, 800), fill=INK, anchor="ls")
+    ch = change(r)
+    d.text((W - P, 212), st, font=font(26, 600), fill=UP if st == "Canlı fiyat" else MUTED, anchor="rs")
+    d.text((W - P, 290), pc(ch), font=font(46, 800), fill=UP if ch > 0 else DOWN if ch < 0 else MUTED, anchor="rs")
+    d.text((W - P - d.textlength(pc(ch), font=font(46, 800)) - 14, 290), "24 mum", font=font(24), fill=MUTED, anchor="rs")
+    card(350, 950)
+    spaced(d, P, 402, f"FİYAT · İŞLEM NOKTASI {label(r)}", font(26, 800), MUTED, 3)
+    im.paste(chart(r, W - 2 * P, 500), (P, 428))
+    y = 970
     v, col = verdict(r)
-    _title(d, M, 922, v, 76, col)
-    d.text((W - M, 188), _state(r), font=f_s, fill=UP if _state(r) == "Canlı fiyat" else MUTED, anchor="rs")
-    y = 952
-    for a in (next(z for z in r["agents"] if z["id"] == k) for k in ROLE):
-        t, vc = VOTE.get(a["vote"], VOTE["PASS"])
-        d.line((M, y, W - M, y), fill=LINE, width=2)
-        d.text((M, y + 42), ROLE[a["id"]], font=f_m, fill=TEXT, anchor="ls")
-        d.text((W - M, y + 42), t, font=f_b, fill=vc, anchor="rs")
-        y += 62
-    d.line((M, y, W - M, y), fill=LINE, width=2)
-    d.text((M, H - 40), FOOT, font=f_s, fill=MUTED, anchor="ls")
+    card(y, y + (290 if L else 56 + 2 * 28))
+    spaced(d, P, y + 62, "İŞLEM NOKTASI", font(26, 800), MUTED, 3)
+    pill(d, W - P, y + 53, v, col, 25)
+    if L:
+        e = L["entry"]
+        for i, (t, val, c) in enumerate((("Giriş", e, BLUE), ("Stop", L["stop"], DOWN), ("Hedef", L["target"], UP))):
+            x = P + i * 316
+            d.text((x, y + 140), t, font=font(28, 500), fill=MUTED, anchor="ls")
+            d.text((x, y + 190), price(val), font=font(44, 800), fill=c, anchor="ls")
+            s = "şu anki fiyat" if i == 0 else ("kâr" if i == 2 else "zarar") + f" %{abs(val / e - 1) * 100:.2f}".replace(".", ",")
+            d.text((x, y + 236), s, font=font(27, 500), fill=MUTED, anchor="ls")
+        y += 290
+    else:
+        y += 112
+    y += 62
+    n = agent(r, "taker")["metrics"]["agree"]
+    d.text((P, y), f"Ajanların oyu: {n}/5", font=font(28, 700), fill=INK, anchor="ls")
+    for i, k in enumerate(ROLE):
+        t, c = VOTE.get(agent(r, k)["vote"], VOTE["PASS"])
+        x = 392 + i * 128
+        d.text((x + 50, y - 12), ROLE[k], font=font(22, 500), fill=MUTED, anchor="ms")
+        d.text((x + 50, y + 22), t, font=font(28, 800), fill=c, anchor="ms")
+    d.text((M, H - 34), FOOT, font=font(24), fill=MUTED, anchor="ls")
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
 
 
 def caption(name: str, r: dict) -> str:
-    ins, (v, _) = get_instrument(r["market"], r["symbol"]), verdict(r)
-    closer = next(a for a in r["agents"] if a["id"] == "closer")["metrics"]
-    out = [f"{'🟢' if v == 'AL' else '🔴' if v == 'SAT' else '⚪'} {name}: {ins.name} ({r['symbol'].strip('^')})", "", f"Fiyat: {price(r['price'])}", f"Ajanların kararı: {v if r['go'] else v.replace('İŞLEM YOK', 'işlem yok').replace('AJAN', 'ajan hemfikir')}"]
-    if r["go"] and closer["stop"]:
-        out += [f"TP: {price(closer['target'])}", f"SL: {price(closer['stop'])}"]
-    return "\n".join([*out, f"Aroon durumu: {r['state']}", _state(r), "", FOOT])
+    L, (v, _), n = levels(r), verdict(r), agent(r, "taker")["metrics"]["agree"]
+    icon = ("🟢" if r["side"] == "LONG" else "🔴") if r["go"] else "🟡" if L else "⚪"
+    out = [f"{icon} {name}: {get_instrument(r['market'], r['symbol']).name}", v, "", f"{'Giriş' if L else 'Fiyat'}: {price(r['price'])}"]
+    if L:
+        out += [f"Stop: {price(L['stop'])}", f"Hedef: {price(L['target'])}"]
+    why = [] if r["go"] else [f"Ajanların {n}/5'i hemfikir, bu yüzden işlem açılmadı."]
+    return "\n".join([*out, "", *why, state(r), FOOT])
+
+
+def ready() -> None:
+    from app.services import telegram_link
+    if not all(telegram_link.creds()):
+        raise telegram_link.TgError("Önce Ayarlar → Bildirimler'den Telegram'ı bağla")
 
 
 def send(name: str) -> dict:
     from app.services import agent_desk, telegram_link
     if name not in rows():
         raise ValueError("Bu listede öyle bir piyasa yok")
-    if not all(telegram_link.creds()):
-        raise telegram_link.TgError("Önce Ayarlar → Bildirimler'den Telegram'ı bağla")
-    if not _LOCK.acquire(timeout=20):
-        raise telegram_link.TgError("Başka bir resim hazırlanıyor, birazdan tekrar dene")
+    ready()
+    if time.time() - _sent.get(name, 0) < 5:
+        return {"ok": True, "again": True}              # üst üste dokunuş: aynı resim iki kez gitmez
+    _sent[name] = time.time()
     try:
-        if time.time() - _sent.get(name, 0) < 5:
-            return {"ok": True, "again": True}          # üst üste dokunuş: aynı resim iki kez gitmez
         market, symbol = rows()[name]
         r = agent_desk.run(market, symbol, "1h")
-        telegram_link.call("sendPhoto", timeout=40, file=("photo", "piyasa.png", "image/png", render(name, r)), chat_id=telegram_link.creds()[1], caption=caption(name, r))
-        _sent[name] = time.time()
+        if not LOCK.acquire(timeout=20):
+            raise telegram_link.TgError("Başka bir resim hazırlanıyor, birazdan tekrar dene")
+        try:
+            png = render(name, r)
+        finally:
+            LOCK.release()
+        telegram_link.call("sendPhoto", timeout=40, file=("photo", "piyasa.png", "image/png", png), chat_id=telegram_link.creds()[1], caption=caption(name, r))
         return {"ok": True}
-    finally:
-        _LOCK.release()
+    except BaseException:
+        _sent.pop(name, None)
+        raise
 
 
 _sent: dict[str, float] = {}

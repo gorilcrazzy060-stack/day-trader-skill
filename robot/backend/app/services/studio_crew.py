@@ -12,6 +12,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from app.core import runtime
 from app.services import content_agents as ca
 from app.services import video_render as vr
 from app.services import studio_roster as sr
@@ -420,7 +421,10 @@ class StudioCrew:
     def _loop(self) -> None:
         while not self._stop.wait(10):
             try:
-                if not self.auto or self.busy:
+                from app.services import goril_spiker
+                if not self.busy and goril_spiker.tick(self):
+                    continue
+                if not self.auto or self.busy or runtime.light() and goril_spiker._ok():   # zayıf sunucunun gücü goril videolarına kalsın
                     continue
                 st = vr.tools_status()
                 if not (st["pillow"] and st["ffmpeg"]):

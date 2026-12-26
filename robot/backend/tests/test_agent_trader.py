@@ -52,7 +52,7 @@ def test_cooldown_time_stop_and_total_risk_cap():
 def test_scan_one_posts_events_and_account_shape():
     t = at.AgentTrader()
     t.scan_one("crypto", "BTC/USDT", "Bitcoin")
-    assert t.events and t.events[-1]["kind"] in ("scan", "signal", "error")
+    assert t.events and t.events[-1]["kind"] in ("scan", "signal", "open", "error")   # sinyal güçlüyse aynı turda işlem de açılır
     a = t.account()
     assert {"equity", "open", "closed", "stats", "events", "scan", "note"} <= set(a)
     assert a["stats"]["reliable"] is False
