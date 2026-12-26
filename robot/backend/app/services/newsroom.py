@@ -12,7 +12,9 @@ import threading
 import time
 
 from app.services import content_agents as ca
+from app.core import runtime
 from app.services import econ_video as ev_
+from app.services import goril_spiker
 from app.services import personas as pe
 from app.services import studio_crew as sc
 from app.services import video_render as vr
@@ -253,6 +255,8 @@ class Newsroom:
 
     def _s_video(self):
         c = self.ctx; t = c.get("topic"); r = c.get("r")
+        if runtime.light() and goril_spiker._ok():
+            self.say("yt", "video_creator", "Videoları goril spiker anlatıyor. Sunucunun gücü ona kalsın diye ayrı video yapmıyorum.", "work"); c["no_video"] = True; return
         if c.get("cal"):
             ev, mode = c["cal"]; self.stage = "video üretimi (takvim)"
             if not c.get("cal_st"):

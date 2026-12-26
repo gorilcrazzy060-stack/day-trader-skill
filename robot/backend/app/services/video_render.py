@@ -9,8 +9,12 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+
+from app.core import runtime
 
 W, H, FPS = 720, 1280, 15
+ONE = threading.Lock()                      # sunucuda aynı anda tek video yapılır: ikisi birden belleği doldurup sunucuyu düşürüyordu
 AG_COLOR = {"spotter": "#38bdf8", "prior": "#a78bfa", "edge": "#f59e0b", "kelly": "#22c55e", "closer": "#f97316", "taker": "#ef4444", "kurucu": "#eab308"}
 AG_LET = {"spotter": "S", "prior": "P", "edge": "E", "kelly": "K", "closer": "C", "taker": "T"}
 ORDER = ["spotter", "prior", "edge", "kelly", "closer", "taker"]
@@ -300,7 +304,12 @@ def _dur(path):
     return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
 
 
-def render_clip(out_path: str, *, hook: str, sym: str, side: int, series: list[float], levels: dict, lines: list[tuple[str, str, str]], end_title: str, end_sub: str, footer: str, voice: bool = True, phases: list | None = None, speak_hook: bool = False, chips: list | None = None, host: dict | None = None, progress=None) -> dict:
+def render_clip(out_path: str, **kw) -> dict:
+    with ONE:
+        return _render_clip(out_path, **kw)
+
+
+def _render_clip(out_path: str, *, hook: str, sym: str, side: int, series: list[float], levels: dict, lines: list[tuple[str, str, str]], end_title: str, end_sub: str, footer: str, voice: bool = True, phases: list | None = None, speak_hook: bool = False, chips: list | None = None, host: dict | None = None, progress=None) -> dict:
     """lines: [(ajan_id, ajan_adı, metin)]. Dönen: {sec, timeline, audio}."""
     st = tools_status()
     if not (st["pillow"] and st["ffmpeg"]):
@@ -338,7 +347,8 @@ def render_clip(out_path: str, *, hook: str, sym: str, side: int, series: list[f
         r = subprocess.run(ac + ["-filter_complex", flt, "-map", "[aout]", "-c:a", "aac", silent], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError("ses hatası: " + r.stderr[-300:])
-        cmd += ["-i", silent, "-vf", "scale=1080:1920:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", out_path]
+        cmd += ["-i", silent, *([] if runtime.light() else ["-vf", "scale=1080:1920:flags=lanczos"]), "-c:v", "libx264", "-preset", "veryfast",
+                *(["-tune", "zerolatency", "-threads", "1", "-x264-params", "ref=1"] if runtime.light() else []), "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", out_path]
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         for fi in range(n):
             if progress and fi % max(1, n // 20) == 0:

@@ -6,7 +6,7 @@ const bdStep = (i, now, t, body) => `<li class="${i < now ? "ok" : i === now ? "
 function bdGoril(g) {
   const b = $("#bd-gor"), s = $("#bd-gs"); if (!b) return; clearTimeout(BD.g);
   const l = g.last; b.disabled = g.busy; b.textContent = g.busy ? "Goril hazırlanıyor…" : "Goril şimdi anlatsın";
-  s.textContent = g.busy ? "Video yaklaşık 10 dakikada hazır olur ve kanala gider. Bu sayfayı kapatabilirsin." : l ? (l.sent ? `Son video ${dt(l.t)} kanala gitti.` : `Son video gönderilemedi: ${l.error}`) : "";
+  s.textContent = g.busy ? "Video yaklaşık 20 dakikada hazır olur ve kanala gider. Bu sayfayı kapatabilirsin." : l ? (l.sent ? `Son video ${dt(l.t)} kanala gitti.` : `Son video gönderilemedi: ${l.error}`) : "";
   if (g.busy) BD.g = setTimeout(async () => { try { const r = await api("/notify"); bdGoril(r.goril); } catch { bdGoril(g); } }, 8000);
   b.onclick = async () => { b.disabled = true; try { await api("/notify/telegram/video", { method: "POST", body: {} }); bdGoril({ busy: true, last: l }); } catch (e) { b.disabled = false; s.textContent = e.message; } };
 }

@@ -98,3 +98,21 @@ def test_silent_when_no_voice(monkeypatch, tmp_path):
 
 async def _nop():
     return None
+
+
+def test_weak_server_makes_one_video_at_a_time(monkeypatch):
+    """Zayıf sunucuda haber odası ayrı video başlatmaz (ikisi birden belleği doldurup sunucuyu düşürüyordu)."""
+    from app.services import goril_spiker as g, newsroom as nr, studio_crew as sc, video_render as vr
+    monkeypatch.setattr(nr.runtime, "light", lambda: True)
+    monkeypatch.setattr(g, "_ok", lambda want=True: True)
+    monkeypatch.setattr(sc, "get_crew", lambda: (_ for _ in ()).throw(AssertionError("video başlatıldı")))
+    room = nr.Newsroom.__new__(nr.Newsroom)
+    room.ctx, said = {"topic": {"s": "BTC/USDT", "m": "crypto"}, "r": {"side": "LONG"}}, []
+    room.say = lambda *a, **k: said.append(a)
+    room._s_video()
+    assert room.ctx["no_video"] and "goril" in said[0][2]
+    seen = []
+    monkeypatch.setattr(vr, "_render_clip", lambda *a, **k: seen.append(vr.ONE.locked()) or {})
+    monkeypatch.setattr(g, "_render", lambda *a: seen.append(vr.ONE.locked()) or {})
+    vr.render_clip("x"), g.render({}, "x", "x")
+    assert seen == [True, True] and not vr.ONE.locked()

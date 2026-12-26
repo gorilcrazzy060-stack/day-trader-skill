@@ -28,15 +28,40 @@ from app.services.trade_messages import FOOT, price
 
 W, H, PH, SR = 720, 1280, 692, 24000        # PH: fotoğraf alanının yüksekliği
 SPOTS = mc.DIR / "spiker"
+HEAD = (130, 0, 610, 560)                   # yalnız bu alan her karede yeniden çizilir
 MOUTH, EYES = (283, 256), (283, 159)        # tools/spiker_hazirla.py çıktısı
 VOICE = ("tr-TR-AhmetNeural", "+6%", "-14Hz")
 SLOTS = {9: "Sabah bülteni", 15: "Öğleden sonra bülteni", 21: "Akşam bülteni"}
 HELLO = {9: "Günaydın", 15: "Merhaba", 21: "İyi akşamlar"}
+SHARE, MEM_STOP, MEM_GO, WARM = .03, 420, 330, 300      # işlemci payı; bellek sınırları (MB); açılıştan sonra bekleme (sn)
 FLASH_GAP, FLASH_DAY, KEEP = 20 * 60, 6, 6
 DARK, CREAM, AMBER = "#12120d", "#f1ece0", "#e8953a"
 
 _L = threading.RLock()
+_T0 = time.time()
 _S: dict = {"flash": None, "ask": 0.0, "busy": False, "last": None}
+
+
+def _mem() -> int | None:
+    """Sunucudaki programların kullandığı bellek (MB). Dosya önbelleği sayılmaz: gerekince kendiliğinden boşalır."""
+    for f, key in (("memory.stat", "anon "), ("memory/memory.stat", "total_rss ")):
+        try:
+            return next(int(x.split()[1]) >> 20 for x in (Path("/sys/fs/cgroup") / f).read_text().splitlines() if x.startswith(key))
+        except (OSError, ValueError, StopIteration):
+            pass
+    return None
+
+
+def _rest(cpu0: float) -> None:
+    """Zayıf sunucuda (0,1 işlemci) her adımdan sonra dinlenir: canlı fiyat ve sayfalar beklemesin.
+    ffmpeg de çizim kadar harcar, o yüzden iki katı sayılır. Uyku uzuyorsa işlemci sıkışmıştır, bir de fazladan beklenir."""
+    if not runtime.light():
+        return
+    s = min(15.0, max(.05, (time.thread_time() - cpu0) * 2 / SHARE))
+    t = time.monotonic()
+    time.sleep(s)
+    if time.monotonic() - t - s > .4:
+        time.sleep(1)
 
 
 # ------------------------------------------------------------------ metin
@@ -87,7 +112,7 @@ def bulletin(hour: int | None = None) -> dict:
         try:
             cpu = time.thread_time()
             got[k] = agent_desk.run(m, s, "1h")
-            runtime.breathe(cpu, .05)
+            _rest(cpu)
         except Exception:  # noqa: BLE001  (veri gelmeyen piyasa anlatılmaz)
             pass
     live = {k: r for k, r in got.items() if _open(r)}
@@ -150,6 +175,7 @@ def shown(t: str) -> str:
 def _pcm(path: str) -> np.ndarray:
     from app.services.video_render import ffmpeg_exe
     r = subprocess.run([ffmpeg_exe(), "-v", "error", "-i", path, "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, timeout=60)
+    _rest(time.thread_time() - .04)                      # ffmpeg de işlemci harcadı
     a = np.frombuffer(r.stdout, np.int16).astype("float32") / 32768
     on = np.flatnonzero(np.abs(a) > .01)                 # baş ve sondaki sessizlik atılır, cümleler akar
     if not len(on):
@@ -248,10 +274,13 @@ class Presenter:
         from PIL import Image
         op = lambda n: Image.open(SPOTS / n).convert("RGB")
         self.base, self.m, self.e = op("taban.jpg"), [None] + [op(f"agiz-{i}.jpg") for i in range(1, 7)], [None, op("goz-1.jpg"), op("goz-2.jpg")]
-        self.cache: dict = {}
-        self.gx, self.gy = np.meshgrid(np.linspace(0, W, 19), np.linspace(0, PH, 18))
-        r = np.hypot((self.gx - 365) / 300, (self.gy - 235) / 300)
-        self.w = np.clip(1.25 - r, 0, 1) ** 2 * (3 - 2 * np.clip(1.25 - r, 0, 1))
+        self.head, self.cache = self.base.crop(HEAD), {}
+        x0, y0, x1, y1 = HEAD
+        self.xs, self.ys = np.linspace(x0, x1, 12).astype(int), np.linspace(y0, y1, 13).astype(int)
+        self.gx, self.gy = np.meshgrid(self.xs.astype(float), self.ys.astype(float))
+        edge = np.minimum(np.minimum(self.gx - x0, x1 - self.gx) / 95, (y1 - self.gy) / 130)      # kenarda sıfır: duran fotoğrafla birleşir
+        e = np.clip(edge, 0, 1)
+        self.w = e * e * (3 - 2 * e)
         self.level, self.next, self.nod = 0.0, 1.6, 0.0
 
     def frame(self, t: float, loud: float):
@@ -265,26 +294,25 @@ class Presenter:
         g = 0 if b < 0 else 1 if b < .06 or b > .15 else 2
         im = self.cache.get((k, g))
         if im is None:
-            im = self.base.copy()
+            im = self.head.copy()
             if self.m[k]:
-                im.paste(self.m[k], MOUTH)
+                im.paste(self.m[k], (MOUTH[0] - HEAD[0], MOUTH[1] - HEAD[1]))
             if self.e[g]:
-                im.paste(self.e[g], EYES)
+                im.paste(self.e[g], (EYES[0] - HEAD[0], EYES[1] - HEAD[1]))
             if len(self.cache) > 7:
                 self.cache.clear()                                     # 512 MB sunucu
             self.cache[(k, g)] = im
         a = .016 * math.sin(t * .9) + .010 * math.sin(t * 2.3 + 1) + .012 * (self.nod - .3)      # kafa eğimi (radyan)
         dx, dy = 5 * math.sin(t * .63), 3.5 * math.sin(t * 1.7) + 9 * (self.nod - .3)
-        z = 1.045 + .012 * math.sin(t * .21)                                                     # kamera nefes alır
-        cx, cy, px, py = 360, 330, 380, 560
-        X = cx + (self.gx - cx) / z - self.w * (dx - a * (self.gy - py))
-        Y = cy + (self.gy - cy) / z - self.w * (dy + a * (self.gx - px))
-        q, xi, yi = [], np.linspace(0, W, 19).astype(int), np.linspace(0, PH, 18).astype(int)
-        for i in range(17):
-            for j in range(18):
-                q.append(((int(xi[j]), int(yi[i]), int(xi[j + 1]), int(yi[i + 1])),
+        px, py = 380, 560
+        X = self.gx - self.w * (dx - a * (self.gy - py)) - HEAD[0]
+        Y = np.maximum(self.gy - self.w * (dy + a * (self.gx - px)), 0) - HEAD[1]
+        x, y, q = self.xs - HEAD[0], self.ys - HEAD[1], []
+        for i in range(len(y) - 1):
+            for j in range(len(x) - 1):
+                q.append(((int(x[j]), int(y[i]), int(x[j + 1]), int(y[i + 1])),
                           (X[i, j], Y[i, j], X[i + 1, j], Y[i + 1, j], X[i + 1, j + 1], Y[i + 1, j + 1], X[i, j + 1], Y[i, j + 1])))
-        return im.transform((W, PH), Image.MESH, q, Image.BILINEAR)
+        return im.transform(im.size, Image.MESH, q, Image.BILINEAR)
 
 
 def _wrap(d, t: str, f, w: int) -> list[str]:
@@ -314,7 +342,7 @@ def scenes(sc: dict) -> dict:
     from PIL import Image, ImageDraw
     out = {}
     for k, r in sc["scenes"].items():
-        pos, col = sc["pos"], None
+        cpu, pos = time.thread_time(), sc["pos"]
         im = Image.new("RGB", (W, H), DARK)
         _card(im, 712, 1118)
         d = ImageDraw.Draw(im)
@@ -325,7 +353,10 @@ def scenes(sc: dict) -> dict:
         for a, b in ((False, False), (True, False), (True, True)):
             c = mc.chart(r, CH[2], CH[3], .82, pos, a, b)
             three.append(c)
+            _rest(cpu)
+            cpu = time.thread_time()
         out[k] = (im, three)
+        _rest(cpu)
     im = Image.new("RGB", (W, H), DARK)
     _card(im, 712, 1118)
     d = ImageDraw.Draw(im)
@@ -387,14 +418,33 @@ def chunks(t: str, d, f) -> list[list[str]]:
 
 
 def render(sc: dict, out: str, work: str, progress=None) -> dict:
+    from app.services.video_render import ONE
+    with ONE:                                                        # başka video yapılıyorsa bitmesi beklenir
+        runtime.VIDEO = True
+        try:
+            return _render(sc, out, work, progress)
+        finally:
+            runtime.VIDEO = False
+
+
+def _render(sc: dict, out: str, work: str, progress=None) -> dict:
     from PIL import Image, ImageDraw
 
     from app.services.video_render import ffmpeg_exe
-    fps = 15 if runtime.light() else 24
+    light = runtime.light()
+    fps = 12 if light else 24
     lines = [t for t, _ in sc["lines"]]
     a = soundtrack(lines, work, fps)
     art, who, fsub = scenes(sc), Presenter(), mc.font(34, 700)
     over = {k: _overlay(sc, k, sc["scenes"].get(k)) for k in art}
+    for k, (b, ch) in list(art.items()):                          # duran her şey baştan birleştirilir
+        b = b.copy()
+        b.paste(who.base, (0, 0))
+        for o, y in ((over[k][0], 0), (over[k][1], PH - 190)):
+            b.paste(o, (0, y), o)
+        ImageDraw.Draw(b).text((W / 2, 1260), FOOT, font=mc.font(20), fill="#aca692", anchor="ms")
+        art[k] = (b, ch)
+        _rest(time.thread_time() - .02)
     probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
     subs = []
     for (t, k), s, e in zip(sc["lines"], a["starts"], a["ends"]):
@@ -407,7 +457,7 @@ def render(sc: dict, out: str, work: str, progress=None) -> dict:
         if not cuts or cuts[-1][1] != k:
             cuts.append((s - .2 if cuts else 0.0, k))
     cmd = [ffmpeg_exe(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-thread_queue_size", "1", "-i", "-", "-i", a["wav"],
-           "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-crf", "25", "-threads", "1", "-x264-params", "ref=1", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", out]
+           "-c:v", "libx264", "-preset", "ultrafast" if light else "veryfast", "-tune", "zerolatency", "-crf", "27" if light else "25", "-threads", "1", "-x264-params", "ref=1", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", out]
     if shutil.which("nice"):
         cmd = ["nice", "-n", "15", *cmd]
     err = open(os.path.join(work, "ff.txt"), "w+b")
@@ -420,9 +470,11 @@ def render(sc: dict, out: str, work: str, progress=None) -> dict:
             at, k = [c for c in cuts if c[0] <= t][-1]
             base, ch = art[k]
             im = base.copy()
-            im.paste(who.frame(t, float(a["env"][i])), (0, 0))
+            im.paste(who.frame(t, float(a["env"][i])), HEAD[:2])
             for o, y in ((over[k][0], 0), (over[k][1], PH - 190)):
-                im.paste(o, (0, y), o)
+                box = (HEAD[0], 0, HEAD[2], min(o.height, HEAD[3] - y))
+                p1 = o.crop(box)
+                im.paste(p1, (HEAD[0], y), p1)
             if ch:
                 u = t - at
                 f = min(1.0, u / 1.3)                                       # mumlar soldan sağa gelir, sonra bölgeler ve etiketler
@@ -443,12 +495,12 @@ def render(sc: dict, out: str, work: str, progress=None) -> dict:
                         d.text((W / 2, 38 + 44 * n + (22 if len(subs[j][1]) == 1 else 0)), ln, font=fsub, fill=CREAM, anchor="ms")
                     subim[j] = s
                 im.paste(subim[j], (0, 1130))
-            d = ImageDraw.Draw(im)
-            d.text((W / 2, 1260), FOOT, font=mc.font(20), fill="#aca692", anchor="ms")
             p.stdin.write(im.tobytes())
             if progress and i % 30 == 0:
                 progress(i / total)
-            runtime.breathe(cpu, .04)
+            _rest(cpu)
+            if light and i % 15 == 0 and (_mem() or 0) > MEM_STOP:
+                raise RuntimeError("Sunucunun belleği doldu, video yarıda bırakıldı")
         p.stdin.close()
         if p.wait(300):
             raise RuntimeError("video birleştirilemedi")
@@ -573,6 +625,8 @@ def due(now=None) -> tuple[str, dict | None] | None:
 
 def tick(crew=None) -> dict | None:
     """Yayın Ekibi döngüsü 10 saniyede bir çağırır; iş varsa bir video yapar."""
+    if runtime.light() and (time.time() - _T0 < WARM or (_mem() or 0) > MEM_GO):
+        return None                                                  # sunucu yeni açıldı ya da dolu: sırası gelince yapılır
     d = due()
     if not d:
         return None
@@ -602,14 +656,6 @@ def tick(crew=None) -> dict | None:
             _S["busy"] = False
             if what == "ask":
                 _S["ask"] = 0.0
-
-
-def _mem() -> int | None:
-    """Sunucunun kullandığı bellek (MB): video yapılırken sınıra ne kadar yaklaşıldığı görülsün."""
-    try:
-        return int(Path("/sys/fs/cgroup/memory.current").read_text()) >> 20
-    except (OSError, ValueError):
-        return None
 
 
 def view() -> dict:
