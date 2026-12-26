@@ -2356,23 +2356,6 @@ async function pageAuto() {
   state.pageTimer = setTimeout(() => state.route === "#/auto" && !document.activeElement?.closest("[data-m]") && pageAuto(), 8000);
 }
 
-async function pageNotify() {
-  const r = await api("/notify"), on = r.channels.length > 0, names = { telegram: "Telegram", whatsapp_callmebot: "WhatsApp (CallMeBot)", whatsapp_twilio: "WhatsApp (Twilio)" };
-  setMain(`<div class="page-head"><div><h2>Telefon bildirimleri</h2><div class="muted">Sinyal uyarıları (giriş bölgesi, hedef, stop) ve anahtar kelimeli önemli haberler, sunucudan telefonuna otomatik gönderilir.</div></div></div>
-  <div class="grid g2" style="align-items:start"><div class="card"><h3>Durum</h3>
-    ${on ? `<div class="chk"><span class="up">●</span><div>Açık kanallar: <b>${r.channels.map((c) => esc(names[c] || c)).join(", ")}</b></div></div>
-    <div class="chk"><span>·</span><div>Gönderilen: <b>${r.status.sent}</b> · atlanan (saatlik sınır): ${r.status.skipped} · saatlik üst sınır: ${r.max_per_hour}</div></div>
-    ${r.status.errors.length ? `<div class="banner crit">Son hatalar: ${r.status.errors.map(esc).join("; ")}</div>` : ""}
-    <button class="btn primary" id="nt-test" style="margin-top:10px">Test mesajı gönder</button> <span id="nt-res" class="small"></span>`
-    : `<div class="banner info">Hiçbir kanal ayarlı değil. Sağdaki adımlardan birini <b>.env</b> dosyasına yazıp sunucuyu yeniden başlat.</div>`}
-    <h3 style="margin-top:16px">Ne gönderilir?</h3><ul class="ev"><li>Sinyal uyarıları: ${r.signals ? "açık" : "kapalı"}</li><li>Haberler: ${r.news ? "açık, yalnızca şu kelimeleri içerenler" : "kapalı"}</li></ul><div class="small dim">${r.keywords.map(esc).join(", ")}</div>
-    ${r.recent.length ? `<h3 style="margin-top:16px">Son gönderilenler</h3>${r.recent.slice().reverse().map((m) => `<div class="small" style="margin:6px 0"><span class="muted">${dt(m.ts)}</span> ${esc(m.text)}</div>`).join("")}` : ""}</div>
-  <div class="card"><h3>Kurulum (en kolayı: Telegram)</h3><ol class="ev"><li>Telegram'da <b>@BotFather</b> → /newbot → adım adım bot oluştur, verdiği <b>token</b>'ı kopyala.</li><li>Yeni botuna bir mesaj yaz, sonra tarayıcıda <span class="mono">api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</span> aç; <b>chat id</b> sayısını bul.</li><li><span class="mono">.env</span>: <span class="mono">TELEGRAM_BOT_TOKEN=...</span> ve <span class="mono">TELEGRAM_CHAT_ID=...</span></li></ol>
-    <h3 style="margin-top:14px">WhatsApp</h3><ul class="ev"><li><b>CallMeBot</b> (kişisel, ücretsiz, resmî değil): callmebot.com'dan WhatsApp için API anahtarı al; <span class="mono">CALLMEBOT_PHONE=+90...</span> ve <span class="mono">CALLMEBOT_APIKEY=...</span></li><li><b>Twilio</b> (resmî, ücretli): <span class="mono">TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM, WHATSAPP_TO</span></li></ul>
-    <div class="small dim" style="margin-top:10px">Anahtarlar yalnızca sunucudaki .env dosyasında durur; ekranda veya kayıtta görünmez.</div></div></div>`);
-  const b = $("#nt-test"); if (b) b.onclick = async () => { b.disabled = true; try { const t = await api("/notify/test", { method: "POST", body: {} }); $("#nt-res").textContent = Object.entries(t.result).map(([k, v]) => (names[k] || k) + ": " + v).join(" · "); } catch (e) { $("#nt-res").textContent = e.message; } b.disabled = false; };
-}
-
 /* ---------------------------------------------------------------- canlı haberler */
 state.news = []; state.newsSrc = ""; state.newsQ = "";
 function newsRow(n, fresh) {

@@ -215,6 +215,43 @@ def notify_status(ctx):
     return notifier.get_notifier().snapshot()
 
 
+def _tg(fn):
+    from app.services import telegram_link
+    try:
+        return fn(telegram_link)
+    except telegram_link.TgError as e:
+        raise ApiError(400, str(e))
+
+
+@route("POST", "/notify/telegram/connect")
+def notify_tg_connect(ctx):
+    return _tg(lambda L: L.connect(str(ctx.body.get("token", ""))[:2000]))
+
+
+@route("GET", "/notify/telegram/chats")
+def notify_tg_chats(ctx):
+    return _tg(lambda L: {"chats": L.chats()})
+
+
+@route("POST", "/notify/telegram/choose")
+def notify_tg_choose(ctx):
+    from app.services import notifier, telegram_link
+    out = _tg(lambda L: L.choose(str(ctx.body.get("id", ""))))
+    telegram_link.mark(fill_ts=time.time())      # bağlanmadan önceki işlemler topluca dökülmesin
+    notifier.get_notifier().start()
+    return out
+
+
+@route("POST", "/notify/telegram/want")
+def notify_tg_want(ctx):
+    return _tg(lambda L: L.set_want(ctx.body))
+
+
+@route("POST", "/notify/telegram/unlink")
+def notify_tg_unlink(ctx):
+    return _tg(lambda L: L.unlink())
+
+
 @route("GET", "/notify/telegram-id")
 def notify_tg_id(ctx):
     """Bota Telegram'da /start yazdıktan sonra sohbet numaranı bulur (token .env'den okunur)."""
@@ -224,7 +261,7 @@ def notify_tg_id(ctx):
     try:
         cid = notifier.telegram_chat_id()
     except Exception as e:  # noqa: BLE001
-        raise ApiError(502, "Telegram'a ulaşılamadı: " + str(e)[:80])
+        raise ApiError(502, f"Telegram'a ulaşılamadı ({type(e).__name__})")
     return {"chat_id": cid, "hint": "" if cid else "Önce Telegram'da botuna /start yaz, sonra yenile."}
 
 
@@ -233,8 +270,8 @@ def notify_test(ctx):
     from app.services import notifier
     n = notifier.get_notifier()
     if not notifier.channels():
-        raise ApiError(400, "Hiçbir bildirim kanalı ayarlı değil (.env dosyasına bak)")
-    return {"result": n.deliver("✅ Global AI Trading test bildirimi: kanal çalışıyor.")}
+        raise ApiError(400, "Hiçbir bildirim kanalı ayarlı değil (Bildirimler sayfasından bağla)")
+    return {"result": n.deliver(n.summary_text())}
 
 
 @route("GET", "/ai/opportunities")

@@ -1,7 +1,7 @@
 """Dış bildirim: sinyal uyarıları ve filtrelenmiş haberler telefona (Telegram / WhatsApp) gider.
 
 Kanallar (env ile açılır; anahtarlar kodda yok, loglanmaz):
-- TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID                      → en kolay ve ücretsiz (önerilen)
+- Telegram: uygulamada Ayarlar → Bildirimler'den bağlanır (telegram_link) ya da TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
 - CALLMEBOT_PHONE + CALLMEBOT_APIKEY                         → kişisel WhatsApp (callmebot.com; resmî değil)
 - TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM + WHATSAPP_TO → resmî, ücretli (Twilio)
 Spam koruması: haberlerde anahtar kelime filtresi, saatlik üst sınır, tekrar engeli.
@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from app.core import runtime
-from app.services import events
+from app.services import events, telegram_link, trade_messages
 
 DEFAULT_KW = "fed,fomc,faiz,enflasyon,cpi,bitcoin,btc,ethereum,etf,sec,halving,borsa istanbul,bist,tcmb,merkez bankası,savaş,ateşkes,rate cut,rate hike,tariff,gümrük vergisi,hack,iflas"
 
@@ -28,7 +28,7 @@ def _env(k: str) -> str:
 
 def channels() -> list[str]:
     ch = []
-    if _env("TELEGRAM_BOT_TOKEN") and _env("TELEGRAM_CHAT_ID"):
+    if all(telegram_link.creds()):
         ch.append("telegram")
     if _env("CALLMEBOT_PHONE") and _env("CALLMEBOT_APIKEY"):
         ch.append("whatsapp_callmebot")
@@ -44,9 +44,7 @@ def _req(url: str, data: bytes | None = None, headers: dict | None = None) -> st
 
 
 def send_telegram(text: str) -> None:
-    base = _env("TELEGRAM_API_BASE") or "https://api.telegram.org"
-    body = urllib.parse.urlencode({"chat_id": _env("TELEGRAM_CHAT_ID"), "text": text, "disable_web_page_preview": "true"}).encode()
-    _req(f"{base}/bot{_env('TELEGRAM_BOT_TOKEN')}/sendMessage", body)
+    telegram_link.call("sendMessage", chat_id=telegram_link.creds()[1], text=text[:4000], disable_web_page_preview="true")
 
 
 def send_telegram_video(path: str, caption: str = "") -> None:
@@ -64,9 +62,9 @@ def send_telegram_video(path: str, caption: str = "") -> None:
             _os.remove(tmp); raise ValueError("video küçültülse de 50 MB'tan büyük")
     base = _env("TELEGRAM_API_BASE") or "https://api.telegram.org"; b = uuid.uuid4().hex
     def part(n, v): return (f'--{b}\r\nContent-Disposition: form-data; name="{n}"\r\n\r\n{v}\r\n').encode()
-    body = part("chat_id", _env("TELEGRAM_CHAT_ID")) + part("caption", caption[:900]) + part("supports_streaming", "true")
+    body = part("chat_id", telegram_link.creds()[1]) + part("caption", caption[:900]) + part("supports_streaming", "true")
     body += (f'--{b}\r\nContent-Disposition: form-data; name="video"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode() + open(path, "rb").read() + f"\r\n--{b}--\r\n".encode()
-    r = urllib.request.Request(f"{base}/bot{_env('TELEGRAM_BOT_TOKEN')}/sendVideo", data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}", "User-Agent": "GlobalAITrading"})
+    r = urllib.request.Request(f"{base}/bot{telegram_link.creds()[0]}/sendVideo", data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}", "User-Agent": "GlobalAITrading"})
     try:
         urllib.request.urlopen(r, timeout=300).read(500)  # noqa: S310
     finally:
@@ -104,9 +102,16 @@ def send_twilio(text: str) -> None:
 SENDERS = {"telegram": send_telegram, "whatsapp_callmebot": send_callmebot, "whatsapp_twilio": send_twilio}
 
 
+# veri kesintisi telefonu meşgul etmesin; kapanışlar zaten ayrıntılı işlem mesajı olarak gider
+QUIET = {"stale", "no_data", "co_outage", "robot_close", "auto_close", "paper_exit"}
+SUMMARY_HOURS = {9: "Sabah özeti", 15: "Öğleden sonra özeti", 21: "Akşam özeti"}
+NEWS_PER_HOUR = 4
+RETRY_S = (15, 30, 60, 120, 300, 600)
+
+
 def format_event(kind: str, d: dict) -> str | None:
-    if kind == "alert" and (d.get("level") in ("signal", "warn", "crit") or d.get("kind") == "watch"):
-        icon = {"crit": "🚨", "warn": "⚠️"}.get(d.get("level"), "📈")
+    if kind == "alert" and d.get("kind") not in QUIET and (d.get("level") in ("signal", "warn", "crit", "critical") or d.get("kind") == "watch"):
+        icon = {"crit": "🚨", "critical": "🚨", "warn": "⚠️"}.get(d.get("level"), "📈")
         return f"{icon} {d.get('message', '')}"
     if kind == "news":
         return f"📰 {d.get('source', '')}: {d.get('title', '')}\n{d.get('link', '')}"
@@ -124,11 +129,16 @@ class Notifier:
         self.status = {"running": False, "sent": 0, "skipped": 0, "errors": [], "last_ts": None}
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._wait = 0
         self._hour: list[float] = []
+        self._news: list[float] = []
         self._seen: set[str] = set()
+        self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
 
     def settings(self) -> dict:
-        return {"channels": channels(), "news": _env("NOTIFY_NEWS") != "0", "signals": _env("NOTIFY_SIGNALS") != "0",
+        w = telegram_link.want()
+        return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "summary": w["summary"],
+                "news": w["news"] and _env("NOTIFY_NEWS") != "0", "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
                 "keywords": [k.strip().lower() for k in (_env("NOTIFY_NEWS_KEYWORDS") or DEFAULT_KW).split(",") if k.strip()],
                 "max_per_hour": int(_env("NOTIFY_MAX_PER_HOUR") or 20)}
 
@@ -136,6 +146,7 @@ class Notifier:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
+        self._seq = events.last_seq()       # iş parçacığı açılırken olan işlem kaçmasın
         self._thread = threading.Thread(target=self._loop, name="notifier", daemon=True)
         self._thread.start()
         self.status["running"] = True
@@ -146,8 +157,12 @@ class Notifier:
     def handle(self, ev: dict) -> bool:
         cfg = self.settings()
         kind, d = ev["type"], ev["data"]
+        if kind not in ("fill", "news", "alert") or not channels():
+            return False
         if runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
             return False  # simülasyon verisi telefona gerçekmiş gibi gitmesin
+        if kind == "fill":
+            return cfg["trades"] and self._fill(d)
         if kind == "news" and (not cfg["news"] or not news_matches(d, cfg["keywords"])):
             return False
         if kind == "alert" and not cfg["signals"]:
@@ -160,27 +175,102 @@ class Notifier:
             return False
         now = time.time()
         self._hour = [t for t in self._hour if now - t < 3600]
+        self._news = [t for t in self._news if now - t < 3600]
         is_signal = kind == "alert"
-        if len(self._hour) >= cfg["max_per_hour"] and not (is_signal and (d.get("kind") == "watch" or d.get("level") == "crit")):
+        if kind == "news" and len(self._news) >= NEWS_PER_HOUR or len(self._hour) >= cfg["max_per_hour"] and not (is_signal and (d.get("kind") == "watch" or d.get("level") in ("crit", "critical"))):
             self.status["skipped"] += 1  # haber seli: üst sınır aşılınca haberleri atla, sinyalleri atlama
             return False
         self._seen.add(str(key))
         if len(self._seen) > 2000:
             self._seen = set(list(self._seen)[-1000:])
         self._hour.append(now)
+        if kind == "news":
+            self._news.append(now)
         self.deliver(text)
         return True
 
+    # ---- işlemler ve özetler (sıralı, kaybolmadan)
+    def _fill(self, d: dict) -> bool:
+        key = f"fill:{d['id']}:{d['what']}:{int(d['ts'])}"
+        if key in self._seen:
+            return False
+        self._seen.add(key)
+        # robotun adı işlem açıldıktan hemen sonra yazılır: mesaj 2 sn sonra, son hâliyle hazırlanır
+        self._queue.append({"fill": d, "due": time.time() + 2, "tries": 0})
+        return True
+
+    def _text(self, d: dict) -> str | None:
+        from app.execution import paper_trading
+        from app.services.terminal import get_terminal
+        store = get_terminal().store
+        p = store.get("position", str(d["id"]))
+        if not p or d["what"] == "close" and p.get("status") != "closed":
+            return None                     # hesap bu arada sıfırlanmış ya da yedekten dönülmüş
+        if d["what"] == "open":
+            return trade_messages.opened(p)
+        acc = paper_trading.get_account(store)
+        return trade_messages.closed(p, acc["initial"] + acc["realized_pnl"])
+
+    def _catch_up(self) -> None:
+        """Sunucu yeniden başlarken olan işlemler (son 6 saat) atlanmasın."""
+        from app.services.terminal import get_terminal
+        m = telegram_link.marks().get("fill_ts")
+        if not m:
+            return telegram_link.mark(fill_ts=time.time())
+        m, late = max(m, time.time() - 6 * 3600), []
+        for p in get_terminal().store.list("position", 200):
+            late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
+        for d in sorted(late, key=lambda x: x["ts"]):
+            self.handle({"type": "fill", "data": d})
+
+    def _flush(self) -> None:
+        while self._queue and time.time() >= self._queue[0]["due"]:
+            q = self._queue[0]
+            text = q.get("text") or self._text(q["fill"])
+            res = self.deliver(text) if text and channels() else {}
+            if res and all(v != "ok" for v in res.values()) and q["tries"] < len(RETRY_S):
+                q["due"] = time.time() + max(RETRY_S[q["tries"]], self._wait)
+                q["tries"] += 1
+                return
+            self._queue.pop(0)
+            if q.get("fill"):
+                telegram_link.mark(fill_ts=q["fill"]["ts"])
+
+    def _maybe_summary(self) -> None:
+        if not channels() or not self.settings()["summary"] or runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
+            return
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo(_env("REPORT_TZ") or "Europe/Istanbul"))
+        slot = f"{now:%Y-%m-%d}/{now.hour}"
+        if now.hour not in SUMMARY_HOURS or getattr(self, "_slot", None) == slot:
+            return
+        self._slot = slot
+        if telegram_link.marks().get("summary") == slot:
+            return
+        text = self.summary_text(SUMMARY_HOURS[now.hour])
+        telegram_link.mark(summary=slot)
+        self._queue.append({"text": text, "due": 0, "tries": 0})
+
+    def summary_text(self, label: str = "Şu anki durum") -> str:
+        from app.execution import paper_trading
+        from app.services import app_view
+        from app.services.terminal import get_terminal
+        t = get_terminal()
+        return trade_messages.summary(t.account_view(), paper_trading.positions(t.store, "closed"), label, sum(bool(x["enabled"]) for x in app_view.robot_list(t)["robots"]))
+
     def deliver(self, text: str) -> dict:
-        res = {}
+        res, self._wait = {}, 0
         for ch in channels():
             try:
                 SENDERS[ch](text)
                 res[ch] = "ok"
                 self.status["sent"] += 1
             except Exception as e:  # sağlayıcı hatası uygulamayı düşürmez; anahtarı sızdırmamak için yalnızca tür
-                res[ch] = f"hata: {type(e).__name__}"
-                self.status["errors"] = (self.status["errors"] + [f"{ch}: {type(e).__name__}"])[-5:]
+                why = str(e) if isinstance(e, telegram_link.TgError) else type(e).__name__
+                self._wait = getattr(e, "wait", 0)
+                res[ch] = f"hata: {why}"
+                self.status["errors"] = (self.status["errors"] + [f"{ch}: {why}"])[-5:]
         self.status["last_ts"] = time.time()
         self.sent = (self.sent + [{"ts": time.time(), "text": text[:200], "result": res}])[-30:]
         return res
@@ -203,10 +293,16 @@ class Notifier:
             self.deliver(daily_report.to_text(r)[:3500])
 
     def _loop(self) -> None:
-        seq = events.last_seq()
+        seq = self._seq
+        try:
+            self._catch_up()
+        except Exception as e:
+            self.status["errors"] = (self.status["errors"] + [f"başlangıç: {type(e).__name__}"])[-5:]
         while not self._stop.is_set():
             try:
                 self._maybe_report()
+                self._maybe_summary()
+                self._flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
             for ev in events.since(seq):

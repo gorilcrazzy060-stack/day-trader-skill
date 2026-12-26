@@ -1,0 +1,40 @@
+/* Bildirimler: Telegram'ı telefondan bağlama (bot anahtarı → kanala ekle → kanalı seç) ve neyin gönderileceği */
+const BD = { t: null, chats: null };
+const bdRow = (k, t, s, on) => `<div class="bd-w"><span><b>${t}</b><small>${s}</small></span><button type="button" class="ap-sw" role="switch" aria-checked="${on}" aria-label="${t}" data-k="${k}"><i></i></button></div>`;
+const bdStep = (i, now, t, body) => `<li class="${i < now ? "ok" : i === now ? "on" : ""}" ${i === now ? 'aria-current="step"' : ""}><b>${t}</b>${i === now ? `<div>${body}</div>` : ""}</li>`;
+async function pageNotify() {
+  clearInterval(BD.t); BD.chats = null;
+  setMain(`<div class="ap bd"><div class="ap-top"><h1>Bildirimler</h1></div><div id="bd">${loading}</div></div>`);
+  bdPaint(await api("/notify"));
+}
+function bdPaint(r) {
+  const h = $("#bd"), g = r.telegram; if (!h) return; clearInterval(BD.t);
+  const other = r.channels.filter((c) => c !== "telegram").length ? `<p class="muted">WhatsApp da bağlı.</p>` : "";
+  if (r.channels.includes("telegram")) {
+    const errs = r.status.errors;
+    h.innerHTML = `<section class="yd-now"><b>${g.title ? esc(g.title) : "Telegram bağlı"}</b><span>Robotlar buraya yazıyor. Sunucu açıldığından beri ${r.status.sent} mesaj gitti.</span></section>
+    ${errs.length ? `<div class="banner crit">${esc(errs[errs.length - 1].replace(/^telegram: /, ""))}</div>` : ""}
+    <button type="button" class="btn primary yd-w" id="bd-test">Şimdi özet gönder</button><p class="muted" id="bd-res" role="status"></p>
+    <h2>Ne gönderilsin?</h2>${bdRow("trades", "İşlemler", "Açılan ve kapanan her sanal işlem, kâr/zararıyla", r.trades)}${bdRow("summary", "Günlük özet", "09:00, 15:00 ve 21:00'de hesap durumu", r.summary)}${bdRow("signals", "Sinyaller ve uyarılar", "Giriş bölgesi, hedef, stop ve acil durdurma", r.signals)}${bdRow("news", "Önemli haberler", "Saatte en çok 4 haber", r.news)}
+    ${r.recent.length ? `<h2>Son gönderilenler</h2>${r.recent.slice().reverse().slice(0, 5).map((m) => `<div class="bd-m"><small>${dt(m.ts)}</small>${esc(m.text)}</div>`).join("")}` : ""}
+    ${other}${g.env ? `<p class="muted">Telegram, sunucu ayarlarından bağlı.</p>` : `<button type="button" class="btn yd-w" id="bd-off">Telegram bağlantısını kaldır</button>`}`;
+    $("#bd-test").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const v = Object.values((await api("/notify/test", { method: "POST", body: {} })).result); $("#bd-res").textContent = v.every((x) => x === "ok") ? "Gönderildi, Telegram'a bak." : v.filter((x) => x !== "ok").join(" "); } catch (er) { $("#bd-res").textContent = er.message; } b.disabled = false; };
+    h.querySelectorAll(".ap-sw").forEach((b) => (b.onclick = async () => { const on = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(on)); try { await api("/notify/telegram/want", { method: "POST", body: { [b.dataset.k]: on } }); } catch (er) { b.setAttribute("aria-checked", String(!on)); toast(er.message, "bad"); } }));
+    if ($("#bd-off")) $("#bd-off").onclick = () => { const s = sheet(`<h2>Bağlantı kaldırılsın mı?</h2><p class="muted">Robotlar çalışmaya devam eder, yalnız Telegram'a yazmaz.</p><button type="button" class="btn primary yd-w" id="bd-off2">Kaldır</button><button type="button" class="btn yd-w" data-x>Vazgeç</button>`); $("#bd-off2").onclick = async () => { try { await api("/notify/telegram/unlink", { method: "POST", body: {} }); s.close(); pageNotify(); } catch (er) { toast(er.message, "bad"); } }; };
+    return;
+  }
+  const now = g.has_token ? 2 : 1;
+  h.innerHTML = `<p class="bd-lead">Robotlar açtığı ve kapattığı her işlemi, günlük özeti ve önemli haberleri Telegram kanalına yazsın.</p><ol class="bd-st">
+  ${bdStep(1, now, "Botunu oluştur", `<p>BotFather'da <b>/newbot</b> yaz. Bota bir ad ver, sonra sonu <b>bot</b> ile biten bir kullanıcı adı seç. Gelen mesajı kopyala, buraya yapıştır.</p><a class="btn yd-w" href="https://t.me/BotFather" target="_blank" rel="noopener">BotFather'ı aç</a><form id="bd-f"><label for="bd-tok">Bot anahtarı</label><input id="bd-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="123456789:AA…" required><button class="btn primary yd-w">Bağla</button></form><p class="muted">Anahtarı kimseye gösterme. Yalnız kendi sunucunda durur, yedeğe girmez.</p>`)}
+  ${bdStep(2, now, "Kanala ekle ve seç", `<p>Telegram'da yeni bir kanal aç (<b>gizli</b> seçersen yalnız davet ettiklerin görür). Sonra <b>@${esc(g.bot)}</b> botunu o kanala yönetici olarak ekle.</p><a class="btn primary yd-w" href="https://t.me/${encodeURIComponent(g.bot)}?startchannel&admin=post_messages" target="_blank" rel="noopener">Botu kanala ekle</a><a class="btn yd-w" href="https://t.me/${encodeURIComponent(g.bot)}?start=1" target="_blank" rel="noopener">Kanal istemiyorum, bana yazsın</a><div id="bd-ch" role="status"><p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p></div><button type="button" class="bd-re" id="bd-re">Başka bot kullan</button>`)}</ol>${other}`;
+  if (now === 1) $("#bd-f").onsubmit = async (e) => { e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; try { await api("/notify/telegram/connect", { method: "POST", body: { token: $("#bd-tok").value } }); bdPaint(await api("/notify")); } catch (er) { toast(er.message, "bad"); b.disabled = false; } };
+  else { $("#bd-re").onclick = async () => { try { await api("/notify/telegram/unlink", { method: "POST", body: {} }); pageNotify(); } catch (er) { toast(er.message, "bad"); } }; BD.chats = null; bdFind(); BD.t = setInterval(bdFind, 4000); }
+}
+async function bdFind() {
+  if (!$("#bd-ch")) return clearInterval(BD.t); if (document.hidden || BD.busy) return; BD.busy = true;
+  try { const { chats } = await api("/notify/telegram/chats"), k = JSON.stringify(chats), h = $("#bd-ch"); if (!h || k === BD.chats) return; BD.chats = k;
+    h.innerHTML = chats.length ? `<p>Hangisine yazsın?</p>${chats.map((c) => `<button type="button" class="ap-set" data-id="${esc(c.id)}"><span><b>${esc(c.title)}</b><small>${c.type === "channel" ? (c.public ? "Herkese açık kanal" : "Gizli kanal") : c.type === "private" ? "Özel sohbet" : "Grup"}</small></span>${ik("caret-right")}</button>`).join("")}` : `<p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p>`;
+    if (chats.length) h.scrollIntoView({ block: "center", behavior: "smooth" });
+    h.onclick = async (e) => { const b = e.target.closest("[data-id]"); if (!b) return; b.disabled = true; try { await api("/notify/telegram/choose", { method: "POST", body: { id: b.dataset.id } }); toast("Bağlandı, Telegram'a bak", "ok"); bdPaint(await api("/notify")); } catch (er) { b.disabled = false; toast(er.message, "bad"); } };
+  } catch (e) { const h = $("#bd-ch"); if (h) { BD.chats = null; h.innerHTML = `<p class="muted">${esc(e.message)}</p>`; } } finally { BD.busy = false; }
+}

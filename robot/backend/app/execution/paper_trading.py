@@ -100,7 +100,13 @@ def open_position(store: DocStore, decision: dict) -> dict:
                "fees": fee, "mark": fill, "commission_bps": c["commission_bps"], "exit_bps": c["half_spread_bps"] + c["slippage_bps"],
                "confidence": decision.get("confidence"), "data_source": decision["data"]["source"]}
         store.put("position", str(pid), pos)
+        _tell("open", pid, pos["opened_ts"])
         return pos
+
+
+def _tell(what: str, pid: int, ts: float) -> None:
+    from app.services import events
+    events.publish("fill", {"what": what, "id": pid, "ts": ts})
 
 
 def close_position(store: DocStore, pid: int, price: float, reason: str) -> dict:
@@ -119,6 +125,7 @@ def close_position(store: DocStore, pid: int, price: float, reason: str) -> dict
         acc["fees_paid"] += fee
         store.put("paper", "account", acc)
         store.put("position", str(pid), pos)
+        _tell("close", pid, pos["closed_ts"])
         return pos
 
 

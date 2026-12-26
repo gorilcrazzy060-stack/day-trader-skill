@@ -1,0 +1,78 @@
+"""Telefona giden işlem ve özet mesajlarının metni. Yalnız kayıttaki gerçek (sanal hesap) değerler yazılır."""
+from __future__ import annotations
+
+import time
+
+FOOT = "Sanal hesap, yatırım tavsiyesi değildir."
+
+
+def n(v: float, d: int = 2) -> str:
+    return f"{v:,.{d}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def price(v: float) -> str:
+    a = abs(v)
+    s = n(v, 2 if a >= 10 else 4 if a >= .1 else 8)
+    return s.rstrip("0").rstrip(",") if a < 10 and "," in s else s
+
+
+def sg(v: float) -> str:
+    return ("+" if v > 0 else "") + n(v)
+
+
+def pct(v: float) -> str:
+    return ("+" if v > 0 else "-" if v < 0 else "") + "%" + n(abs(v))
+
+
+def who(p: dict) -> str:
+    from app.markets.registry import MARKETS
+    src = str(p.get("source") or "")
+    if src.startswith("co:"):
+        from app.services.company_ai import COMPANIES
+        name = (COMPANIES.get(src[3:]) or {}).get("name", src[3:])
+        return f"{name} robotu" if p.get("auto") else f"{name} ekibi, senin onayınla"
+    if src == "crypto_bot":
+        return "Kripto Robotu"
+    if p.get("robot"):
+        return f"{MARKETS[p['market']].name if p['market'] in MARKETS else p['market']} robotu, {p['robot'].get('horizon', '')} vade".rstrip(", ")
+    return "Çalışma Masası" if str(p.get("decision_id") or "").startswith("masa-") else "Senin işlemin"
+
+
+def _title(p: dict) -> str:
+    return f"{p['name']} ({p['symbol']})" if p.get("name") and p["name"] != p["symbol"] else p["symbol"]
+
+
+def _held(s: float) -> str:
+    m = int(max(0, s) // 60)
+    return f"{m} dk" if m < 60 else f"{m // 60} sa {m % 60} dk" if m < 1440 else f"{m // 1440} gün {m % 1440 // 60} sa"
+
+
+def opened(p: dict) -> str:
+    cur, risk = p.get("currency", ""), abs(p["entry"] - p["stop"]) * p["qty"]
+    return (f"🟢 İşlem açıldı: {_title(p)}\n{'ALIŞ' if p['side'] == 'long' else 'AÇIĞA SATIŞ'}, {who(p)}\n\n"
+            f"Giriş: {price(p['entry'])}\nStop: {price(p['stop'])}\nHedef: {price(p['target'])}\n"
+            f"Tutar: {n(p['entry'] * p['qty'])} {cur}\nStop olursa kayıp: yaklaşık {n(risk)} {cur}\n\n{FOOT}")
+
+
+def closed(p: dict, balance: float | None = None) -> str:
+    base, cur = p["entry"] * p["qty"], p.get("currency", "")
+    head = "✅ Kârla kapandı" if p["pnl"] > 0 else "🔻 Zararla kapandı" if p["pnl"] < 0 else "⚪ Başa baş kapandı"
+    why = {"stop-loss": "stop seviyesine geldi", "hedef": "hedefe ulaştı"}.get(p.get("reason"), p.get("reason") or "").split(" (onay")[0]
+    if why.startswith("manuel"):
+        why = "elle kapatıldı"          # kullanıcı adı kanala yazılmaz
+    return (f"{head}: {_title(p)}\n{who(p)}\n\nSonuç: {sg(p['pnl'])} {cur}" + (f" ({pct(p['pnl'] / base * 100)})" if base else "") +
+            f"\nGiriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\nNeden: {why}\nSüre: {_held(p['closed_ts'] - p['opened_ts'])}" +
+            (f"\nSanal bakiye: {n(balance)}" if balance is not None else "") + f"\n\n{FOOT}")
+
+
+def summary(acc: dict, closed_rows: list[dict], label: str, robots_on: int) -> str:
+    day = [p for p in closed_rows if p.get("closed_ts", 0) > time.time() - 86400]
+    win = sum(p["pnl"] > 0 for p in day)
+    out = [f"📊 {label}", "", f"Sanal hesap: {n(acc['equity'])}", f"Bugün: {sg(acc['day_pnl'])}", f"Başından beri: {sg(acc['equity'] - acc['initial'])}",
+           f"Son 24 saat: {len(day)} işlem kapandı" + (f", {win} kârlı, {len(day) - win} zararlı ya da başa baş" if day else ""), f"Çalışan robot: {robots_on}", ""]
+    ops = sorted(acc["open_positions"], key=lambda p: -abs(p["unrealized"]))
+    out.append(f"Açık işlemler ({len(ops)}):" if ops else "Açık işlem yok.")
+    out += [f"• {p.get('name') or p['symbol']}: {sg(p['unrealized'])} ({pct(p['unrealized_pct'])})" for p in ops[:8]]
+    if len(ops) > 8:
+        out.append(f"• ve {len(ops) - 8} işlem daha")
+    return "\n".join([*out, "", FOOT])

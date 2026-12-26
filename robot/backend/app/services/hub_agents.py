@@ -97,7 +97,7 @@ def _build() -> dict:
     reg("#/portfolio", "Portföy Müdürü", lambda: (f"Sanal portföy · {tr.get('open', '?')} açık", [])); reg("#/trades", "İşlem Takipçisi", lambda: (f"{tr.get('open', '?')} açık işlem", []))
     reg("#/history", "Defter Tutucu", lambda: (f"{tr.get('closed', '?')} kapanan işlem", [])); reg("#/backtest", "Backtest Hakemi", lambda: ("Geçmiş veride strateji testi", ["Test sonuçları geleceği garanti etmez; ileri doğrulama (walk-forward) ile birlikte bakın."]))
     reg("#/strategies", "Strateji Kütüphanecisi", lambda: ("Strateji kütüphanesi", [])); reg("#/risk", "Risk Müdürü", lambda: ("Risk ve kurallar", ["Günlük zarar limiti ve kill switch'i düzenli kontrol edin."]))
-    reg("#/notify", "Bildirim Sorumlusu", lambda: (f"Kanallar: {', '.join(P['notify']) or 'yok'}", ([] if P["notify"] else ["Telegram bot anahtarı ve chat id .env'e eklenmedi."]))); reg("#/phone", "Mobil Sorumlusu", lambda: ("Telefona kurulum", []))
+    reg("#/notify", "Bildirim Sorumlusu", lambda: (f"Kanallar: {', '.join(P['notify']) or 'yok'}", ([] if P["notify"] else ["Telegram bağlı değil: Ayarlar → Bildirimler sayfasından bağlanır."]))); reg("#/phone", "Mobil Sorumlusu", lambda: ("Telefona kurulum", []))
     for i, (route, (role, fn)) in enumerate(R.items()):
         try:
             status, ideas = fn()

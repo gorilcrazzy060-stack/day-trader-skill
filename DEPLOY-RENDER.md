@@ -8,4 +8,6 @@
 4. Uygulamayı **aynı telefondan** aç, hesabını yeniden oluştur. "Telefonunda yedeğin var" kutusunda **Geri yükle**'ye dokun.
    Kutu çıkmazsa: Ayarlar → Yedek → Dosyadan geri yükle.
 
+5. Telegram bağlıysa Ayarlar → Bildirimler'den yeniden bağla (bot anahtarı yedeğe girmez).
+
 Yedekte sanal hesap, işlemler, robot ayarları, alarmlar ve tahmin geçmişi vardır. Şifre ve API anahtarı yoktur.

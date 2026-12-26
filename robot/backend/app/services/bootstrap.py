@@ -23,6 +23,8 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
     sources = SqlSources(sql_session_factory, store) if sql_session_factory else BaseSources(store)
     t = Terminal(store, sources)
     set_terminal(t)
+    from app.services import telegram_link
+    telegram_link.load(store)
     if runtime.CFG.seed_demo and runtime.CFG.data_mode != "live":
         if seed_demo(store, MARKETS):
             log.info("DEMO news/analyst/fundamental data seeded (clearly labelled demo)")
