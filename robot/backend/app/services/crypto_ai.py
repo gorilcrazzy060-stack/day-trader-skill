@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from app.core import runtime
 from app.analysis.indicators_ext import compute_catalog
 from app.markets.registry import MARKETS
 
@@ -271,7 +272,7 @@ class CryptoBot:
         try:
             cfg = self.cfg()
             ins = MARKETS["crypto"].instruments
-            with ThreadPoolExecutor(max_workers=4) as ex:
+            with ThreadPoolExecutor(max_workers=runtime.workers(4)) as ex:
                 rows = list(ex.map(lambda i: self._one(i, cfg), ins))
             for r in rows:
                 self.rows[r["symbol"]] = r

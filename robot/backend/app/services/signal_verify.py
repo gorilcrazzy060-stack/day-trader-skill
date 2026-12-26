@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
+from app.core import runtime
 
 _CACHE: dict[str, tuple[float, dict]] = {}
 TTL = 45.0
@@ -102,7 +103,7 @@ def verify(terminal, market: str, symbol: str, side: str, tick: tuple | None = N
 def verify_many(terminal, items: list[dict], ticks: dict, budget_s: float = 8.0) -> dict[str, dict]:
     """items: [{market,symbol,side}] → {key: result}; süre bütçesini aşanlar boş kalır (sonraki turda gelir)."""
     out: dict[str, dict] = {}
-    ex = ThreadPoolExecutor(max_workers=6, thread_name_prefix="verify")
+    ex = ThreadPoolExecutor(max_workers=runtime.workers(6), thread_name_prefix="verify")
     futs = {}
     for it in items:
         k = f"{it['market']}:{it['symbol']}:{it['side']}"

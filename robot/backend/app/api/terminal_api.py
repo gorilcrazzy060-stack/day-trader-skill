@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 
 import json
+import threading
 import time
 from types import SimpleNamespace
 
@@ -906,6 +907,27 @@ def rules(ctx):
 
 
 # ------------------------------------------------------------------ plumbing
+HEAVY = {"ai_opportunities", "ai_correlation", "ai_portfolio", "ai_insight", "ai_regime", "ai_report", "scan", "analysis", "radar", "agents_army", "agents_dip",
+         "agents_playbook", "dt_scan", "intraday_route", "updown_route"}
+_TURN, _FRESH = threading.Lock(), {}
+
+
+def _turn(handler, ctx, request):
+    """Zayıf sunucuda ağır sayfalar sırayla hesaplanır; aynı istek 45 sn içinde yeniden gelirse hazır cevap döner."""
+    if handler.__name__ not in HEAVY or request.method != "GET" or not runtime.light():
+        return handler(ctx)
+    key = (ctx.user, request.url.path, tuple(sorted(ctx.q.items())))
+    with _TURN:
+        c = _FRESH.get(key)
+        if c and time.time() - c[0] < 45:
+            return c[1]
+        data = handler(ctx)
+        for k in [k for k, v in _FRESH.items() if time.time() - v[0] > 45]:
+            del _FRESH[k]
+        _FRESH[key] = (time.time(), data)
+        return data
+
+
 def _make_endpoint(handler, auth: bool):
     async def endpoint(request: Request) -> Response:
         try:
@@ -928,7 +950,8 @@ def _make_endpoint(handler, auth: bool):
                         raise ApiError(400, "Geçersiz JSON") from exc
                     if not isinstance(ctx.body, dict):
                         raise ApiError(400, "JSON nesnesi bekleniyor")
-            data = await run_in_threadpool(handler, ctx)
+            # sağlık cevabı sıra beklemez: geç kalırsa Render sunucuyu yeniden başlatır
+            data = handler(ctx) if handler.__name__ == "health" else await run_in_threadpool(_turn, handler, ctx, request)
             return data if isinstance(data, Response) else _json(data)
         except ApiError as e:
             return _json({"error": e.message}, e.status)

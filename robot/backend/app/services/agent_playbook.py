@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from app.core import runtime
 from app.services import agent_desk as ad
 
 TOTAL_RISK_CAP = 0.05   # aynı anda açılacak sanal işlemlerin toplam riski için ÖNERİLEN üst sınır (hesabın %5'i)
@@ -170,7 +171,7 @@ def army(equity: float = 10000.0, tf: str = "1h") -> dict:
             return name, m, s, run(m, s, tf, equity), None
         except Exception as exc:  # noqa: BLE001 - tek piyasa ordunun geri kalanını durdurmasın
             return name, m, s, None, f"{type(exc).__name__}: {str(exc)[:80]}"
-    with ThreadPoolExecutor(max_workers=6, thread_name_prefix="army") as ex:
+    with ThreadPoolExecutor(max_workers=runtime.workers(6), thread_name_prefix="army") as ex:
         res = list(ex.map(one, ARMY))
     rows, go_risk = [], 0.0
     for name, m, s, pb, err in res:

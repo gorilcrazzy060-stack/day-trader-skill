@@ -1,9 +1,9 @@
 """Start-up / shut-down glue used by the FastAPI lifespan (and by tests)."""
 from __future__ import annotations
 
-import os
-
 import logging
+import os
+import sys
 
 from app.api import terminal_api
 from app.core import runtime
@@ -19,6 +19,8 @@ _monitor: Monitor | None = None
 
 def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Terminal:
     global _monitor
+    if runtime.light():
+        sys.setswitchinterval(.001)                          # hesap sürerken sunucu yine hızlı cevap versin
     store = get_store()
     sources = SqlSources(sql_session_factory, store) if sql_session_factory else BaseSources(store)
     t = Terminal(store, sources)

@@ -73,6 +73,11 @@ def light() -> bool:
     return _b("LIGHT", bool(os.environ.get("RENDER")))
 
 
+def workers(n: int) -> int:
+    """Hesap havuzunun genişliği. Zayıf sunucuda tek: 12 iş birden dönünce sağlık kontrolü bile cevap alamıyor, Render sunucuyu yeniden başlatıyordu."""
+    return 1 if light() else n
+
+
 VIDEO = False                    # video yapılırken doğru olur: arka plan işleri işlemciyi videoya bırakır
 
 

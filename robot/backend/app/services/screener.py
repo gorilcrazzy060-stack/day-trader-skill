@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from app.core import runtime
 from app.analysis import indicators as I
 from app.markets.registry import EXTRA, MARKETS
 from app.services import market_feed as feed
@@ -71,11 +72,14 @@ def universe() -> list:
 def _one(job):
     m, ins = job
     key = f"{m}:{ins.symbol}"
+    cpu0 = time.thread_time()
     try:
         r = metrics(m, ins, feed.get_frame(m, ins.symbol, "1d", 400))
         return key, r, None
     except Exception as exc:  # noqa: BLE001 - tek sembol taramayı bozmasın
         return key, None, f"{type(exc).__name__}: {str(exc)[:80]}"
+    finally:
+        runtime.breathe(cpu0, .03)
 
 
 def _run():
@@ -83,7 +87,7 @@ def _run():
     with _LOCK:
         _ST.update(scanning=True, done=0, total=len(jobs), started=time.time())
     try:
-        with ThreadPoolExecutor(max_workers=12, thread_name_prefix="screen") as ex:
+        with ThreadPoolExecutor(max_workers=runtime.workers(12), thread_name_prefix="screen") as ex:
             for key, r, err in ex.map(_one, jobs):
                 with _LOCK:
                     _ST["done"] += 1
@@ -98,6 +102,7 @@ def _run():
 
 
 def ensure(force: bool = False, ttl: float = 300.0) -> None:
+    ttl = max(ttl, 3600.0) if runtime.light() else ttl      # zayıf sunucuda tam tur uzun sürer, durmadan yeniden başlamasın
     with _LOCK:
         if _ST["scanning"] or (not force and _ST["rows"] and time.time() - _ST["ts"] < ttl):
             return

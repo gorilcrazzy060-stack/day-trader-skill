@@ -39,6 +39,7 @@ def test_hysteresis_prevents_flicker():
 
 def test_engine_second_by_second_all_instruments_and_alerts():
     e = de.DeskEngine()
+    e.start = lambda: None                 # arka plan döngüsü testin fiyatlarının üstüne yazmasın
     e.refresh_bases()
     assert e.stats["ready"] > 150          # evrenin büyük bölümü hazır
     n_universe = len(de.universe())

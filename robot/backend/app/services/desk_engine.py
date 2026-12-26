@@ -125,7 +125,7 @@ class DeskEngine:
         with self._lock:
             self.stats.update(total=len(jobs), refreshing=True)
         try:
-            with ThreadPoolExecutor(max_workers=1 if runtime.light() else 12, thread_name_prefix="deskbase") as ex:
+            with ThreadPoolExecutor(max_workers=runtime.workers(12), thread_name_prefix="deskbase") as ex:
                 for key, b, meta, err in ex.map(self._one, jobs):
                     with self._lock:
                         if b:

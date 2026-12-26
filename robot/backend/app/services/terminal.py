@@ -227,7 +227,7 @@ class Terminal:
             except Exception as exc:  # one broken symbol must never break the whole scan
                 return {"market": market, "symbol": ins.symbol, "name": ins.name, "action": "NO_TRADE", "action_label": ACTION_LABEL["NO_TRADE"],
                         "error": f"{type(exc).__name__}: {exc}", "blockers": [str(exc)]}
-        ex = ThreadPoolExecutor(max_workers=8, thread_name_prefix="scan")
+        ex = ThreadPoolExecutor(max_workers=runtime.workers(8), thread_name_prefix="scan")
         futs = {ex.submit(one, i): k for k, i in enumerate(inst)}
         done, pending = wait(futs, timeout=budget_s)
         ex.shutdown(wait=False, cancel_futures=True)
