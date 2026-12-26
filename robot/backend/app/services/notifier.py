@@ -47,6 +47,11 @@ def send_telegram(text: str) -> None:
     telegram_link.call("sendMessage", chat_id=telegram_link.creds()[1], text=text[:4000], disable_web_page_preview="true")
 
 
+def ready() -> bool:
+    """Kanal bağlı ve veri gerçek (simülasyon verisi telefona gerçekmiş gibi gitmez)."""
+    return bool(channels()) and (runtime.CFG.data_mode != "simulated" or _env("NOTIFY_IN_SIMULATED") == "1")
+
+
 def send_telegram_video(path: str, caption: str = "") -> None:
     """Videoyu Telegram'a gönderir (en çok 50 MB). Token yalnızca ortam değişkeninden okunur."""
     import os as _os, uuid
@@ -137,7 +142,7 @@ class Notifier:
 
     def settings(self) -> dict:
         w = telegram_link.want()
-        return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "summary": w["summary"], "video": w["video"],
+        return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "agents": w["agents"], "econ": w["econ"], "summary": w["summary"], "video": w["video"],
                 "news": w["news"] and _env("NOTIFY_NEWS") != "0", "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
                 "keywords": [k.strip().lower() for k in (_env("NOTIFY_NEWS_KEYWORDS") or DEFAULT_KW).split(",") if k.strip()],
                 "max_per_hour": int(_env("NOTIFY_MAX_PER_HOUR") or 20)}
@@ -149,6 +154,8 @@ class Notifier:
         self._seq = events.last_seq()       # iş parçacığı açılırken olan işlem kaçmasın
         self._thread = threading.Thread(target=self._loop, name="notifier", daemon=True)
         self._thread.start()
+        from app.services import econ_alert
+        econ_alert.start()
         self.status["running"] = True
 
     def stop(self) -> None:
@@ -162,7 +169,7 @@ class Notifier:
         if runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
             return False  # simülasyon verisi telefona gerçekmiş gibi gitmesin
         if kind == "fill":
-            return cfg["trades"] and self._fill(d)
+            return cfg["agents" if d.get("agent") else "trades"] and self._fill(d)
         if kind == "news" and (not cfg["news"] or not news_matches(d, cfg["keywords"])):
             return False
         if kind == "alert" and not cfg["signals"]:
@@ -191,7 +198,7 @@ class Notifier:
 
     # ---- işlemler ve özetler (sıralı, kaybolmadan)
     def _fill(self, d: dict) -> bool:
-        key = f"fill:{'lot' if d.get('lot') else ''}{d['id']}:{d['what']}{d.get('step') or ''}:{int(d['ts'])}"
+        key = f"fill:{'lot' if d.get('lot') else 'ajan' if d.get('agent') else ''}{d['id']}:{d['what']}{d.get('step') or ''}:{int(d['ts'])}"
         if key in self._seen:
             return False
         self._seen.add(key)
@@ -203,6 +210,10 @@ class Notifier:
         from app.execution import paper_trading
         from app.services.terminal import get_terminal
         store = get_terminal().store
+        if d.get("agent"):
+            from app.services import agent_trader
+            p = agent_trader.get_trader().find(d["id"], d["what"])
+            return p and {"open": trade_messages.agent_opened, "close": trade_messages.agent_closed}[d["what"]](p)
         if d.get("lot"):
             p = store.get("lot", str(d["id"]))
             if not p or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
@@ -227,6 +238,9 @@ class Notifier:
             late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
         for p in get_terminal().store.list("lot", 200):
             late += [{"what": w, "id": p["id"], "ts": p[k], "lot": True} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
+        led = get_terminal().store.get("agent_ledger", "main") or {}
+        opens, shut = list((led.get("open") or {}).values()), led.get("closed") or []
+        late += [{"what": "open", "id": p["id"], "ts": p["opened"], "agent": True} for p in opens if p["opened"] > m] + [{"what": "close", "id": p["id"], "ts": p["closed"], "agent": True} for p in shut if p["closed"] > m]
         for d in sorted(late, key=lambda x: x["ts"]):
             self.handle({"type": "fill", "data": d})
 
@@ -234,7 +248,9 @@ class Notifier:
         while self._queue and time.time() >= self._queue[0]["due"]:
             q = self._queue[0]
             text = q.get("text") or self._text(q["fill"])
-            res = self.deliver(text) if text and channels() else {}
+            if text and q.get("fill", {}).get("agent") and q["fill"]["what"] == "open" and "png" not in q:
+                q["png"] = self._agent_png(q["fill"]["id"])
+            res = self.deliver(text, q.get("png")) if text and channels() else {}
             if res and all(v != "ok" for v in res.values()) and q["tries"] < len(RETRY_S):
                 q["due"] = time.time() + max(RETRY_S[q["tries"]], self._wait)
                 q["tries"] += 1
@@ -242,10 +258,20 @@ class Notifier:
             self._queue.pop(0)
             if q.get("fill"):
                 telegram_link.mark(fill_ts=q["fill"]["ts"])
-                if text and q["fill"]["what"] == "open":
+                if text and q["fill"]["what"] == "open" and not q["fill"].get("agent"):
                     from app.services import goril_spiker
                     from app.services.terminal import get_terminal
                     goril_spiker.note(get_terminal().store.get("lot" if q["fill"].get("lot") else "position", str(q["fill"]["id"])))
+
+    def _agent_png(self, pid: str) -> bytes | None:
+        """Ajan Masası işleminin BUY/SELL resmi. Çizilemezse mesaj yazı olarak yine gider."""
+        from app.services import agent_trader, market_card
+        try:
+            p = agent_trader.get_trader().find(pid, "open")
+            return market_card.trade_png(p) if p else None
+        except Exception as e:  # noqa: BLE001
+            self.status["errors"] = (self.status["errors"] + [f"resim: {type(e).__name__}"])[-5:]
+            return None
 
     def _maybe_summary(self) -> None:
         if not channels() or not self.settings()["summary"] or runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
@@ -270,11 +296,14 @@ class Notifier:
         t = get_terminal()
         return trade_messages.summary(t.account_view(), paper_trading.positions(t.store, "closed"), label, sum(bool(x["enabled"]) for x in app_view.robot_list(t)["robots"]))
 
-    def deliver(self, text: str) -> dict:
+    def deliver(self, text: str, png: bytes | None = None) -> dict:
         res, self._wait = {}, 0
         for ch in channels():
             try:
-                SENDERS[ch](text)
+                if png and ch == "telegram":
+                    telegram_link.call("sendPhoto", timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=telegram_link.creds()[1], caption=text[:1000])
+                else:
+                    SENDERS[ch](text)
                 res[ch] = "ok"
                 self.status["sent"] += 1
             except Exception as e:  # sağlayıcı hatası uygulamayı düşürmez; anahtarı sızdırmamak için yalnızca tür

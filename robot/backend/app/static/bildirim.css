@@ -4,4 +4,4 @@
 .bd-w{display:flex;align-items:center;gap:14px;min-height:66px;border-top:1px solid var(--line)}h2+.bd-w{border:0}.bd-w span{flex:1}.bd-w b{display:block;font-size:16px}.bd-w small{color:var(--muted);font-size:13.5px}
 .bd-m{white-space:pre-line;font-size:14px;line-height:1.5;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.bd-m small{display:block;color:var(--muted)}
 /* akış çubuğu alt menüdeki Masa düğmesinin üstüne binmesin */
-@media(max-width:860px){.hdock{bottom:calc(92px + env(safe-area-inset-bottom))}}
+@media(max-width:860px){.hdock{bottom:calc(92px + env(safe-area-inset-bottom))}.hd-bar{display:none}}

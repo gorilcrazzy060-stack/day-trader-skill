@@ -131,7 +131,7 @@ def bulletin(hour: int | None = None) -> dict:
     if acc:
         op, day = acc["open"], acc["today"]
         lines.append((f"Robotların sanal hesabında {op or 'hiç'} açık işlem {'var' if op else 'yok'}." + (f" Bugün kapanan işlemlerin sonucu {_pct(day / acc['initial'] * 100)} {'artıda' if day > 0 else 'ekside'}." if abs(day / acc["initial"]) >= .0005 else ""), "son"))
-    lines.append(("Bunlar sanal hesap işlemleri, yatırım tavsiyesi değil. Ben Kreyzi Gorilla, görüşürüz!", "son"))
+    lines.append(("Bunlar Goril sinyali, işlemlerin hepsi sanal hesapta. Ben Kreyzi Gorilla, görüşürüz!", "son"))
     return {"title": SLOTS[slot], "badge": "BÜLTEN", "lines": lines, "scenes": {k: live[k] for k in pick}, "account": acc, "pos": None}
 
 
@@ -149,7 +149,7 @@ def flash(pos: dict) -> dict:
              (f"{nm}, yön {'alış' if buy else 'satış'}. Giriş fiyatı {_say(pos['entry'])}{_unit(r)}.", nm)]
     if pos.get("stop") and pos.get("target"):
         lines.append((f"Stop {_say(pos['stop'])}, hedef {_say(pos['target'])}. Hedefe giderse kâr {_pct((pos['target'] / pos['entry'] - 1) * 100)}, stopa giderse zarar {_pct((pos['stop'] / pos['entry'] - 1) * 100)}.", nm))
-    lines.append(("Kapanınca sonucu buradan yazacağım. Bu bir sanal hesap işlemi, yatırım tavsiyesi değil. Görüşürüz!", "son"))
+    lines.append(("Kapanınca sonucu buradan yazacağım. Bu bir Goril sinyali, işlem sanal hesapta. Görüşürüz!", "son"))
     return {"title": f"{nm}: {'AL' if buy else 'SAT'} işlemi açıldı", "head": "Yeni işlem açıldı", "badge": "FLAŞ", "lines": lines, "scenes": {nm: r}, "account": _account(),
             "pos": pos if pos.get("stop") and pos.get("target") else None}
 

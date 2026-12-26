@@ -57,12 +57,13 @@ def _push_telegram(vid: dict) -> None:
     """Hazır videoyu (varsa) Telegram'a gönderir; arka planda, hata uygulamayı etkilemez. TELEGRAM_VIDEOS=0 ile kapanır."""
     import os, threading
     from app.services import notifier
+    from app.services.trade_messages import FOOT
     if os.environ.get("TELEGRAM_VIDEOS", "0") != "1" or "telegram" not in notifier.channels() or not vid.get("file"):
         return
     def run():
         try:
             pk = vid.get("package") or {}; t = pk.get("title") if isinstance(pk.get("title"), str) else (pk.get("titles") or [vid.get("sym", "")])[0]
-            notifier.send_telegram_video(str(CLIPS / vid["file"].split("/")[-1]), f"🎬 {t}\n{VIDEO_FOOTER}")
+            notifier.send_telegram_video(str(CLIPS / vid["file"].split("/")[-1]), f"🎬 {t}\n{FOOT}")
         except Exception:  # noqa: BLE001
             pass
     threading.Thread(target=run, daemon=True).start()

@@ -9,8 +9,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from app.markets.registry import MARKETS, get_instrument
-from app.services import agent_desk as ad
+from app.core import runtime
+from app.markets.registry import MARKETS, get_instrument, venue_is_open
+from app.services import agent_desk as ad, events
 
 START_EQUITY = 10000.0
 MAX_OPEN = 6
@@ -130,6 +131,7 @@ class AgentTrader:
             self.open[key] = pos
             self._save()
         self.event("open", "TAKER", sym, f"{sym}: {'AL' if side > 0 else 'SAT'} açtım. Giriş {entry:.6g}, stop {pos['stop']:.6g}, hedef {pos['target']:.6g}, risk {risk_amt:,.2f} USD.", side=side, pos=pos["id"])
+        events.publish("fill", {"what": "open", "id": pos["id"], "ts": now, "agent": True})
         self._moment("open", pos, {"entry": entry, "stop": pos["stop"], "target": pos["target"], "risk_amt": risk_amt, "price": px})
         return pos
 
@@ -149,8 +151,13 @@ class AgentTrader:
             self.cool[key] = now + COOLDOWN
             self._save()
         self.event("close", "CLOSER", p["symbol"], f"{p['symbol']}: {reason}. Sonuç {pnl:+,.2f} USD ({t['r']:+.2f} R).", side=p["side"], pnl=pnl)
+        events.publish("fill", {"what": "close", "id": t["id"], "ts": now, "agent": True})
         self._moment("close", p, {"entry": p["entry"], "exit": exit_px, "stop": p["stop"], "target": p["target"], "pnl": pnl, "r": t["r"], "reason": reason, "risk_amt": p["risk_amt"]})
         return t
+
+    def find(self, pid: str, what: str) -> dict | None:
+        with self.lock:
+            return next((dict(p) for p in reversed([*self.closed, *(self.open.values() if what == "open" else ())]) if p["id"] == pid), None)
 
     def _moment(self, kind: str, p: dict, facts: dict) -> None:
         """Yayın ekibi için 'an' kaydı (video hammaddesi). Hata ana akışı bozmaz."""
@@ -220,7 +227,7 @@ class AgentTrader:
     def _scan_loop(self) -> None:
         i = 0
         while not self._stop.is_set():
-            wl = watchlist()
+            wl = [w for w in watchlist() if venue_is_open(get_instrument(w[0], w[1]).venue)]     # kapalı piyasanın eski fiyatıyla işlem açılmaz
             self.scan["n"] = len(wl)
             if not wl:
                 self._stop.wait(5)
@@ -229,12 +236,13 @@ class AgentTrader:
             self.scan["i"] = i % len(wl)
             if i and i % len(wl) == 0:
                 self.scan["cycles"] += 1
-            t0 = time.time()
+            t0, cpu0 = time.time(), time.thread_time()
             try:
                 self.scan_one(m, sym, name)
             except Exception:  # noqa: BLE001
                 self.scan["errors"] += 1
             i += 1
+            runtime.breathe(cpu0)                       # zayıf sunucuda sayfalar beklemesin
             self._stop.wait(max(0.2, SCAN_EVERY - (time.time() - t0)))
 
     def _manage_loop(self) -> None:
@@ -313,3 +321,13 @@ def get_trader() -> AgentTrader:
         except Exception:  # noqa: BLE001
             _AT = AgentTrader()
     return _AT
+
+
+def maybe_start() -> None:
+    """Ajan Masası sayfa kapalıyken de çalışır. Zayıf sunucuda açılış telaşı bitince başlar."""
+    import os
+    if os.environ.get("AGENT_TRADER", "1") == "0":
+        return
+    t = threading.Timer(240 if runtime.light() else 20, lambda: get_trader().start())
+    t.daemon = True
+    t.start()

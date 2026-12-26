@@ -1,0 +1,309 @@
+"""Fed faizi ve önemli ekonomik veriler: Telegram'a önceden haber, açıklanınca sonuç.
+Saat, beklenti ve önceki değer ekonomik takvimden gelir; takvim açıklanan değeri vermez. Sonuç bu yüzden yalnız resmî kaynaktan okunur:
+faiz kararı federalreserve.gov, enflasyon ve istihdam ABD istatistik kurumu (BLS). Kaynağı okunamayan sonuç yazılmaz, tahmin edilmez."""
+from __future__ import annotations
+
+import html
+import json
+import re
+import threading
+import time
+import urllib.request
+from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
+
+from app.services import econ_video as ev
+from app.services.trade_messages import SIGN, n as tr
+
+LEAD, DAY = 3600, 86400                       # 1 saat önce; Fed için bir de 1 gün önce
+RESULT_WAIT = 45 * 60                          # sonuç bu süre içinde gelmezse aranmaz
+FED = "https://www.federalreserve.gov"
+BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_TRIES = (20, 60, 120, 240, 420, 720, 1200, 1800, 2500)   # BLS günde 25 istek verir: açıklamadan sonraki saniyeler
+FLAG = {"USD": "🇺🇸", "EUR": "🇪🇺", "GBP": "🇬🇧", "JPY": "🇯🇵", "TRY": "🇹🇷"}
+FED_NAMES = ("federal funds rate", "fomc statement")
+NAMES = [("federal funds rate", "Fed faiz kararı"), ("fomc statement", "Fed karar metni"), ("fomc economic projections", "Fed ekonomik tahminleri"), ("fomc meeting minutes", "Fed toplantı tutanakları"),
+         ("fed chair", "Fed başkanı konuşuyor"), ("core cpi m/m", "Çekirdek enflasyon (aylık)"), ("core cpi y/y", "Çekirdek enflasyon (yıllık)"), ("cpi m/m", "Enflasyon (aylık)"), ("cpi y/y", "Enflasyon (yıllık)"),
+         ("adp non-farm", "Özel sektör istihdamı (ADP)"), ("non-farm employment change", "Tarım dışı istihdam"), ("average hourly earnings", "Ortalama saatlik kazanç (aylık)"), ("unemployment rate", "İşsizlik oranı"),
+         ("unemployment claims", "Haftalık işsizlik başvuruları"), ("core pce price index", "Fed'in izlediği enflasyon (çekirdek PCE)"), ("core ppi", "Çekirdek üretici fiyatları (aylık)"), ("ppi m/m", "Üretici fiyatları (aylık)"),
+         ("gdp price index", "Büyüme verisinin fiyat endeksi"), ("gdp", "Ekonomik büyüme"), ("ism manufacturing pmi", "Sanayi endeksi (ISM)"), ("ism services pmi", "Hizmet endeksi (ISM)"), ("core retail sales", "Çekirdek perakende satışlar"),
+         ("retail sales", "Perakende satışlar"), ("jolts", "Açık iş sayısı (JOLTS)"), ("consumer confidence", "Tüketici güveni"), ("main refinancing rate", "Avrupa Merkez Bankası faiz kararı"), ("official bank rate", "İngiltere Merkez Bankası faiz kararı"),
+         ("boj policy rate", "Japonya Merkez Bankası faiz kararı"), ("monetary policy statement", "Merkez bankası karar metni"), ("one-week repo", "TCMB faiz kararı"), ("flash manufacturing pmi", "Sanayi PMI (öncü)"), ("flash services pmi", "Hizmet PMI (öncü)")]
+# başlık → (BLS serisi, hesap, verinin kaç ay öncesine ait olduğu)
+SERIES = {"cpi m/m": ("CUSR0000SA0", "mm", 1), "core cpi m/m": ("CUSR0000SA0L1E", "mm", 1), "cpi y/y": ("CUUR0000SA0", "yy", 1), "core cpi y/y": ("CUUR0000SA0L1E", "yy", 1),
+          "non-farm employment change": ("CES0000000001", "diff", 1), "unemployment rate": ("LNS14000000", "level", 1), "average hourly earnings m/m": ("CES0500000003", "mm", 1),
+          "ppi m/m": ("WPSFD4", "mm", 1), "jolts job openings": ("JTS000000000000000JOL", "mn", 2)}
+_FRAC = r"(\d+(?:\.\d+)?(?:-\d/\d)?|\d/\d)"
+_tries: dict[str, int] = {}
+_fed_at = 0.0
+_th: threading.Thread | None = None
+
+
+def _get(url: str, data: dict | None = None) -> str:
+    q = urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers={"User-Agent": "Mozilla/5.0 (compatible; GlobalAITrading)", **({"Content-Type": "application/json"} if data else {})})
+    with urllib.request.urlopen(q, timeout=12) as r:  # noqa: S310 (sabit resmî adresler)
+        return r.read(2_000_000).decode("utf-8", "replace")
+
+
+# ------------------------------------------------------------------ olaylar
+def name(title: str) -> str:
+    t = title.lower()
+    return next((v for k, v in NAMES if k in t), title)
+
+
+def is_fed(e: dict) -> bool:
+    return e["country"] == "USD" and any(k in e["title"].lower() for k in FED_NAMES)
+
+
+def important(e: dict) -> bool:
+    if e["country"] not in FLAG or "press conference" in e["title"].lower():
+        return False
+    cat = ev.category(e["title"])[0]
+    return cat == "rate" or e["impact"] == "High" and (cat != "speech" or e["country"] == "USD")
+
+
+def groups(rows: list[dict]) -> list[dict]:
+    """Aynı ülkenin aynı dakikada açıklanan verileri tek mesajdır."""
+    out: dict[str, dict] = {}
+    for e in rows:
+        if important(e):
+            g = out.setdefault(f"{e['country']}:{int(e['ts'])}", {"key": f"{e['country']}:{int(e['ts'])}", "ts": e["ts"], "country": e["country"], "ctry": e["ctry"], "items": []})
+            g["items"].append(e)
+    for g in out.values():
+        num = [e for e in g["items"] if e["forecast"] or e["previous"]]
+        g["items"] = num or g["items"][:1]            # sayısı olmayan karar metni, sayının yanında ayrıca yazılmaz
+        g["fed"] = any(is_fed(e) for e in g["items"])
+        g["items"].sort(key=lambda e: not is_fed(e))
+        g["title"] = name(g["items"][0]["title"])
+        g["result"] = g["fed"] or any(_series(e) for e in g["items"])
+    return sorted(out.values(), key=lambda g: g["ts"])
+
+
+def _series(e: dict):
+    return SERIES.get(e["title"].lower().strip()) if e["country"] == "USD" else None
+
+
+# ------------------------------------------------------------------ yazım
+def val(s: str) -> str:
+    """'4.25%' → '%4,25', '215K' → '215 bin', '7.66M' → '7,66 milyon'."""
+    m = re.fullmatch(r"\s*([<>]?)(-?)(\d+(?:\.\d+)?)\s*([%KMBT]?)\s*", s or "")
+    if not m:
+        return s or "yok"
+    lt, neg, num, u = m.groups()
+    num = num.replace(".", ",")
+    return f"{lt}{neg}%{num}" if u == "%" else f"{lt}{neg}{num}" + {"K": " bin", "M": " milyon", "B": " milyar", "T": " trilyon"}.get(u, "")
+
+
+def when(ts: float, now: float) -> str:
+    from app.services import market_card as mc
+    tz = mc.now().tzinfo
+    d, t = datetime.fromtimestamp(ts, tz), datetime.fromtimestamp(now, tz)
+    day = "bugün" if d.date() == t.date() else "yarın" if d.date() == (t + timedelta(days=1)).date() else f"{d:%d.%m}"
+    return f"{day} {d:%H:%M}, Türkiye saati"
+
+
+def _line(e: dict) -> str:
+    return f"• {name(e['title'])}" + (f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
+
+
+def pre_text(g: dict, now: float) -> str:
+    left = max(1, round((g["ts"] - now) / 60))
+    head = f"{left} dakika sonra" if left < 90 else f"{round(left / 60)} saat sonra"
+    out = [f"{'🏦' if g['fed'] else '⏰'} {head}: {g['title']}", f"{FLAG[g['country']]} {g['ctry']}, {when(g['ts'], now)}", "", *map(_line, g["items"][:5])]
+    a = ev.analyze(g["items"][0])
+    if a.get("if_above"):
+        out += ["", a["if_above"], a["if_below"]]
+    out += ["", "Bu saatte fiyatlar sert oynayabilir." + (" Sonuç açıklanınca buraya yazacağım." if g["result"] else "")]
+    return "\n".join([*out, "", SIGN])
+
+
+def outcome(e: dict, actual: str) -> tuple[str, str | None]:
+    """(beklentiye göre sonuç, olası etki). Yüzdelerde birebir, büyük sayılarda %3 payla karşılaştırılır."""
+    a, f = ev._num(actual), ev._num(e["forecast"])
+    if a is None or f is None:
+        return "", None
+    cat, inv = ev.category(e["title"])
+    if abs(a - f) < 1e-9 or "%" not in actual and abs(a - f) <= abs(f) * .03:
+        return "beklendiği gibi", None
+    up = a > f
+    return "beklentinin üstünde" if up else "beklentinin altında", None if cat == "other" else ev._rel(e["country"], cat, up != inv)[0]
+
+
+def _effect(t: str | None) -> list[str]:
+    return ["", "Olası etki: " + t + "."] if t else []
+
+
+# ------------------------------------------------------------------ Fed kararı
+def _pct(s: str) -> float:
+    whole, _, frac = s.rpartition("-") if "/" in s else (s, "", "")
+    a, b = map(int, frac.split("/")) if frac else (0, 1)
+    return float(whole or 0) + a / b
+
+
+def parse_fed(page: str) -> dict | None:
+    """Karar metninden faiz aralığı ve değişim. Metin beklenen kalıpta değilse None: sayı uydurulmaz."""
+    t = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).replace("\u2011", "-").replace("\u2010", "-").replace("\u2013", "-")
+    m = re.search(r"decided to (\w+)[^.]{0,40}?target range for the federal funds rate(.{0,160})", t, re.I)
+    r = m and re.search(_FRAC + r"\s*to\s*" + _FRAC + r"\s*percent(?!age)", m.group(2))
+    if not r:
+        return None
+    lo, hi = _pct(r.group(1)), _pct(r.group(2))
+    if not (0 <= lo < hi <= 25 and hi - lo <= 1):
+        return None
+    way = {"raise": 1, "increase": 1, "lower": -1, "reduce": -1, "cut": -1, "decrease": -1, "maintain": 0, "keep": 0, "leave": 0, "hold": 0}.get(m.group(1).lower())
+    by = re.search(r"by\s*" + _FRAC + r"\s*(?:of a )?percentage", m.group(2))
+    return {"lo": lo, "hi": hi, "way": way, "bp": round(_pct(by.group(1)) * 100) if by else None}
+
+
+def fed_latest(now: float) -> dict | None:
+    """Son 3 saatte yayımlanan faiz karar metni: {link, page}."""
+    x = _get(FED + "/feeds/press_monetary.xml")
+    for it in re.findall(r"<item>(.*?)</item>", x, re.S):
+        g = lambda k: html.unescape(re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", (re.search(rf"<{k}>(.*?)</{k}>", it, re.S) or ["", ""])[1], flags=re.S)).strip()  # noqa: E731, B023
+        link = g("link")
+        if "fomc statement" in g("title").lower() and link.startswith(FED + "/") and 0 <= now - parsedate_to_datetime(g("pubDate")).timestamp() < 3 * 3600:
+            return {"link": link, "page": _get(link)}
+    return None
+
+
+def fed_text(d: dict, e: dict | None) -> str:
+    r = parse_fed(d["page"])
+    if not r:
+        return "\n".join(["🏦 Fed faiz kararını açıkladı", "", "Karar metni: " + d["link"], "", SIGN])
+    bp = f"{r['bp']} baz puan " if r["bp"] else ""
+    head = {1: f"{bp}ARTIRDI", -1: f"{bp}İNDİRDİ", 0: "DEĞİŞTİRMEDİ"}.get(r["way"])
+    out = ["🏦 Fed faizi " + head if head else "🏦 Fed faiz kararı açıklandı", "", f"Yeni faiz: %{tr(r['lo'])} ile %{tr(r['hi'])} arası"]
+    if e:
+        res, eff = outcome(e, f"{r['hi']:.2f}%")
+        out += [f"Üst sınır için beklenti: {val(e['forecast'])}, önceki {val(e['previous'])}"] + ([f"Karar {res}."] if res else []) + _effect(eff)
+    return "\n".join([*out, "", "Kaynak: Fed", "", SIGN])
+
+
+# ------------------------------------------------------------------ BLS verileri
+def _month(ts: float, lag: int) -> tuple[str, str]:
+    from zoneinfo import ZoneInfo
+    d = datetime.fromtimestamp(ts, ZoneInfo("America/New_York"))
+    k = d.year * 12 + d.month - 1 - lag
+    return str(k // 12), f"M{k % 12 + 1:02d}"
+
+
+def compute(rows: list[dict], how: str, ts: float, lag: int) -> str | None:
+    """Beklenen ayın değeri yoksa (henüz yüklenmediyse ya da boşsa) None."""
+    v = {(x["year"], x["period"]): float(x["value"]) for x in rows if re.fullmatch(r"-?[\d.]+", x.get("value", ""))}
+    a = v.get(_month(ts, lag))
+    b = v.get(_month(ts, lag + (12 if how == "yy" else 1)))
+    if a is None or how not in ("level", "mn") and not b:
+        return None
+    if how in ("mm", "yy"):
+        return f"{round((a / b - 1) * 100, 1) + 0:.1f}%"
+    return f"{a:.1f}%" if how == "level" else f"{a / 1000:.2f}M" if how == "mn" else f"{a - b:.0f}K"
+
+
+def bls(g: dict) -> dict[str, str]:
+    want = {e["title"]: _series(e) for e in g["items"] if _series(e)}
+    d = json.loads(_get(BLS, {"seriesid": sorted({s for s, _, _ in want.values()})}))
+    got = {s["seriesID"]: s["data"] for s in d["Results"]["series"]}
+    out = {t: compute(got.get(s, []), how, g["ts"], lag) for t, (s, how, lag) in want.items()}
+    return {t: v for t, v in out.items() if v is not None}
+
+
+def result_text(g: dict, got: dict[str, str]) -> str:
+    rows = [e for e in g["items"] if e["title"] in got]
+    out, eff = [f"📢 Açıklandı: {name(rows[0]['title'])}", f"{FLAG[g['country']]} {g['ctry']}", ""], None
+    for e in rows:
+        res, t = outcome(e, got[e["title"]])
+        eff = eff or t
+        out.append(f"• {name(e['title'])}: {val(got[e['title']])}" + (f", {res}" if res else "") + f"\n   beklenti {val(e['forecast'])}, önceki {val(e['previous'])}")
+    return "\n".join([*out, *_effect(eff), "", "Kaynak: ABD istatistik kurumu (BLS)", "", SIGN])
+
+
+# ------------------------------------------------------------------ gönderme
+def _sent() -> dict:
+    from app.services import telegram_link as tl
+    return (tl._store.get("meta", "econ_sent") if tl._store is not None else None) or {}
+
+
+def _send(key: str, text: str, now: float) -> bool:
+    """Gitti ise işaretlenir; Telegram'a ulaşılamazsa bir sonraki turda yeniden denenir."""
+    from app.services import notifier, telegram_link as tl
+    if "ok" not in notifier.get_notifier().deliver(text).values():
+        return False
+    tl._store.put("meta", "econ_sent", {**{k: t for k, t in _sent().items() if now - t < 10 * DAY}, key: now})
+    return True
+
+
+def tick(now: float | None = None) -> list[str]:
+    """Zamanı gelen mesajları yollar; giden mesajların anahtarlarını döndürür."""
+    global _fed_at
+    now, out, done = now or time.time(), [], _sent()
+    gs = groups(ev.events()["events"])
+    for g in gs:
+        k, left = g["key"], g["ts"] - now
+        if 120 < left <= LEAD and k + ":once" not in done:
+            out += [k + ":once"] if _send(k + ":once", pre_text(g, now), now) else []
+        elif g["fed"] and 2 * LEAD < left <= DAY and k + ":gun" not in done:
+            out += [k + ":gun"] if _send(k + ":gun", pre_text(g, now), now) else []
+        elif 0 <= -left <= RESULT_WAIT and not g["fed"] and g["result"] and k + ":sonuc" not in done:
+            i = _tries.get(k, 0)
+            if i < len(BLS_TRIES) and -left >= BLS_TRIES[i]:
+                _tries[k] = i + 1
+                try:
+                    got = bls(g)
+                except Exception:  # noqa: BLE001 (kaynak o an yanıt vermedi: sıradaki denemede)
+                    got = {}
+                if got and (len(got) == sum(bool(_series(e)) for e in g["items"]) or i + 1 >= len(BLS_TRIES) - 2):
+                    if _send(k + ":sonuc", result_text(g, got), now):
+                        out.append(k + ":sonuc")
+    near = next((g for g in gs if g["fed"] and -60 <= now - g["ts"] <= RESULT_WAIT), None)
+    if now - _fed_at >= (18 if near else 600):         # takvim alınamasa da karar 10 dakikada bir yoklanır
+        _fed_at = now
+        d = fed_latest(now)
+        if d and d["link"] not in _sent():
+            e = next((e for g in gs if g["fed"] and abs(now - g["ts"]) < 4 * 3600 for e in g["items"] if "federal funds rate" in e["title"].lower()), None)
+            out += [d["link"]] if _send(d["link"], fed_text(d, e), now) else []
+    return out
+
+
+def on() -> bool:
+    from app.services import notifier
+    return notifier.ready() and notifier.get_notifier().settings()["econ"]
+
+
+def _loop() -> None:
+    while True:
+        time.sleep(20)
+        try:
+            if on():
+                tick()
+        except Exception:  # noqa: BLE001 (takvim ya da Fed sayfası o an kapalı: 20 sn sonra yine)
+            pass
+
+
+def start() -> None:
+    global _th
+    from app.core import runtime
+    if not ev.ENABLED or runtime.CFG.data_mode == "simulated" or _th and _th.is_alive():
+        return
+    _th = threading.Thread(target=_loop, name="econ-alert", daemon=True)
+    _th.start()
+
+
+# ------------------------------------------------------------------ ekran ve düğme
+def upcoming(limit: int = 6) -> dict:
+    now, d = time.time(), ev.events()
+    return {"events": [{"title": g["title"], "ctry": g["ctry"], "flag": FLAG[g["country"]], "ts": g["ts"], "fed": g["fed"], "lines": [_line(e)[2:] for e in g["items"][:3]]} for g in groups(d["events"]) if g["ts"] > now][:limit],
+            "error": bool(d["error"]) and not d["events"]}
+
+
+def send_list() -> dict:
+    from app.services import market_card as mc, notifier, telegram_link as tl
+    mc.ready()
+    now = time.time()
+    gs = [g for g in groups(ev.events()["events"]) if g["ts"] > now][:6]
+    if not gs:
+        raise tl.TgError("Bu hafta kalan önemli veri yok")
+    out = ["📅 Sıradaki önemli veriler"]
+    for g in gs:
+        out += ["", f"{FLAG[g['country']]} {when(g['ts'], now).split(',')[0]}: {g['title']}", *(_line(e) for e in g["items"][:3] if e["forecast"] or e["previous"])]
+    tl.call("sendMessage", chat_id=tl.creds()[1], text="\n".join([*out, "", "Saatler Türkiye saatidir.", "", SIGN]))
+    return {"ok": True}

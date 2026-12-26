@@ -262,16 +262,34 @@ def notify_tg_video(ctx):
 
 @route("POST", "/notify/telegram/market")
 def notify_tg_market(ctx):
-    """Ajan Ordusu listesindeki bir piyasanın resmini ve bilgisini kanala gönderir."""
+    """Bir piyasanın BUY / SELL / HOLD resmi: Ajan Ordusu listesi (name), Emir Masası (desk), Ajan Masası (market + symbol, açık işlemde pos)."""
     from app.services import market_card, telegram_link
     try:
-        return market_card.send(str(ctx.body.get("name", "")))
+        b = {k: str(ctx.body.get(k) or "") for k in ("name", "market", "symbol", "tf", "pos")}
+        if b["name"]:
+            return market_card.send(b["name"])
+        if ctx.body.get("desk"):
+            return market_card.send_desk(b["market"], b["symbol"])
+        return market_card.send_agent(b["market"], b["symbol"], b["tf"] or "1h", b["pos"])
     except telegram_link.TgError as e:
         raise ApiError(400, str(e))
     except ValueError as e:
         raise ApiError(400, str(e)) from None
     except Exception as exc:  # noqa: BLE001
         raise ApiError(503, "Bu piyasanın fiyatı şu an alınamadı, birazdan tekrar dene") from exc
+
+
+@route("GET", "/econ/alerts")
+def econ_alerts(ctx):
+    """Sıradaki Fed kararı ve önemli veriler."""
+    from app.services import econ_alert
+    return econ_alert.upcoming()
+
+
+@route("POST", "/notify/telegram/econ")
+def notify_tg_econ(ctx):
+    from app.services import econ_alert
+    return _tg(lambda L: econ_alert.send_list())
 
 
 @route("GET", "/notify/telegram-id")

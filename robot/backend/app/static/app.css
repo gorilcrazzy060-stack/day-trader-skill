@@ -680,3 +680,14 @@ button.rcard{border:0;padding:0;background:none;text-align:left;font:inherit;col
 @media (min-width:861px){.hb-rest{right:auto;left:320px}}
 .hb-back{display:flex;gap:12px;align-items:center;padding:10px 0 0;color:#b2ad9f;font-weight:600;font-size:13.5px}.hb-back .btn{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
 @media (max-width:860px){.bnav{grid-template-columns:repeat(4,1fr)}}
+
+/* Gün içi grafik (Emir Masası, Gün İçi) ve Telegram'a gönder düğmesi */
+.gi{display:grid;grid-template-columns:minmax(0,1fr) 118px;padding:10px 8px 0 10px}.gi-c svg{display:block;width:100%;height:300px;overflow:visible;background:none!important}.gi-c svg path{vector-effect:non-scaling-stroke}
+.gi-x{display:flex;justify-content:space-between;color:#a8a497;font-size:12px;padding-top:6px}.gi-t{position:relative;height:300px}.gi-t span{position:absolute;left:6px;right:0;transform:translateY(-50%);height:24px;line-height:24px;border-radius:6px;padding:0 7px;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.gi-l{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 12px 0;color:#a8a497;font-size:12.5px}.gi-l i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.gi-h{padding:12px 12px 0}.gi-h b{display:block;font-size:17px;color:#f2efe6}.gi-h span{font-size:13px;color:#a8a497}.gi-b{display:block;width:100%;min-height:48px;font-size:16px;margin-top:14px}
+.desk .dk-ctr{padding-bottom:12px;font-family:Inter,system-ui,sans-serif}.dk-chart .gi-b{width:calc(100% - 24px);margin-left:12px}
+.ag-tr{flex-wrap:wrap}.ag-tg{flex:1 0 100%;min-height:44px}
+.eco{margin-top:12px}.eco h3{margin:0 0 6px}.eco-r{padding:10px 0;border-top:1px solid var(--line)}.eco-r b,.eco-r small,.eco-r span{display:block}.eco-r small{color:var(--muted);font-size:13.5px;margin:2px 0}.eco-r span{font-size:14px}.eco p{font-size:13.5px;line-height:1.5}
+@media(max-width:900px){.dk-ban{grid-template-columns:1fr auto;gap:10px 12px}.dk-big{font-size:32px}.dk-ban>.dk-call,.dk-ban>.dk-gauge,.dk-ban>.small{grid-column:1/-1}.dk-call{padding:12px;border-radius:10px}.dk-plan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dk-plan b{display:block;font-size:16px;margin-top:2px}}
+.dk-ban{font-family:Inter,system-ui,sans-serif}

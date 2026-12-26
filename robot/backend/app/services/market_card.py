@@ -31,21 +31,23 @@ def agent(r: dict, k: str) -> dict:
 
 
 def levels(r: dict, pos: dict | None = None) -> dict | None:
-    """Giriş, stop, hedef. pos verilirse açılmış sanal işlemin kendi seviyeleri; yoksa masanın planı. Yön yoksa None."""
+    """Giriş, stop, hedef. Emir Masası kendi planını r["plan"] ile verir. pos verilirse açılmış sanal işlemin kendi seviyeleri; yoksa masanın planı. Yön yoksa None."""
     if pos:
         return {"side": pos["side"].upper(), "entry": pos["entry"], "stop": pos["stop"], "target": pos["target"]}
-    c = agent(r, "closer")["metrics"]
-    return None if r["side"] == "FLAT" or c.get("stop") is None else {"side": r["side"], "entry": r["price"], "stop": c["stop"], "target": c["target"]}
+    if r["side"] == "FLAT":
+        return None
+    c = r.get("plan") or agent(r, "closer")["metrics"]
+    return None if c.get("stop") is None else {"side": r["side"], "entry": r["price"], "stop": c["stop"], "target": c["target"]}
 
 
 def verdict(r: dict, pos: dict | None = None) -> tuple[str, str]:
-    """Masadaki rozetin aynısı: (yazı, renk)."""
+    """Resimdeki karar: BUY, SELL ya da HOLD (yazı, renk)."""
     if pos:
-        return ("AL · İŞLEM AÇIK", UP) if pos["side"] == "long" else ("SAT · İŞLEM AÇIK", DOWN)
+        return ("BUY · İŞLEM AÇIK", UP) if pos["side"] == "long" else ("SELL · İŞLEM AÇIK", DOWN)
     if r["side"] == "FLAT":
-        return "YÖN YOK", MUTED
+        return "HOLD · YÖN YOK", MUTED
     w = "AL" if r["side"] == "LONG" else "SAT"
-    return (f"{w} · UYGULANABİLİR", UP if w == "AL" else DOWN) if r["go"] else (f"{w} YÖNÜ · KOŞULLU", WAIT)
+    return (("BUY · AL", UP) if w == "AL" else ("SELL · SAT", DOWN)) if r["go"] else (f"HOLD · {w} YÖNÜ", WAIT)
 
 
 def state(r: dict) -> str:
@@ -121,20 +123,30 @@ def chart(r: dict, w: int, h: int, u: float = 1.0, pos: dict | None = None, cand
     o, hi, lo, c = (s[k][-96:] for k in "ohlc")
     n = len(c)
     f1, f2 = font(round(25 * u * S), 800), font(round(25 * u * S), 500)
-    tags = [("HEDEF", L["target"], UP), ("STOP", L["stop"], DOWN), (f"GİRİŞ · {'AL' if L['side'] == 'LONG' else 'SAT'}", L["entry"], BLUE)] if L else [("FİYAT", px, BLUE)]
+    tags = [("HEDEF", L["target"], UP), ("STOP", L["stop"], DOWN), ('BUY' if L['side'] == 'LONG' else 'SELL', L["entry"], BLUE)] if L else [("FİYAT", px, BLUE)]
     size = lambda t, v: d.textlength(t + " ", font=f1) + d.textlength(price(v), font=f2) + 34 * u * S
-    gut = max(size(t, v) for t, v, _ in tags) + 18 * u * S
+    gut = max(size(("↑ " if r.get("pin") else "") + t, v) for t, v, _ in tags) + 18 * u * S
     vals = [*hi, *lo, *(v for _, v, _ in tags)]
     mx, mn = max(vals), min(vals)
+    far = {}                                                  # uzak seviye mumları ezmesin: etiketi kenarda okla durur
+    if r.get("pin"):
+        a, b = max(hi), min(lo)
+        k = (a - b or a * .01) * .45
+        far = {v: "↑" if v > a + k else "↓" for _, v, _ in tags if v > a + k or v < b - k}
+        mx, mn = (f(q, *(v for _, v, _ in tags if v not in far)) for f, q in ((max, a), (min, b)))
     pad = (mx - mn or mx * .01 or 1) * .07
-    Y = lambda v: (mx + pad - v) / (mx - mn + 2 * pad) * H2
+    Y = lambda v: min(H2, max(0, (mx + pad - v) / (mx - mn + 2 * pad) * H2))
     x1 = W2 - gut
     if L and plan:
         e = Y(L["entry"])
         for v, col in ((L["target"], UP), (L["stop"], DOWN)):
             d.rectangle((0, min(e, Y(v)), W2, max(e, Y(v))), fill=_mix(col, bg, .10))
+    step = x1 / (n + 1)
+    if r.get("band"):                                         # açılış aralığı: günün ilk yarım saatinin tavanı ve tabanı
+        d.rectangle((0, Y(r["band"][0]), x1, Y(r["band"][1])), fill=_mix(BLUE, bg, .09))
+    if r.get("vwap"):
+        d.line([(step * (i + .8), Y(v)) for i, v in enumerate(r["vwap"][-96:])], fill=WAIT, width=round(3 * u * S), joint="curve")
     if candles:
-        step = x1 / (n + 1)
         for i in range(n):
             x, col = step * (i + .8), UP if c[i] >= o[i] else DOWN
             d.line((x, Y(hi[i]), x, Y(lo[i])), fill=col, width=max(2, round(1.2 * S * u)))
@@ -142,10 +154,12 @@ def chart(r: dict, w: int, h: int, u: float = 1.0, pos: dict | None = None, cand
             d.rectangle((x - step * .33, a, x + step * .33, max(b, a + S)), fill=col)
     if plan:
         for t, v, col in tags:
-            y, dash = Y(v), v not in (L or {}).values() or t[0] != "G"
+            if v in far:
+                continue
+            y, dash = Y(v), t in ("HEDEF", "STOP")
             for x in range(0, W2, round(13 * u * S)) if dash and L else (0,):
                 d.line((x, y, x + (8 * u * S if dash and L else W2), y), fill=col, width=round(2.4 * u * S))
-        ph, at = 42 * u * S, sorted(([Y(v), t, v, col] for t, v, col in tags), key=lambda q: q[0])
+        ph, at = 42 * u * S, sorted(([Y(v), f"{far[v]} {t}" if v in far else t, v, col] for t, v, col in tags), key=lambda q: (q[0], -q[2]))
         for i in range(1, len(at)):                             # etiketler üst üste binmez; çizgiler gerçek yerinde kalır
             at[i][0] = max(at[i][0], at[i - 1][0] + ph + 5 * S)
         over = max(0, at[-1][0] + ph / 2 + 4 * S - H2)
@@ -160,6 +174,18 @@ def chart(r: dict, w: int, h: int, u: float = 1.0, pos: dict | None = None, cand
     return im.resize((w, h), Image.LANCZOS)
 
 
+def intraday_png_data(row: dict, d: dict) -> dict:
+    """Emir Masası'ndaki karar (row) ve 15 dakikalık grafik (d) → render'ın beklediği biçim."""
+    act, pl, b = row["a"], row.get("plan") or {}, d["bars"]
+    return {"market": row["m"], "symbol": row["s"], "price": row["px"], "side": {"BUY": "LONG", "SELL": "SHORT"}.get(act, "FLAT"), "go": act != "HOLD", "agents": [], "simulated": row["sim"] or d["simulated"], "live": row["lv"],
+            "plan": {"stop": pl.get("st"), "target": pl.get("tg")}, "chg": row["chg"], "series": {k: b[k] for k in "ohlc"}, "vwap": b["vwap"], "band": (d["opening_range"]["high"], d["opening_range"]["low"]), "pin": True,
+            "facts": [("Güven", pct0(row["c"]) if act != "HOLD" else "yön yok"), ("RSI", f"{row['rsi']:.0f}"), ("Açılış aralığı", {"up": "üstünde", "down": "altında", "inside": "içinde"}.get(d["opening_range"]["state"], "oluşuyor"))]}
+
+
+def pct0(v: float) -> str:
+    return f"%{round(v * 100)}"
+
+
 def label(r: dict) -> str:
     return r["symbol"].strip("^").split("=")[0]
 
@@ -167,6 +193,8 @@ def label(r: dict) -> str:
 def change(r: dict) -> float:
     """Son 24 saatlik mumdaki değişim, yüzde."""
     c = r["series"]["c"]
+    if "chg" in r:
+        return r["chg"]
     return (r["price"] / c[-25] - 1) * 100 if len(c) > 25 and c[-25] else 0.0
 
 
@@ -182,9 +210,9 @@ def pill(d, x1: float, y: float, s: str, col: str, size: int) -> float:
     return w
 
 
-def render(name: str, r: dict) -> bytes:
+def render(name: str, r: dict, pos: dict | None = None) -> bytes:
     from PIL import Image, ImageDraw
-    L, M, P = levels(r), 40, 76
+    L, M, P = levels(r, pos), 40, 76
     H = 1444 if L else 1266
     im = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(im)
@@ -202,47 +230,57 @@ def render(name: str, r: dict) -> bytes:
     ch = change(r)
     d.text((W - P, 212), st, font=font(26, 600), fill=UP if st == "Canlı fiyat" else MUTED, anchor="rs")
     d.text((W - P, 290), pc(ch), font=font(46, 800), fill=UP if ch > 0 else DOWN if ch < 0 else MUTED, anchor="rs")
-    d.text((W - P - d.textlength(pc(ch), font=font(46, 800)) - 14, 290), "24 mum", font=font(24), fill=MUTED, anchor="rs")
+    d.text((W - P - d.textlength(pc(ch), font=font(46, 800)) - 14, 290), "bugün" if "chg" in r else "24 mum", font=font(24), fill=MUTED, anchor="rs")
     card(350, 950)
     spaced(d, P, 402, f"FİYAT · İŞLEM NOKTASI {label(r)}", font(26, 800), MUTED, 3)
-    im.paste(chart(r, W - 2 * P, 500), (P, 428))
+    im.paste(chart(r, W - 2 * P, 500, pos=pos), (P, 428))
     y = 970
-    v, col = verdict(r)
+    v, col = verdict(r, pos)
     card(y, y + (290 if L else 56 + 2 * 28))
     spaced(d, P, y + 62, "İŞLEM NOKTASI", font(26, 800), MUTED, 3)
-    pill(d, W - P, y + 53, v, col, 25)
+    pill(d, W - P, y + 53, v, col, 32)
     if L:
         e = L["entry"]
         for i, (t, val, c) in enumerate((("Giriş", e, BLUE), ("Stop", L["stop"], DOWN), ("Hedef", L["target"], UP))):
             x = P + i * 316
             d.text((x, y + 140), t, font=font(28, 500), fill=MUTED, anchor="ls")
             d.text((x, y + 190), price(val), font=font(44, 800), fill=c, anchor="ls")
-            s = "şu anki fiyat" if i == 0 else ("kâr" if i == 2 else "zarar") + f" %{abs(val / e - 1) * 100:.2f}".replace(".", ",")
+            s = ("işlemin fiyatı" if pos else "şu anki fiyat") if i == 0 else ("kâr" if i == 2 else "zarar") + f" %{abs(val / e - 1) * 100:.2f}".replace(".", ",")
             d.text((x, y + 236), s, font=font(27, 500), fill=MUTED, anchor="ls")
         y += 290
     else:
         y += 112
     y += 62
-    n = agent(r, "taker")["metrics"]["agree"]
-    d.text((P, y), f"Ajanların oyu: {n}/5", font=font(28, 700), fill=INK, anchor="ls")
-    for i, k in enumerate(ROLE):
+    if r.get("facts"):
+        for i, (t, s) in enumerate(r["facts"]):
+            x = P + i * 316
+            d.text((x, y), t + ":", font=font(28), fill=MUTED, anchor="ls")
+            d.text((x + d.textlength(t + ": ", font=font(28)), y), s, font=font(28, 700), fill=INK, anchor="ls")
+    else:
+        n = agent(r, "taker")["metrics"]["agree"]
+        d.text((P, y), f"Ajanların oyu: {n}/5", font=font(28, 700), fill=INK, anchor="ls")
+    for i, k in enumerate(() if r.get("facts") else ROLE):
         t, c = VOTE.get(agent(r, k)["vote"], VOTE["PASS"])
         x = 392 + i * 128
         d.text((x + 50, y - 12), ROLE[k], font=font(22, 500), fill=MUTED, anchor="ms")
         d.text((x + 50, y + 22), t, font=font(28, 800), fill=c, anchor="ms")
-    d.text((M, H - 34), FOOT, font=font(24), fill=MUTED, anchor="ls")
+    d.text((M, H - 34), FOOT, font=font(27, 600), fill=MUTED, anchor="ls")
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
 
 
-def caption(name: str, r: dict) -> str:
-    L, (v, _), n = levels(r), verdict(r), agent(r, "taker")["metrics"]["agree"]
-    icon = ("🟢" if r["side"] == "LONG" else "🔴") if r["go"] else "🟡" if L else "⚪"
+def caption(name: str, r: dict, pos: dict | None = None) -> str:
+    L, (v, _) = levels(r, pos), verdict(r, pos)
+    icon = ("🟢" if L["side"] == "LONG" else "🔴") if r["go"] or pos else "🟡" if L else "⚪"
     out = [f"{icon} {name}: {get_instrument(r['market'], r['symbol']).name}", v, "", f"{'Giriş' if L else 'Fiyat'}: {price(r['price'])}"]
     if L:
         out += [f"Stop: {price(L['stop'])}", f"Hedef: {price(L['target'])}"]
-    why = [] if r["go"] else [f"Ajanların {n}/5'i hemfikir, bu yüzden işlem açılmadı."]
+    if r.get("facts"):
+        why = [", ".join(f"{t}: {s}" for t, s in r["facts"])]
+    else:
+        n = agent(r, "taker")["metrics"]["agree"]
+        why = [] if r["go"] or pos else [f"Ajanların {n}/5'i hemfikir, bu yüzden işlem açılmadı."]
     return "\n".join([*out, "", *why, state(r), FOOT])
 
 
@@ -252,28 +290,76 @@ def ready() -> None:
         raise telegram_link.TgError("Önce Ayarlar → Bildirimler'den Telegram'ı bağla")
 
 
-def send(name: str) -> dict:
-    from app.services import agent_desk, telegram_link
-    if name not in rows():
-        raise ValueError("Bu listede öyle bir piyasa yok")
-    ready()
-    if time.time() - _sent.get(name, 0) < 5:
-        return {"ok": True, "again": True}              # üst üste dokunuş: aynı resim iki kez gitmez
-    _sent[name] = time.time()
+def _draw(*a) -> bytes:
+    from app.services import telegram_link
+    if not LOCK.acquire(timeout=20):
+        raise telegram_link.TgError("Başka bir resim hazırlanıyor, birazdan tekrar dene")
     try:
-        market, symbol = rows()[name]
-        r = agent_desk.run(market, symbol, "1h")
-        if not LOCK.acquire(timeout=20):
-            raise telegram_link.TgError("Başka bir resim hazırlanıyor, birazdan tekrar dene")
-        try:
-            png = render(name, r)
-        finally:
-            LOCK.release()
-        telegram_link.call("sendPhoto", timeout=40, file=("photo", "piyasa.png", "image/png", png), chat_id=telegram_link.creds()[1], caption=caption(name, r))
+        return render(*a)
+    finally:
+        LOCK.release()
+
+
+def _send(key: str, make) -> dict:
+    """make() → (başlık, r, pos). Üst üste dokunuşta aynı resim iki kez gitmez; hata olursa hemen yeniden denenebilir."""
+    from app.services import telegram_link
+    ready()
+    if time.time() - _sent.get(key, 0) < 5:
+        return {"ok": True, "again": True}
+    _sent[key] = time.time()
+    try:
+        a = make()
+        telegram_link.call("sendPhoto", timeout=40, file=("photo", "piyasa.png", "image/png", _draw(*a)), chat_id=telegram_link.creds()[1], caption=caption(*a))
         return {"ok": True}
     except BaseException:
-        _sent.pop(name, None)
+        _sent.pop(key, None)
         raise
+
+
+def send(name: str) -> dict:
+    from app.services import agent_desk
+    if name not in rows():
+        raise ValueError("Bu listede öyle bir piyasa yok")
+    return _send(name, lambda: (name, agent_desk.run(*rows()[name], "1h"), None))
+
+
+def _pos(p: dict) -> dict:
+    return {**p, "side": "long" if p["side"] > 0 else "short"}
+
+
+def _known(market: str, symbol: str) -> None:
+    try:
+        get_instrument(market, symbol)
+    except Exception:  # noqa: BLE001
+        raise ValueError("Böyle bir piyasa yok") from None
+
+
+def send_agent(market: str, symbol: str, tf: str = "1h", pid: str = "") -> dict:
+    """Ajan Masası'nda seçili piyasanın kararı; pid verilirse masanın açık işlemi."""
+    from app.services import agent_desk, agent_trader
+    _known(market, symbol)
+    if tf not in ("15m", "1h", "4h", "1d"):
+        raise ValueError("Bilinmeyen zaman dilimi")
+    p = agent_trader.get_trader().open.get(f"{market}:{symbol}") if pid else None
+    if pid and (not p or p["id"] != pid):
+        raise ValueError("Bu işlem kapanmış")
+    return _send(f"ajan:{market}:{symbol}:{tf}:{pid}", lambda: ("Ajan Masası", agent_desk.run(market, symbol, tf), _pos(p) if p else None))
+
+
+def send_desk(market: str, symbol: str) -> dict:
+    """Emir Masası'nda açık olan grafik ve karar."""
+    from app.services import desk_engine, intraday, telegram_link
+    _known(market, symbol)
+    row = desk_engine.get_engine().rows.get(f"{market}:{symbol}")
+    if not row:
+        raise telegram_link.TgError("Bu piyasanın analizi hazırlanıyor, birazdan tekrar dene")
+    return _send(f"masa:{market}:{symbol}", lambda: ("Emir Masası", intraday_png_data(row, intraday.timing(market, symbol, "15m")), None))
+
+
+def trade_png(p: dict) -> bytes:
+    """Ajan Masası'nın az önce açtığı işlemin resmi (otomatik mesaj)."""
+    from app.services import agent_desk
+    return _draw("Ajan Masası", agent_desk.run(p["market"], p["symbol"], "1h"), _pos(p))
 
 
 _sent: dict[str, float] = {}

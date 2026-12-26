@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import time
 
-FOOT = "Sanal hesap, yatırım tavsiyesi değildir."
+SIGN = "Goril sinyali"
+FOOT = SIGN + " · Sanal hesap"
 
 
 def n(v: float, d: int = 2) -> str:
@@ -88,6 +89,19 @@ def lot_closed(p: dict) -> str:
     head = {"hedef": "🎯 TP geldi", "stop": "🛑 SL geldi", "teminat": "⚠️ Teminat bitti, işlem kapandı"}.get(p["reason"], "✅ Kârla kapatıldı" if p["pnl"] > 0 else "🔻 Zararla kapatıldı" if p["pnl"] < 0 else "⚪ Başa baş kapatıldı")
     return (f"{head}: {_lot(p)}\n\nSonuç: {_usd(p['pnl'])}\nGiriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\n"
             f"Süre: {_held(p['closed_ts'] - p['opened_ts'])}\nSanal bakiye: {n(p['balance'])} $\n\n{FOOT}")
+
+
+def agent_opened(p: dict) -> str:
+    buy = p["side"] > 0
+    return (f"{'🟢 BUY' if buy else '🔴 SELL'} {_title(p)}\nAjan Masası {'alış' if buy else 'satış'} işlemi açtı: 5 ajanın 5'i hemfikir.\n\n"
+            f"Giriş: {price(p['entry'])}\nTP: {price(p['target'])}\nSL: {price(p['stop'])}\nSL olursa kayıp: yaklaşık {n(p['risk_amt'])} $\n\n" + ("SİMÜLASYON: fiyatlar gerçek değil\n" if p.get("sim") else "") + FOOT)
+
+
+def agent_closed(p: dict) -> str:
+    head = {"Hedefe ulaştı": "🎯 TP geldi", "Stop çalıştı": "🛑 SL geldi"}.get(p["reason"], "✅ Kârla kapandı" if p["pnl"] > 0 else "🔻 Zararla kapandı")
+    why = {"Zaman stopu": "süre doldu", "Aroon yön değiştirdi": "yön değişti"}.get(p["reason"])
+    return (f"{head}: {'BUY' if p['side'] > 0 else 'SELL'} {_title(p)}\nAjan Masası işlemi kapattı{f', {why}' if why else ''}.\n\nSonuç: {_usd(p['pnl'])}\n"
+            f"Giriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\nSüre: {_held(p['closed'] - p['opened'])}\n\n" + ("SİMÜLASYON: fiyatlar gerçek değil\n" if p.get("sim") else "") + FOOT)
 
 
 def summary(acc: dict, closed_rows: list[dict], label: str, robots_on: int) -> str:

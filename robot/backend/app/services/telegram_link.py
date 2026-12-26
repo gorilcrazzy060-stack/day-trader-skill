@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 TOKEN_RE = re.compile(r"\d{6,12}:[A-Za-z0-9_-]{30,60}")
-WANT = {"trades": True, "summary": True, "signals": True, "news": True, "video": True}
+WANT = {"trades": True, "agents": True, "econ": True, "summary": True, "signals": True, "news": True, "video": True}
 _L: dict = {}
 _store = None
 
@@ -125,7 +125,7 @@ def choose(chat_id: str) -> dict:
     c = next((x for x in chats() if x["id"] == str(chat_id)), None)      # yalnız botun gerçekten gördüğü sohbet
     if not c:
         raise TgError("Bu sohbet artık listede yok, yeniden ara")
-    call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA bağlandı.\nRobotların açtığı ve kapattığı işlemler, günlük özetler ve önemli haberler buraya gelecek.\nTüm işlemler sanal parayladır; yatırım tavsiyesi değildir.")
+    call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA bağlandı.\nRobotların açtığı ve kapattığı işlemler, günlük özetler ve önemli haberler buraya gelecek.\nGoril sinyali · Tüm işlemler sanal parayla.")
     _save(chat=c["id"], title=c["title"])
     return view()
 

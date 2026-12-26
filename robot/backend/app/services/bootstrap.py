@@ -60,6 +60,8 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
             if heavy:
                 from app.services import floor
                 floor.maybe_start()
+            from app.services import agent_trader
+            agent_trader.maybe_start()
             from app.services import econ_bulletin
             econ_bulletin.maybe_start()
             if heavy:

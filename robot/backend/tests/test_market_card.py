@@ -33,7 +33,7 @@ def test_buy_picture_has_levels_and_failure_can_be_retried(sent, monkeypatch):
     with pytest.raises(tl.TgError):
         C.send("Kripto")
     monkeypatch.setattr(tl, "call", ok); C.send("Kripto")
-    t = sent[0][1]["caption"]; assert t.startswith("🔴 Kripto") and "SAT · UYGULANABİLİR" in t and "Hedef: " in t and "Stop: " in t
+    t = sent[0][1]["caption"]; assert t.startswith("🔴 Kripto") and "SELL · SAT" in t and "Hedef: " in t and "Stop: " in t
 
 
 def test_needs_link_and_known_name(sent, monkeypatch):

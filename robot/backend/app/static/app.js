@@ -1549,13 +1549,28 @@ async function pageScreener() {
 }
 
 /* ---- Gün içi zamanlama ---- */
-function intradayChart(d) {
-  const b = d.bars, n = b.c.length, W = 800, H = 300, bw = Math.max(2, W / n * 0.6), X = (i) => (i + 0.5) * W / n;
-  const Y = chScale([...b.h, ...b.l, d.opening_range.high, d.opening_range.low, ...b.up, ...b.dn], H, 10);
-  let g = ""; for (let i = 0; i < n; i++) { const up = b.c[i] >= b.o[i], c = up ? CH_COL.up : CH_COL.dn; g += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h[i])}" y2="${Y(b.l[i])}" stroke="${c}"/><rect x="${X(i) - bw / 2}" y="${Math.min(Y(b.o[i]), Y(b.c[i]))}" width="${bw}" height="${Math.max(1, Math.abs(Y(b.o[i]) - Y(b.c[i])))}" fill="${c}"/>`; }
-  const hl = (v, col, t) => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-dasharray="5 4"/><text x="4" y="${Y(v) - 3}" fill="${col}" font-size="11">${t} ${price(v)}</text>`;
-  const orw = Math.max(1, Math.round(d.opening_range.minutes * 60 / ((b.t[1] - b.t[0]) || 900)));
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;background:rgba(255,255,255,.02);border-radius:8px"><rect x="0" y="0" width="${X(orw - 1) + W / n / 2}" height="${H}" fill="#38bdf8" opacity=".07"/>${hl(d.opening_range.high, "#22c55e", "AÇ.ÜST")}${hl(d.opening_range.low, "#ef4444", "AÇ.ALT")}<path d="${chPath(b.up, X, Y)}" fill="none" stroke="#a78bfa" stroke-dasharray="3 3" opacity=".7"/><path d="${chPath(b.dn, X, Y)}" fill="none" stroke="#a78bfa" stroke-dasharray="3 3" opacity=".7"/><path d="${chPath(b.vwap, X, Y)}" fill="none" stroke="#f59e0b" stroke-width="2"/>${g}</svg>`;
+/* Gün içi mum grafiği. Etiketler sağdaki boşlukta durur, mumları kapatmaz; ekrana sığmayan stop/hedef kenarda okla gösterilir. */
+function intradayChart(d, plan, side) {
+  const k0 = Math.max(0, d.bars.c.length - 96), cut = (a) => a.slice(k0), b = Object.fromEntries(["t", "o", "h", "l", "c", "vwap"].map((k) => [k, cut(d.bars[k])]));
+  const n = b.c.length, W = 1000, H = 300, bw = W / n * 0.64, X = (i) => (i + 0.5) * W / n, px = b.c[n - 1], sell = side === "SELL";
+  const tags = plan && plan.e ? [["Hedef", plan.tg, "#16a34a"], [sell ? "SELL" : "BUY", plan.e, "#2563eb"], ["Stop", plan.st, "#dc2626"]] : [["Fiyat", px, "#4b4a40"]];
+  tags.push(["VWAP", b.vwap[n - 1], "#b45309"]);
+  let hi = Math.max(...b.h), lo = Math.min(...b.l); const k = (hi - lo || hi * 0.01) * 0.45, far = (v) => (v > hi0 + k ? "↑ " : v < lo0 - k ? "↓ " : ""), hi0 = hi, lo0 = lo;
+  tags.forEach((t) => { t.push(far(t[1])); if (!t[3]) { hi = Math.max(hi, t[1]); lo = Math.min(lo, t[1]); } });
+  const p = (hi - lo || 1) * 0.06, Y = (v) => Math.min(H, Math.max(0, (hi + p - v) / (hi - lo + 2 * p) * H)), f = (v) => v.toFixed(1);
+  const g = b.c.map((c, i) => { const col = c >= b.o[i] ? CH_COL.up : CH_COL.dn, y = Math.min(Y(b.o[i]), Y(c)); return `<path d="M${f(X(i))} ${f(Y(b.h[i]))}V${f(Y(b.l[i]))}" stroke="${col}"/><rect x="${f(X(i) - bw / 2)}" y="${f(y)}" width="${f(bw)}" height="${f(Math.max(1.2, Math.abs(Y(b.o[i]) - Y(c))))}" fill="${col}"/>`; }).join("");
+  const lines = tags.slice(0, -1).filter((t) => !t[3]).map((t) => `<path d="M0 ${f(Y(t[1]))}H${W}" stroke="${t[2]}" stroke-dasharray="6 5" stroke-width="1.5"/>`).join("");
+  const at = tags.map((t) => ({ t, y: Y(t[1]) })).sort((a, c) => a.y - c.y || c.t[1] - a.t[1]), G = 27;       // etiketler üst üste binmez
+  at.forEach((a, i) => (a.y = Math.max(a.y, i ? at[i - 1].y + G : 13))); for (let i = at.length - 1; i >= 0; i--) at[i].y = Math.min(at[i].y, i === at.length - 1 ? H - 13 : at[i + 1].y - G);
+  const hm = (t) => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return `<div class="gi"><div class="gi-c"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect y="${f(Y(d.opening_range.high))}" width="${W}" height="${f(Y(d.opening_range.low) - Y(d.opening_range.high))}" fill="#60a5fa" opacity=".13"/>${lines}<path d="${chPath(b.vwap, X, Y)}" fill="none" stroke="#e8963a" stroke-width="2"/>${g}</svg><div class="gi-x">${[0, Math.floor(n / 2), n - 1].map((i) => `<span>${hm(b.t[i])}</span>`).join("")}</div></div><div class="gi-t">${at.map(({ t, y }) => `<span style="top:${f(y)}px;background:${t[2]}"><b>${t[3]}${t[0]}</b> ${price(t[1])}</span>`).join("")}</div></div>
+  <div class="gi-l"><span><i style="background:#e8963a"></i>Günün ortalama fiyatı (VWAP)</span><span><i style="background:#60a5fa;opacity:.5"></i>Açılış aralığı</span></div>`;
+}
+/* "Telegram'a gönder" düğmesi: sunucu resmi hazırlar, kanala yollar */
+async function tgSend(b, body, path = "market") {
+  if (b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = "Gönderiliyor…";
+  try { await api("/notify/telegram/" + path, { method: "POST", body }); b.textContent = "Gönderildi ✓"; toast("Telegram'a gitti", "ok"); setTimeout(() => { b.disabled = false; b.textContent = t; }, 5000); }
+  catch (e) { b.disabled = false; b.textContent = t; toast(e.message, "bad"); }
 }
 async function pageDayTrader() {
   const st = (state.dtSel = state.dtSel || { market: "us_equities", symbol: "AAPL", or_bars: 2, account: 5000, max_loss: 50, target_r: 1, stop_rule: "or_mid" });
@@ -1670,9 +1685,9 @@ function deskBan(r) {
   const ban = $("#dk-ban"); if (!ban || !r) return; const key = r.market + ":" + r.symbol;
   const side = r.action === "BUY" ? "AL" : r.action === "SELL" ? "SAT" : "BEKLE", c = side === "AL" ? "buy" : side === "SAT" ? "sell" : "hold", pl = r.plan || {};
   ban.innerHTML = `<div class="dk-sym"><span class="am">${esc(r.symbol)}</span> <span class="dim">${esc(r.name || "")}</span></div><div class="dk-big mono" data-px="${esc(key)}">${price(r.price)}</div><div class="${cls(r.change_pct)}" data-ch="${esc(key)}">${pct(r.change_pct)}</div>
-    <div class="dk-call ${c}">${side === "AL" ? "▲ BUY · AL" : side === "SAT" ? "▼ SELL · SAT" : "● BEKLE"}</div>
+    <div class="dk-call ${c}">${side === "AL" ? "▲ BUY · AL" : side === "SAT" ? "▼ SELL · SAT" : "● HOLD · BEKLE"}</div>
     <div class="dk-gauge"><i class="${c}" style="width:${Math.round((r.confidence || 0) * 100)}%"></i></div><div class="small dim">Güven %${Math.round((r.confidence || 0) * 100)} · RSI ${r.rsi ?? "—"} · ${r.live ? "canlı fiyat" : "son kapanış (canlı değil)"} · ${esc(r.why || "")}</div>
-    ${pl.e ? `<div class="dk-plan"><span>GİRİŞ <b>${price(pl.e)}</b></span><span>STOP <b class="down">${price(pl.st)}</b></span><span>HEDEF <b class="up">${price(pl.tg)}</b></span><span>R:R <b>2.0</b></span></div>` : `<div class="small dim">Net bir işlem planı yok.</div>`}
+    ${pl.e ? `<div class="dk-plan"><span>GİRİŞ <b>${price(pl.e)}</b></span><span>STOP <b class="down">${price(pl.st)}</b></span><span>HEDEF <b class="up">${price(pl.tg)}</b></span></div>` : `<div class="small dim">Net bir işlem planı yok.</div>`}
     <div class="small"><a href="#/agents" onclick="state.agSel={market:'${esc(r.market)}',symbol:'${esc(r.symbol)}',tf:''}">🤖 Ajan Masası'nda aç</a></div>`;
 }
 async function deskSelect(key) {
@@ -1680,10 +1695,15 @@ async function deskSelect(key) {
   DESK.key = key; DESK.ts = []; deskPaintMonitor(); deskPaintTS();
   const r = DESK.rows.find((x) => x.market === mk && x.symbol === sym) || {}, ch = $("#dk-chart"); if (!ch) return;
   deskBan({ market: mk, symbol: sym, ...r });
-  ch.innerHTML = `<div class="dim small" style="padding:8px">Grafik yükleniyor…</div>`;
+  ch.innerHTML = `<div class="dim small" style="padding:12px">Grafik yükleniyor…</div>`; deskChart();
+}
+async function deskChart() {
+  const key = DESK.key, i = key.indexOf(":"), mk = key.slice(0, i), sym = key.slice(i + 1), ch = $("#dk-chart"); if (!ch) return; DESK.cAt = Date.now();
   try { const d = await api(`/intraday?market=${encodeURIComponent(mk)}&symbol=${encodeURIComponent(sym)}&tf=15m`); if (!ch.isConnected || DESK.key !== key) return;
-    ch.innerHTML = `<div class="dk-ph"><span class="tag">GIP</span> ${esc(sym)} · GÜN İÇİ (15m) <span class="dim">· ${esc(d.window.label)} · açılış aralığı: ${esc(d.opening_range.label)} · zamanlama: <b class="${d.verdict === "UYGUN" ? "up" : "am"}">${esc(d.verdict)}</b></span></div>${intradayChart(d)}<div class="small dim" style="padding:2px 8px"><span class="am">━ VWAP</span> · ┄ ±1σ · mavi bölge = açılış aralığı${d.simulated ? " · SİMÜLASYON" : ""}</div>`;
-  } catch (e) { ch.innerHTML = `<div class="dim small" style="padding:8px">Gün içi grafik alınamadı: ${esc(e.message)}</div>`; }
+    const r = DESK.rows.find((x) => x.market + ":" + x.symbol === key) || {}; if (ch.querySelector("#dk-tg:disabled")) return;
+    ch.innerHTML = `<div class="gi-h"><b>${esc(d.name || sym)}</b><span>15 dakikalık mumlar${d.simulated ? ", SİMÜLASYON" : ""}. ${esc(d.opening_range.label)}</span></div>${intradayChart(d, r.plan, r.action)}<button type="button" class="btn primary gi-b" id="dk-tg">Telegram'a gönder</button>`;
+    $("#dk-tg").onclick = (e) => tgSend(e.currentTarget, { desk: true, market: mk, symbol: sym });
+  } catch (e) { if (ch.isConnected && DESK.key === key && !ch.querySelector(".gi")) ch.innerHTML = `<div class="dim small" style="padding:12px">Gün içi grafik alınamadı: ${esc(e.message)}</div>`; }
 }
 function deskStatPaint() {
   const el = $("#dk-stat"), st = DESK.stats, c = DESK.counts; if (!el || !st) return;
@@ -1704,7 +1724,7 @@ async function deskLoadMon() {
     DESK.seeded = true;
     deskPaintMonitor(); deskPaintAlerts(); deskStatPaint();
     const cur = DESK.key && DESK.rows.find((r) => r.market + ":" + r.symbol === DESK.key);
-    if (cur) { deskBan(cur); }
+    if (cur) { deskBan(cur); if (Date.now() - (DESK.cAt || 0) > 60000 && !document.hidden) deskChart(); }
     else if (DESK.rows[0] && (!DESK.key || !$("#dk-ban").innerHTML)) deskSelect(DESK.rows[0].market + ":" + DESK.rows[0].symbol);
   } catch (e) { const b = $("#dk-mon"); if (b && !DESK.rows.length) b.innerHTML = `<div class="warn small">Veri alınamadı: ${esc(e.message)}</div>`; }
   finally { DESK.busy = false; }
@@ -1826,7 +1846,7 @@ function agPaintAccount(a) {
   <div class="agl-g">${cell("Kapanan işlem", st.n)}${cell("Kazanma oranı", st.win_rate == null ? "—" : Math.round(st.win_rate * 100) + "%")}${cell("Gerçekleşen", agUsd(a.realized), cls(a.realized))}${cell("Açık K/Z", agUsd(a.unrealized), cls(a.unrealized))}${cell("Ort. R", st.avg_r == null ? "—" : num(st.avg_r, 2))}${cell("Kâr faktörü", st.profit_factor == null ? "—" : st.profit_factor)}${cell("Maks. düşüş", agUsd(-st.max_dd), "down")}${cell("Açık pozisyon", a.open.length)}</div>
   <div class="small ${st.reliable ? "dim" : "warn"}" style="margin-top:6px">${st.reliable ? "100+ işlem var, istatistik anlamlı olmaya başlıyor." : `⚠ ${st.n}/100 işlem: bu sonuçlar henüz kanıt değildir.`} ${esc(a.note)}</div>
   <div class="small dim">🔎 Taranıyor: <b>${esc(a.scan.current || "—")}</b> (${a.scan.i + 1}/${a.scan.n || "?"}) · tur ${a.scan.cycles} · hata ${a.scan.errors}</div>`;
-  const op = $("#ag-open"); if (op) op.innerHTML = a.open.length ? a.open.map((p) => `<div class="ag-tr" data-k="${esc(p.key)}" data-s="${p.side}" data-e="${p.entry}" data-q="${p.qty}"><div class="ag-badge ${p.side > 0 ? "up" : "down"}">${p.side > 0 ? "AL" : "SAT"}</div><div class="ag-trm"><b>${esc(p.symbol)}</b> <span class="small dim">${esc(p.market)}</span><div class="small dim">Giriş ${price(p.entry)} · stop ${price(p.stop)} · hedef ${price(p.target)}</div></div><div class="ag-trp"><div class="mono ag-pl ${cls(p.pnl)}">${agUsd(p.pnl)}</div><div class="small dim">${agT(p.opened)}${p.live ? "" : " · fiyat bekleniyor"}</div></div></div>`).join("") : `<div class="dim small" style="padding:10px">Açık pozisyon yok. Ajanlar 5/5 uyuşma bekliyor; avantaj kanıtlanmadan boyut verilmez, bu yüzden uzun süre işlem açılmayabilir. Bu, sistemin çalıştığını bozmaz.</div>`;
+  const op = $("#ag-open"); if (op) op.innerHTML = a.open.length ? a.open.map((p) => `<div class="ag-tr" data-k="${esc(p.key)}" data-s="${p.side}" data-e="${p.entry}" data-q="${p.qty}"><div class="ag-badge ${p.side > 0 ? "up" : "down"}">${p.side > 0 ? "AL" : "SAT"}</div><div class="ag-trm"><b>${esc(p.symbol)}</b> <span class="small dim">${esc(p.market)}</span><div class="small dim">Giriş ${price(p.entry)} · stop ${price(p.stop)} · hedef ${price(p.target)}</div></div><div class="ag-trp"><div class="mono ag-pl ${cls(p.pnl)}">${agUsd(p.pnl)}</div><div class="small dim">${agT(p.opened)}${p.live ? "" : " · fiyat bekleniyor"}</div></div><button type="button" class="btn ag-tg" data-pos="${esc(p.id)}" data-pm="${esc(p.market)}" data-ps="${esc(p.symbol)}">Telegram'a gönder</button></div>`).join("") : `<div class="dim small" style="padding:10px">Açık pozisyon yok. Ajanlar 5/5 uyuşma bekliyor; avantaj kanıtlanmadan boyut verilmez, bu yüzden uzun süre işlem açılmayabilir. Bu, sistemin çalıştığını bozmaz.</div>`;
   const cl = $("#ag-closed"); if (cl) cl.innerHTML = a.closed.length ? a.closed.map((t) => `<div class="ag-tr"><div class="ag-badge ${t.pnl >= 0 ? "up" : "down"}">${t.pnl >= 0 ? "✔" : "✖"}</div><div class="ag-trm"><b>${esc(t.symbol)}</b> <span class="small ${t.side > 0 ? "up" : "down"}">${t.side > 0 ? "AL" : "SAT"}</span><div class="small dim">${price(t.entry)} → ${price(t.exit)} · ${esc(t.reason)}</div></div><div class="ag-trp"><div class="mono ${cls(t.pnl)}">${agUsd(t.pnl)}</div><div class="small dim">${num(t.r, 2)} R · ${agD(t.closed)}</div></div></div>`).join("") : `<div class="dim small" style="padding:10px">Henüz kapanan işlem yok.</div>`;
 }
 function agPaintEvents(list) {
@@ -1865,12 +1885,14 @@ async function agLoadDetail() {
 }
 async function pageAgents() {
   const st = (state.agSel = state.agSel || { market: "crypto", symbol: "BTC/USDT", tf: "" }); AG.after = 0; AG.queue = []; AG.cur = null; AG.acc = null; cancelAnimationFrame(AG.raf);
-  setMain(`<div class="page-h"><h1>Ajan Masası — canlı</h1><div class="small muted">6 ajan izleme listesini sürekli tarar; <b>5/5 uyuşma</b> olursa <b>sanal hesapta</b> işlem açar, stop/hedef/zaman stopuyla kapatır. Gerçek para ve gerçek emir yoktur. Sonuçlar yüzlerce işlemden önce kanıt değildir; yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Ajan Masası — canlı</h1><div class="small muted">6 ajan izleme listesini sürekli tarar; <b>5/5 uyuşma</b> olursa <b>sanal hesapta</b> işlem açar, stop/hedef/zaman stopuyla kapatır. Gerçek para ve gerçek emir yoktur. Sonuçlar yüzlerce işlemden önce kanıt değildir. Açılan her BUY ve SELL, resmiyle Telegram kanalına kendiliğinden gider.</div></div>
   <div class="ag-top"><div class="card ag-stage"><div class="ag-bubble" id="ag-bubble">Ajanlar uyanıyor…</div><canvas id="ag-cv" class="ag-cv"></canvas><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn" id="ag-v"></button><button class="btn" id="ag-rs">Hesabı sıfırla</button></div></div>
   <div class="card"><div id="ag-acc" class="ag-live">Hesap yükleniyor…</div></div></div>
   <div class="ag-top"><div class="card"><div class="sec" style="margin-top:0">Açık pozisyonlar (canlı K/Z)</div><div id="ag-open"></div><div class="sec">Kapanan işlemler</div><div id="ag-closed" class="ag-scroll"></div></div>
   <div class="card"><div class="sec" style="margin-top:0">Canlı ajan akışı</div><div id="ag-ev" class="ag-ev"></div></div></div>
-  <div class="card"><div class="sec" style="margin-top:0">Ajan analizi — seçili enstrüman</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="ag-m" class="inp"></select><select id="ag-s" class="inp" style="min-width:180px"></select><select id="ag-t" class="inp">${["15m", "1h", "4h", "1d"].map((t) => `<option>${t}</option>`).join("")}</select></div><div id="ag-detail">Yükleniyor…</div></div>`);
+  <div class="card"><div class="sec" style="margin-top:0">Ajan analizi — seçili enstrüman</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="ag-m" class="inp"></select><select id="ag-s" class="inp" style="min-width:180px"></select><select id="ag-t" class="inp">${["15m", "1h", "4h", "1d"].map((t) => `<option>${t}</option>`).join("")}</select></div><button type="button" class="btn primary gi-b" id="ag-tg" style="margin:0 0 12px">Telegram'a gönder</button><div id="ag-detail">Yükleniyor…</div></div>`);
+  $("#ag-tg").onclick = (e) => tgSend(e.currentTarget, { market: st.market, symbol: st.symbol, tf: st.tf });
+  $("#ag-open").onclick = (e) => { const b = e.target.closest("[data-pos]"); if (b) tgSend(b, { market: b.dataset.pm, symbol: b.dataset.ps, pos: b.dataset.pos }); };
   const cv = $("#ag-cv"); cv.addEventListener("pointermove", (e) => { const b = cv.getBoundingClientRect(); AG.mx = e.clientX - b.left; AG.my = e.clientY - b.top; }); cv.addEventListener("pointerleave", () => { AG.mx = null; });
   const vb = $("#ag-v"), pv = () => { vb.textContent = AG.voice ? "🔊 Sesli anlatım açık" : "🔇 Sesli anlatım kapalı"; }; pv();
   vb.onclick = () => { if (!window.speechSynthesis) return toast("Bu tarayıcı sesli anlatımı desteklemiyor"); AG.voice = !AG.voice; try { localStorage.setItem("gat.agVoice", AG.voice ? "1" : "0"); } catch (e) { /* yok say */ } pv(); if (!AG.voice) speechSynthesis.cancel(); else agSpeak("Ajanlar hazır."); };
@@ -2206,21 +2228,30 @@ async function tvSignal(host) {
   const go = async (side) => { const m = $("#sg-msg"); m.textContent = "Gönderiliyor…"; try { const r = await api("/crypto/trade", { method: "POST", body: { symbol: s.symbol, side, usdt: 300 } }); m.innerHTML = `<span class="up">${esc(r.msg)}</span>${r.warn ? `<div class="warn">${esc(r.warn)}</div>` : ""}`; } catch (e) { m.innerHTML = `<span class="down">${esc(e.message)}</span>`; } };
   const b = $("#sg-buy"); if (b) { b.onclick = () => go("BUY"); $("#sg-sell").onclick = () => go("SELL"); }
 }
+/* Fed ve önemli veriler: sıradakiler ekranda, zamanı gelince Telegram'da */
+async function tvEcon() {
+  const h = $("#tv-eco"); let d; try { d = await api("/econ/alerts"); } catch { return; } if (!h || !h.isConnected) return;
+  const w = (t) => new Date(t * 1000).toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  h.innerHTML = `<div class="card eco"><h3>Fed ve önemli veriler</h3>${d.events.length ? d.events.map((e) => `<div class="eco-r"><b>${e.flag} ${esc(e.title)}</b><small>${w(e.ts)}</small>${e.lines.map((l) => `<span>${esc(l)}</span>`).join("")}</div>`).join("") + `<button type="button" class="btn primary gi-b" id="eco-tg">Listeyi Telegram'a gönder</button>` : `<p class="muted">${d.error ? "Ekonomik takvim şu an alınamadı." : "Bu hafta kalan önemli veri yok. Yeni haftanın takvimi pazar günü gelir."}</p>`}<p class="muted">Veriden 1 saat önce kanala kendiliğinden haber gider. Fed faizi için bir gün önce de gider, karar açıklanınca sonucu yazılır.</p></div>`;
+  if ($("#eco-tg")) $("#eco-tg").onclick = (e) => tgSend(e.currentTarget, {}, "econ");
+}
 async function pageTV() {
   clearTimeout(state.pageTimer);
   const tab = (state.tvTab = state.tvTab || "grafik");
   setMain(`<div class="page-h"><h1>TradingView · canlı veri ürünleri</h1><div class="small muted">Widget'lar TradingView'ın kendi gömme ürünleridir; veri TradingView'dan gelir (bazı borsalarda gecikmeli) ve robot sinyallerinden bağımsızdır. İnternet gerekir.</div></div>
   <div id="tv-tape" class="card" style="padding:0"></div>
   <div class="small muted" style="margin:8px 0">ℹ️ Grafikteki gösterge listesi TradingView'a aittir; bazıları ve gösterge sayısı sınırı TradingView hesap planına bağlıdır, uygulama bunu değiştiremez. Aynı klasik göstergelerin <b>95+'ı uygulamada ücretsiz ve sınırsız</b>: <a href="#/ind">İndikatörler (tümü)</a> — her piyasa için AL/SAT/NÖTR sinyaliyle.</div>
+  <div id="tv-eco"></div>
   <div class="tabs" style="margin-top:10px">${TV_TABS.map(([k, n]) => `<a class="tab ${tab === k ? "active" : ""}" href="#" data-tt="${k}" style="text-decoration:none">${n}</a>`).join("")}</div><div id="tv-body" style="margin-top:12px"></div>
   <div class="small dim" style="margin-top:10px">Widget'lar tarayıcınızdan doğrudan tradingview.com'a bağlanır. Yatırım tavsiyesi değildir.</div>`);
   document.querySelectorAll("[data-tt]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); state.tvTab = a.dataset.tt; pageTV(); }));
+  tvEcon();
   tvWidget($("#tv-tape"), "ticker-tape", { symbols: TV.list.slice(0, 10).map(([n, s]) => ({ proName: s, title: n })), showSymbolLogo: true, displayMode: "adaptive" }, 76);
   const box = (id, t) => `<div class="card" style="padding:0;margin-bottom:12px">${t ? `<h3 style="padding:10px 12px 0">${t}</h3>` : ""}<div id="${id}"></div></div>`, body = $("#tv-body");
   if (tab === "grafik") {
     body.innerHTML = `<div class="chips" style="margin:0 0 10px">${TV.list.map(([n, s]) => `<span class="cp ${s === TV.sym ? "on" : ""}" data-tv="${esc(s)}">${esc(n)}</span>`).join("")}</div>
     <div class="grid g2"><div><div class="card" style="padding:0"><div id="tv-chart"></div></div><div class="card" id="tv-sig" style="margin-top:12px"><h3>Analiz & sinyal · <span class="small dim">AL/SAT ve güç derecesi</span></h3><div id="tv-sigb" class="muted small">Hesaplanıyor…</div></div></div><div>${box("tv-ta")}${box("tv-ov")}</div></div>${box("tv-mini", "Hızlı bakış (mini grafikler)")}`;
-    const sym = () => { tvSignal($("#tv-sigb")); tvWidget($("#tv-chart"), "advanced-chart", { symbol: TV.sym, interval: TV.iv, timezone: "Europe/Istanbul", style: "1", allow_symbol_change: true, studies: ["RSI@tv-basicstudies", "MACD@tv-basicstudies"] }, 560); tvWidget($("#tv-ta"), "technical-analysis", { symbol: TV.sym, interval: "1h", showIntervalTabs: true }, 340); tvWidget($("#tv-sym"), "symbol-overview", { symbols: [[TV.sym]], chartOnly: false }, 320); };
+    const sym = () => { tvSignal($("#tv-sigb")); tvWidget($("#tv-chart"), "advanced-chart", { theme: "dark", symbol: TV.sym, interval: TV.iv, timezone: "Europe/Istanbul", style: "1", allow_symbol_change: true, studies: ["RSI@tv-basicstudies", "MACD@tv-basicstudies"] }, 560); tvWidget($("#tv-ta"), "technical-analysis", { symbol: TV.sym, interval: "1h", showIntervalTabs: true }, 340); tvWidget($("#tv-sym"), "symbol-overview", { symbols: [[TV.sym]], chartOnly: false }, 320); };
     tvWidget($("#tv-ov"), "market-overview", { tabs: [{ title: "Kripto", symbols: [{ s: "BINANCE:BTCUSDT" }, { s: "BINANCE:ETHUSDT" }, { s: "BINANCE:SOLUSDT" }] }, { title: "Endeks", symbols: [{ s: "BIST:XU100" }, { s: "SP:SPX" }, { s: "NASDAQ:NDX" }] }, { title: "Döviz", symbols: [{ s: "FX_IDC:USDTRY" }, { s: "FX:EURUSD" }, { s: "OANDA:XAUUSD" }] }], showSymbolLogo: true }, 320);
     tvWidget($("#tv-mini"), "market-quotes", { symbolsGroups: [{ name: "Kripto", symbols: [{ name: "BINANCE:BTCUSDT" }, { name: "BINANCE:ETHUSDT" }, { name: "BINANCE:SOLUSDT" }, { name: "BINANCE:XRPUSDT" }] }, { name: "Hisse", symbols: [{ name: "NASDAQ:NVDA" }, { name: "NASDAQ:AMD" }, { name: "NASDAQ:AAPL" }, { name: "BIST:THYAO" }] }, { name: "Döviz / Emtia", symbols: [{ name: "FX:EURUSD" }, { name: "FX_IDC:USDTRY" }, { name: "OANDA:XAUUSD" }, { name: "TVC:USOIL" }] }], showSymbolLogo: true }, 460);
     sym(); clearInterval(state.tvT); state.tvT = setInterval(() => (state.route === "#/tv" && state.tvTab === "grafik" ? tvSignal($("#tv-sigb")) : clearInterval(state.tvT)), 20000);

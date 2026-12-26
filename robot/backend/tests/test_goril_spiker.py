@@ -51,7 +51,7 @@ def test_flash_gap_and_stale(st):
 def test_script_is_from_data_and_honest(st):
     sc = g.bulletin(21)
     text = " ".join(t for t, _ in sc["lines"])
-    assert "Hisse" not in sc["scenes"] and len(sc["scenes"]) == 3 and "yatırım tavsiyesi değil" in text and "2 açık işlem" in text and "yüzde 0,3 ekside" in text
+    assert "Hisse" not in sc["scenes"] and len(sc["scenes"]) == 3 and "Goril sinyali" in text and "tavsiye" not in text and "2 açık işlem" in text and "yüzde 0,3 ekside" in text
     for r in sc["scenes"].values():
         assert g._say(r["price"]) in text
         if not r["go"]:
