@@ -13,17 +13,13 @@
   const sc = document.createElement("div"); sc.className = "fx-scan"; sc.setAttribute("aria-hidden", "true");
   document.body.prepend(bg); document.body.append(sc);
 
-  // açılış ekranı (oturum başına bir kez). Satırlar yalnızca gerçekten bildiğimiz şeyleri söyler.
+  // açılış ekranı (oturum başına bir kez).
   const bootOnce = () => {
     let seen = false; try { seen = sessionStorage.getItem("gat_boot") === "1"; sessionStorage.setItem("gat_boot", "1"); } catch (e) { /* yok say */ }
     if (seen || !on) return;
     const el = document.createElement("div"); el.id = "fx-boot";
-    el.innerHTML = `<div class="bx"><h2>CRAZZYGORİLLA · SİSTEM</h2><div id="bt"></div><div class="pb"><i></i></div></div>`; document.body.append(el);
-    const steps = ["Arayüz yükleniyor", "Sanal hesap kipi: <b>PAPER</b> (gerçek emir kapalı)", "Veri modu kontrol ediliyor…", "Ajan Ordusu: 100 ajan hazırlanıyor", "Canlı Bülten Ajanı nöbete alınıyor"];
-    const bt = el.querySelector("#bt"), pb = el.querySelector(".pb i");
-    fetch("/v1/terminal/health").then((r) => r.json()).then((h) => { steps[2] = `Veri modu: <b>${String(h.data_mode || "?").toUpperCase()}</b>`; }).catch(() => { steps[2] = "Veri modu okunamadı"; });
-    steps.forEach((t, i) => setTimeout(() => { bt.insertAdjacentHTML("beforeend", `<div class="ln">› ${t}</div>`); pb.style.width = ((i + 1) / steps.length * 100) + "%"; }, 250 + i * 260));
-    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 600); }, 250 + steps.length * 260 + 250);
+    el.innerHTML = `<img src="goril-mini.jpg" alt="" width="132" height="132"><b>CRAZZYGORİLLA</b>`; document.body.append(el);
+    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 350); }, 650);
   };
 
   // üst çubukta küçük durum rozeti (altta başka yüzen çubuklar olduğu için orada yer açmıyoruz)

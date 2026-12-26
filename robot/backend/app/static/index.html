@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="robo3d.css">
 <link rel="stylesheet" href="masa3d.css">
 <link rel="stylesheet" href="kimlik.css">
+<link rel="stylesheet" href="uygulama.css">
 </head>
 <body>
 <div id="login" class="login hidden">
@@ -49,10 +50,11 @@
 <div id="app" class="app hidden">
   <header class="topbar">
     <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menü"><svg class="ik" viewBox="0 0 256 256" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/></svg></button>
-    <a class="brand-sm" href="#/masa3d"><img src="goril-mini.jpg" alt="" width="34" height="34"><span class="brand-big">CRAZZYGORİLLA</span></a>
+    <a class="brand-sm" href="#/bugun"><img src="goril-mini.jpg" alt="" width="34" height="34"><span class="brand-big">CRAZZYGORİLLA</span></a>
     <div class="top-badges" id="top-badges"></div>
     <div class="spacer"></div>
     <div class="clock mono" id="clock"></div>
+    <button class="tb-i" id="tb-ai" aria-label="AI asistanla konuş"></button><a class="tb-i" id="tb-set" href="#/ayarlar" aria-label="Ayarlar"></a>
     <div class="user"><span id="whoami"></span> <button class="btn ghost small" id="logout">Çıkış</button></div>
   </header>
   <aside class="side" id="side"><nav id="nav"></nav></aside>
@@ -64,6 +66,7 @@
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="ikon.js"></script>
 <script src="app.js"></script>
+<script src="uygulama.js"></script>
 <script src="swarm.js"></script>
 <script src="viz.js"></script>
 <script src="robo3d.js"></script>

@@ -41,7 +41,7 @@ def model() -> str:
 
 def status() -> dict:
     return {"enabled": bool(_key()), "model": model(), "daily_limit": int(os.environ.get("AI_DAILY_CALLS", "60")), "used_today": _DAY["n"] if _DAY["d"] == time.strftime("%Y-%m-%d") else 0,
-            "hint": "" if _key() else ".env dosyasına ANTHROPIC_API_KEY=... ekleyip sunucuyu yeniden başlatın (anahtar: console.anthropic.com). Anahtar olmadan AI analist kapalıdır; diğer her şey çalışır."}
+            "hint": "" if _key() else "Sohbet için bir anahtar gerekiyor. Render panelinde uygulamanı aç, Environment bölümüne ANTHROPIC_API_KEY adıyla ekle (anahtar: console.anthropic.com, ücretlidir). Anahtar olmadan diğer her şey çalışır."}
 
 
 def ping() -> dict:

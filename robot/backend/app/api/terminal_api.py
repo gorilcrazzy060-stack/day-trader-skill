@@ -1952,3 +1952,43 @@ def dt_run(ctx):
         raise ApiError(404, str(e))
     except daytrader.DTError as e:
         raise ApiError(400, str(e))
+
+
+# ---------------------------------------------------------------- uygulama ekranları
+@route("GET", "/app/robots")
+def app_robots(ctx):
+    from app.services import app_view
+    return clean(app_view.robot_list(T()))
+
+
+@route("POST", "/app/robots")
+def app_robots_set(ctx):
+    from app.services import app_view
+    b = ctx.body or {}
+    try:
+        if b.get("id") == "all":
+            return clean(app_view.set_all(T(), bool(b.get("enabled"))))
+        return clean(app_view.set_robot(T(), str(b.get("id") or ""), b.get("enabled"), None if b.get("budget") is None else float(b["budget"])))
+    except LookupError as e:
+        raise ApiError(404, str(e))
+    except (ValueError, TypeError) as e:
+        raise ApiError(400, str(e))
+
+
+@route("GET", "/app/sparks")
+def app_sparks(ctx):
+    from app.services import app_view
+    return {"market": ctx.q.get("market", "crypto"), "sparks": clean(app_view.sparks(ctx.q.get("market", "crypto")))}
+
+
+@route("GET", "/app/quotes")
+def app_quotes(ctx):
+    from app.services import app_view
+    mk = ctx.q.get("market", "crypto")
+    return clean({"market": mk, "rows": app_view.quotes(mk), "sparks": app_view.sparks(mk)})
+
+
+@route("GET", "/app/live")
+def app_live(ctx):
+    from app.services import app_view
+    return app_view.live_state()

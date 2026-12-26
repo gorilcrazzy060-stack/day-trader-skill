@@ -30,7 +30,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error((j && j.error) || "İstek başarısız (" + r.status + ")");
   return j;
 }
-function toast(msg, kind = "") { const t = $("#toast"); t.textContent = msg; t.className = "toast " + kind; clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 5000); }
+function toast(msg, kind = "") { const t = $("#toast"); t.textContent = msg; t.className = "toast " + kind; clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), kind === "ok" ? 2600 : 5000); }
 function modal(html) { $("#modal-card").innerHTML = html; $("#modal").classList.remove("hidden"); $("#modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); }; }
 function closeModal() { $("#modal").classList.add("hidden"); }
 
@@ -73,21 +73,23 @@ async function start() {
 function tickClock() { const n = new Date(); $("#clock").textContent = "UTC " + n.toISOString().slice(11, 19) + " · yerel " + n.toLocaleTimeString("tr-TR"); }
 async function refreshBadges() {
   try {
-    const o = state.overview = await api("/overview");
-    const sim = o.macro && o.macro.data_source === "simulated" || o.data_mode === "simulated";
+    const [o, lv] = await Promise.all([api("/overview"), api("/app/live")]); state.overview = o; state.live = lv;
     $("#top-badges").innerHTML = `<span class="pill paper">PAPER</span>` +
-      (sim ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON<span class="wd"> VERİSİ</span></span>` : `<span class="pill live">CANLI VERİ</span>`) +
+      (lv.state === "sim" ? `<span class="pill sim" title="Veri gerçek piyasa verisi değildir">SİMÜLASYON<span class="wd"> VERİSİ</span></span>` : lv.state === "live" ? `<span class="pill live stream" title="${lv.fresh} varlığın fiyatı canlı">● CANLI</span>` : `<span class="pill sim" title="${esc(lv.error || "Fiyat kaynağından yanıt bekleniyor")}">FİYAT BEKLENİYOR</span>`) +
       (o.kill_switch.active ? `<span class="pill kill-on">KILL SWITCH AKTİF</span>` : "") + streamPill();
     renderNav();
   } catch { /* ignore */ }
 }
 
 /* ---------------------------------------------------------------- nav + router */
-/* Menüde 3 başlık var. Diğer bütün sayfalar 3D masadaki bir ajana bağlıdır: [ajan kimliği, ajan adı, sayfaları]. */
+/* Uygulama sekmeleri: Bugün, Piyasa, Masa, Robotlar, İşlemler + Ayarlar. Diğer sayfalar masadaki bir ajana bağlıdır: [ajan kimliği, ajan adı, sayfaları]. */
 const NAVG = [
-  ["Çalışma Masası", [["#/masa3d", "desktop", "3D Masa"]]],
-  ["Hesabım", [["#/overview", "house-line", "Özet"], ["#/portfolio", "briefcase", "Portföy"], ["#/trades", "trend-up", "Açık İşlemler"], ["#/history", "notebook", "Geçmiş"]]],
-  ["Ayarlar", [["#/phone", "device-mobile", "Telefona Kur"], ["#/risk", "shield-check", "Risk & Kurallar"], ["#/notify", "bell-ringing", "Bildirimler"]]],
+  ["Bugün", [["#/bugun", "sun", "Bugün"]]],
+  ["Piyasa", [["#/piyasa", "chart-bar", "Piyasa"]]],
+  ["Masa", [["#/masa3d", "desktop", "3D Masa"]]],
+  ["Robotlar", [["#/robotlar", "robot", "Robotlar"]]],
+  ["İşlemler", [["#/islemler", "swap", "İşlemler"], ["#/portfolio", "briefcase", "Portföy"], ["#/history", "notebook", "Geçmiş"], ["#/overview", "house-line", "Radar"]]],
+  ["Ayarlar", [["#/ayarlar", "gear-six", "Ayarlar"], ["#/phone", "device-mobile", "Telefona Kur"], ["#/risk", "shield-check", "Risk & Kurallar"], ["#/notify", "bell-ringing", "Bildirimler"]]],
 ];
 const DESKG = [
   ["scanner", "Tarayıcı", [["#/markets", "chart-bar", "Piyasalar"], ["#/screener", "funnel", "Tarama Filtresi"], ["#/signals", "flag-banner", "Sinyaller"], ["#/dip", "parachute", "Dip Avcısı"]]],
@@ -100,34 +102,33 @@ const DESKG = [
   ["timemachine", "Time Machine", [["#/backtest", "clock-counter-clockwise", "Backtest"], ["#/replay", "rewind", "Replay"]]],
   ["budget", "Bütçeci", [], ["#/portfolio", "#/overview"]],
   ["risk", "Risk Müdürü", [["#/ready", "graduation-cap", "Hazırlık Karnesi"]], ["#/risk"]],
-  ["broker", "Emir Masası", [["#/auto", "arrows-clockwise", "Otomatik Al/Sat"], ["#/crypto", "currency-btc", "Kripto Robotu"], ["#/desk", "terminal-window", "Terminal"]], ["#/trades"]],
+  ["broker", "Emir Masası", [["#/auto", "arrows-clockwise", "Otomatik Al/Sat"], ["#/crypto", "currency-btc", "Kripto Robotu"], ["#/desk", "terminal-window", "Terminal"], ["#/trades", "trend-up", "İşlem Tablosu"]]],
   ["alerts", "Alarmcı", [["#/critical", "lightning", "Kritik Veri"], ["#/floor", "microphone-stage", "Borsa Katı"], ["#/newsroom", "broadcast", "Yayın Odası"], ["#/studio", "video-camera", "İçerik Stüdyosu"], ["#/dj", "headphones", "DJ Stüdyosu"]], ["#/notify"]],
 ];
-const NAV_IC = { "Çalışma Masası": "desktop", "Hesabım": "wallet", "Ayarlar": "sliders-horizontal" };
 const navHit = (r, h) => h === r || h.startsWith(r + "/");
 const inGroup = (its, h) => its.some((i) => navHit(i[0], h));
 const deskGroup = (h) => (h.startsWith("#/market/") ? DESKG[0] : DESKG.find((d) => inGroup(d[2], h)));
-const navGroup = (h) => NAVG.find(([, its]) => inGroup(its, h)) || (deskGroup(h) ? NAVG[0] : undefined);
+const navGroup = (h) => NAVG.find(([, its]) => inGroup(its, h)) || (deskGroup(h) ? NAVG.find((g) => g[1][0][0] === state.from) || NAVG[2] : undefined);
 /* ajanın kendi sayfaları + menüde duran ilgili sayfalar */
 const deskPages = (id) => { const d = DESKG.find((x) => x[0] === id); return d ? [...d[2], ...(d[3] || []).map((r) => NAVG.flatMap((g) => g[1]).find((i) => i[0] === r))] : []; };
 const deskLink = (o) => `<a class="dk-pg" href="${o[0]}"><span class="ic">${ik(o[1])}</span>${esc(o[2])}${o[0] === "#/news" && state.newsUnread ? `<span class="ct">+${state.newsUnread}</span>` : ""}</a>`;
 function renderNav() {
-  const h = state.route || "", g = navGroup(h), a = (x, on) => `class="${on ? "on active" : ""} nav-m" ${on ? 'aria-current="page"' : ""} href="${x}"`;
-  $("#nav").innerHTML = NAVG.map((x) => `<a ${a(x[1][0][0], g === x)}><span class="ic">${ik(NAV_IC[x[0]])}</span>${esc(x[0])}</a>`).join("") + `<a class="nav-all ${h === "#/hub" ? "active" : ""}" href="#/hub">Tüm sayfalarda ara</a>`;
+  const h = state.route || "", g = navGroup(h), face = '<img src="goril-mini.jpg" alt="" width="44" height="44">';
+  $("#nav").innerHTML = NAVG.map((x) => `<a class="nav-m ${g === x ? "on active" : ""}" ${g === x ? 'aria-current="page"' : ""} href="${x[1][0][0]}"><span class="ic">${ik(x[1][0][1])}</span>${esc(x[0])}</a>`).join("") + `<a class="nav-all ${h === "#/hub" ? "active" : ""}" href="#/hub">Tüm sayfalarda ara</a>`;
   $("#nav").onclick = (e) => { if (e.target.closest("a")) $("#side").classList.remove("open"); };
-  const bn = $("#bnav"); if (bn) bn.innerHTML = [...NAVG.map((x) => [x[1][0][0], NAV_IC[x[0]], x[0], g === x]), ["#/hub", "magnifying-glass", "Ara", h === "#/hub"]].map((x) => `<a href="${x[0]}" class="${x[3] ? "on" : ""}" ${x[3] ? 'aria-current="page"' : ""}><span class="ic">${ik(x[1])}</span>${esc(x[2])}</a>`).join("");
+  const bn = $("#bnav"); if (bn) bn.innerHTML = NAVG.slice(0, 5).map((x) => `<a href="${x[1][0][0]}" class="${g === x ? "on" : ""} ${x[0] === "Masa" ? "mid" : ""}" ${g === x ? 'aria-current="page"' : ""}><span class="ic">${x[0] === "Masa" ? face : ik(x[1][0][1])}</span>${esc(x[0])}</a>`).join("");
 }
 async function route() {
-  const h = decodeURIComponent(state.vh || location.hash || "#/masa3d"); state.route = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
+  const h = decodeURIComponent(state.vh || location.hash || "#/bugun"); state.route = h; if (NAVG.slice(0, 5).some((g) => g[1][0][0] === h)) state.from = h; renderNav(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
   const main = $("#main"); main.innerHTML = `<div class="skeleton"></div>`; main.scrollTop = 0;
   const nav = (state.nav = (state.nav || 0) + 1), run = (f) => { state.inPage = nav; try { return f(); } finally { state.inPage = 0; } };
   try {
     if (h.startsWith("#/co/")) return await run(() => pageCompany(h.split("/")[2]));
     if (h.startsWith("#/market/")) { const [, , mid, ...rest] = h.split("/"); return await run(() => (rest.length ? pageDetail(mid, rest.join("/")) : pageMarket(mid))); }
-    await run({ "#/hub": pageHub, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
+    await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/ayarlar": pageAyarlar, "#/hub": pageHub, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
   } catch (e) { if (nav === state.nav) main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
-const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
+const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
 /* açık sekme telefonda şeridin dışında kalmasın */
 const hubBarShow = () => { const c = $("#hubbar .hb-chips"), o = c?.querySelector(".on"); if (o) c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; };
 /* ---- Merkez: tek sayfada tüm seçenekler + her seçeneğin ajanı ---- */
@@ -138,10 +139,11 @@ function hubKey(r) { const opts = HUB.data?.options || {}; if (opts[r]) return r
 const TAB_MAX = 4;
 function hubBarHtml() {
   const cur = state.route || "", d = deskGroup(cur), its = d ? d[2] : cur === "#/masa3d" ? [] : navGroup(cur)?.[1] || [], on = (o) => navHit(o[0], cur);
-  if (!its.length) return "";
+  if (!its.length || (!d && its.length < 2)) return "";
+  const bk = NAVG.find((g) => g[1][0][0] === state.from) || NAVG[2];
   const top = its.length > TAB_MAX ? its.slice(0, TAB_MAX) : its, rest = its.slice(top.length), act = rest.find(on);
   const a = (o) => `<a class="hb-c ${on(o) ? "on" : ""}" ${on(o) ? 'aria-current="page"' : ""} href="${o[0]}">${esc(o[2])}</a>`;
-  return `${d ? `<div class="hb-back"><a class="btn small" href="#/masa3d">← Masaya dön</a><span>${esc(d[1])}</span></div>` : ""}<nav class="hb-row" aria-label="Bölüm sayfaları"><div class="hb-chips">${top.map(a).join("")}${act ? a(act) : ""}</div>${rest.length ? `<button type="button" class="hb-c hb-more" id="hb-more" aria-expanded="false" aria-controls="hb-rest">Diğer ▾</button>` : ""}</nav>${rest.length ? `<div class="hb-rest" id="hb-rest" hidden>${rest.map((o) => `<a href="${o[0]}" ${on(o) ? 'aria-current="page"' : ""}><span class="ic">${ik(o[1])}</span>${esc(o[2])}</a>`).join("")}</div>` : ""}`;
+  return `${d ? `<div class="hb-back"><a class="btn small" href="${bk[1][0][0]}">← ${bk[0] === "Masa" ? "Masaya dön" : esc(bk[0])}</a><span>${esc(d[1])}</span></div>` : ""}<nav class="hb-row" aria-label="Bölüm sayfaları"><div class="hb-chips">${top.map(a).join("")}${act ? a(act) : ""}</div>${rest.length ? `<button type="button" class="hb-c hb-more" id="hb-more" aria-expanded="false" aria-controls="hb-rest">Diğer ▾</button>` : ""}</nav>${rest.length ? `<div class="hb-rest" id="hb-rest" hidden>${rest.map((o) => `<a href="${o[0]}" ${on(o) ? 'aria-current="page"' : ""}><span class="ic">${ik(o[1])}</span>${esc(o[2])}</a>`).join("")}</div>` : ""}`;
 }
 function hubBarBind() { const m = $("#hb-more"), r = $("#hb-rest"); if (m) m.onclick = () => { r.hidden = !r.hidden; m.setAttribute("aria-expanded", String(!r.hidden)); }; }
 document.addEventListener("click", (e) => { const r = $("#hb-rest"); if (r && !r.hidden && !e.target.closest("#hb-rest,#hb-more")) { r.hidden = true; $("#hb-more").setAttribute("aria-expanded", "false"); } });
@@ -2281,7 +2283,7 @@ function chatToggle(v) { CH.open = v === undefined ? !CH.open : v; $("#ch-box").
 function chatPaint() {
   const l = $("#ch-log"); if (!l) return;
   if (CH.off === undefined) { CH.off = null; api("/ai/status").then((s) => { CH.off = s.enabled ? false : s.hint || true; chatPaint(); }).catch(() => {}); }
-  const hello = CH.off ? `<div class="ai-m assistant"><b>🤖 AI</b><div><b>Şu an kapalıyım.</b> ${esc(typeof CH.off === "string" ? CH.off : "ANTHROPIC_API_KEY tanımlı değil.")}<br><span class="small dim">Anahtarı ekledikten sonra sunucuyu yeniden başlat; <a href="#/ai">AI Analist</a> sayfasındaki "Bağlantıyı test et" ile doğrula.</span></div></div>` : `<div class="ai-m assistant"><b>🤖 AI</b><div>Merhaba! Canlı verileri okuyabilirim: <i>"BTC'yi analiz et"</i>, <i>"hangi hisse güçlü?"</i>, <i>"neden sinyal yok?"</i>, <i>"hesabım nasıl?"</i>. İşlem önerebilirim ama <b>sen onaylamadan açılmaz</b> (sanal).</div></div>`;
+  const hello = CH.off ? `<div class="ai-m assistant"><b>🤖 AI</b><div><b>Şu an kapalıyım.</b> ${esc(typeof CH.off === "string" ? CH.off : "ANTHROPIC_API_KEY tanımlı değil.")}<br><span class="small dim">Kaydedince uygulama kendini yeniden başlatır; <a href="#/ai">AI Analist</a> sayfasındaki "Bağlantıyı test et" ile doğrula.</span></div></div>` : `<div class="ai-m assistant"><b>🤖 AI</b><div>Merhaba! Canlı verileri okuyabilirim: <i>"BTC'yi analiz et"</i>, <i>"hangi hisse güçlü?"</i>, <i>"neden sinyal yok?"</i>, <i>"hesabım nasıl?"</i>. İşlem önerebilirim ama <b>sen onaylamadan açılmaz</b> (sanal).</div></div>`;
   l.innerHTML = hello + CH.hist.map((m) => `<div class="ai-m ${m.role}"><b>${m.role === "user" ? "Sen" : "🤖 AI"}</b><div>${esc(m.content).replace(/\n/g, "<br>")}</div>${m.tools && m.tools.length ? `<div class="small dim">🔧 ${[...new Set(m.tools)].map((t) => esc(CH_TOOLS[t] || t)).join(", ")}</div>` : ""}${(m.proposals || []).map((p) => `<div class="ch-prop" data-pid="${esc(p.id)}"><b>${p.side === "BUY" ? "▲ AL" : "▼ SAT"} önerisi · ${esc(p.symbol)}</b> <span class="dim small">${esc(p.market)}${p.side === "BUY" ? " · " + p.usdt + " USDT" : ""}</span><div class="small">${esc(p.reason)}</div><button class="btn ${p.side === "BUY" ? "primary" : ""}" data-ok="${esc(p.id)}">Onayla (sanal)</button> <span class="small" data-res="${esc(p.id)}"></span></div>`).join("")}</div>`).join("");
   l.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = async () => { const id = b.dataset.ok, r = l.querySelector(`[data-res="${CSS.escape(id)}"]`); b.disabled = true; try { const x = await api("/ai/trade/confirm", { method: "POST", body: { id } }); r.innerHTML = `<span class="up">${esc(x.msg)}</span>`; toast(x.msg, "ok"); } catch (e) { r.innerHTML = `<span class="down">${esc(e.message)}</span>`; b.disabled = false; } }));
   l.scrollTop = l.scrollHeight;
@@ -2656,7 +2658,7 @@ function streamPill() {
 }
 function patchPrices(prices) {
   Object.entries(prices || {}).forEach(([k, v]) => {
-    document.querySelectorAll(`[data-px="${CSS.escape(k)}"]`).forEach((el) => { const old = el.textContent; el.textContent = price(v[0]); if (old !== el.textContent) { el.style.transition = "none"; el.style.background = "rgba(76,154,255,.25)"; setTimeout(() => { el.style.transition = "background 1s"; el.style.background = ""; }, 30); } });
+    document.querySelectorAll(`[data-px="${CSS.escape(k)}"]`).forEach((el) => { const old = el.textContent; el.textContent = price(v[0]); if (old !== el.textContent) { el.style.transition = "none"; const f = (s) => +s.replace(/\./g, "").replace(",", "."); el.style.background = f(el.textContent) >= f(old) ? "rgba(14,203,129,.28)" : "rgba(246,70,93,.28)"; setTimeout(() => { el.style.transition = "background 1s"; el.style.background = ""; }, 30); } });
     document.querySelectorAll(`[data-ch="${CSS.escape(k)}"]`).forEach((el) => { el.textContent = pct(v[1]); el.className = el.classList.contains("chg") ? "chg " + (v[1] > 0 ? "up" : v[1] < 0 ? "down" : "flat") : "r mono " + cls(v[1]); });
   });
 }
@@ -2696,10 +2698,10 @@ function handleEvent(chunk) {
     const mine = state.route.startsWith("#/market/") && state.route.split("/").length === 3 && (d.full || (d.markets || []).includes(state.route.split("/")[2]));
     if ((d.full && state.route === "#/overview") || mine) { clearTimeout(state.refT); state.refT = setTimeout(route, 1500); }
   } else if (type === "tick") {
-    Object.entries(d.prices).forEach(([k, v]) => (DOCK.px[k] = v)); state.lastTick = Date.now() / 1000; state.tickN = d.n; deskTick(d.prices); agDeskTick(d.prices); state.latMs = d.lat_ms; patchPrices(lvIngest(d.prices)); Object.entries(d.prices).forEach(([k, v]) => chartTick(k, v[0])); patchSigStates(d.prices); cmdTick(d.prices);
-    const pl = $("#top-badges .pill.stream"); if (pl) { pl.textContent = "● CANLI " + new Date().toLocaleTimeString("tr-TR"); pl.title = "Fiyat gecikmesi (sunucu→borsa): " + (state.latMs ?? "?") + " ms"; }
+    Object.entries(d.prices).forEach(([k, v]) => (DOCK.px[k] = v)); state.lastTick = Date.now() / 1000; state.tickN = d.n; deskTick(d.prices); agDeskTick(d.prices); state.latMs = d.lat_ms; patchPrices(lvIngest(d.prices)); Object.entries(d.prices).forEach(([k, v]) => chartTick(k, v[0])); patchSigStates(d.prices); cmdTick(d.prices); appTick(d.prices);
+    const pl = $("#top-badges .pill.stream"); if (pl) { pl.textContent = "● CANLI"; pl.title = "Fiyat gecikmesi (sunucu→borsa): " + (state.latMs ?? "?") + " ms"; }
   } else if (type === "trade") {
-    dockTrade(d); cmdTrade(d); if (state.route === "#/auto" || state.route === "#/trades") { clearTimeout(state.refT); state.refT = setTimeout(route, 1200); }
+    dockTrade(d); cmdTrade(d); appRefresh(1200); if (state.route === "#/auto" || state.route === "#/trades") { clearTimeout(state.refT); state.refT = setTimeout(route, 1200); }
   } else if (type === "news") {
     onNews(d); state.lastTick = Date.now() / 1000;
   } else if (type === "comment") {
@@ -2800,7 +2802,7 @@ function dockTick() {
   line.classList.remove("flip"); void line.offsetWidth; line.classList.add("flip");
 }
 function dockTrade(d) {
-  const box = $("#hd-toasts"); if (!box) return;
+  const box = $("#hd-toasts"); if (!box || (d.kind !== "open" && d.kind !== "close")) return; /* ayar ve atlama satırları Robotlar sayfasındaki akışta */
   const K = { open: ["up", "İŞLEM AÇILDI", "🟢"], close: ["warn", "İŞLEM KAPANDI", "🔶"], skip: ["", "ATLANDI", "⏭"], info: ["", "BİLGİ", "ℹ"] }[d.kind] || ["", "BİLGİ", "ℹ"];
   const t = document.createElement("div"); t.className = "hd-toast " + K[0];
   t.innerHTML = `<div class="hd-th"><span>${K[2]} ${K[1]}</span><span class="hd-dim mono">${new Date().toLocaleTimeString("tr-TR")}</span></div><div class="hd-tb">${esc(d.msg)}</div><div class="hd-scan"></div>`;

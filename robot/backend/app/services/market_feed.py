@@ -36,6 +36,17 @@ def clear_cache() -> None:
         _FAIL_UNTIL.clear()
 
 
+def peek(market: str, symbol: str) -> Frame | None:
+    """Bellekteki en kısa vadeli mum seti; ağ isteği yapmaz."""
+    from app.core import runtime as rt
+    with _LOCK:
+        for tf in ("15m", "1h", "4h", "1d"):
+            hit = _CACHE.get((market, symbol, tf, rt.CFG.data_mode))
+            if hit:
+                return hit[1]
+    return None
+
+
 def feed_errors() -> dict:
     return dict(_LAST_ERRORS)
 
