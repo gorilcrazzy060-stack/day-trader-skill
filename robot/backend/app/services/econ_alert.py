@@ -306,7 +306,27 @@ def tufe_bulletin(no: str) -> dict:
     y, a = ((float(m.group(i).replace(",", ".")) * (1 if m.group(i + 1) == "arttı" else -1)) for i in (1, 3)) if m else (None, None)
     n = re.search(r"sonraki haber bülteninin yayımlanma tarihi:?(.{0,30})", t)
     old = next((p["url"].rsplit("/", 1)[1] for p in d.get("previousPresses") or []), None)
-    return {"no": no, "period": d["period"], "date": d["date"][:10], "year": y, "month": a, "next": _gun(n.group(1)) if n else None, "old": old, "link": f"{TUIK}/tr/press/{no}"}
+    return {"no": no, "period": d["period"], "date": d["date"][:10], "year": y, "month": a, "next": _gun(n.group(1)) if n else None, "old": old, "link": f"{TUIK}/tr/press/{no}", "src": "TÜİK"}
+
+
+def _cikis(y: int, m: int) -> tuple[int, int, int]:
+    """(yıl, ay) enflasyonunun açıklandığı gün: izleyen ayın 3'ü, hafta sonuna gelirse pazartesi."""
+    d = datetime(y + m // 12, m % 12 + 1, 3)
+    d += timedelta(days={5: 2, 6: 1}.get(d.weekday(), 0))
+    return d.year, d.month, d.day
+
+
+def tufe_table() -> list[dict]:
+    """Yedek kaynak: Merkez Bankası'nın TÜFE tablosu (aynı TÜİK rakamları), en yeni ay başta."""
+    page, out = _get(TCMB + "/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari"), []
+    for m, y, a, b in re.findall(r"<td[^>]*>\s*(\d\d)-(20\d\d)\s*</td>\s*<td[^>]*>\s*(-?[\d.]+)\s*</td>\s*<td[^>]*>\s*(-?[\d.]+)\s*</td>", page):
+        y, m = int(y), int(m)
+        out.append({"no": f"{y}-{m:02d}", "period": f"{('Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık')[m - 1]} {y}", "date": "{}-{:02d}-{:02d}".format(*_cikis(y, m)),
+                    "year": float(a), "month": float(b), "next": _cikis(y + m // 12, m % 12 + 1), "old": None, "link": TCMB, "src": "TÜİK, Merkez Bankası tablosu"})
+    out.sort(key=lambda b: b["no"], reverse=True)
+    if not out:
+        raise ValueError("tablo okunamadı")
+    return out[:2]
 
 
 def tufe_no() -> str:
@@ -332,30 +352,34 @@ def tufe_text(b: dict, old: dict | None) -> str:
     out = ["📢 Türkiye enflasyonu açıklandı", f"🇹🇷 {b['period']}, TÜFE", "", f"Yıllık: {_yuzde(b['year'])}{was('year')}", f"Aylık: {_yuzde(b['month'])}{was('month')}"]
     if o:
         out += ["", "Yıllık enflasyon " + ("yükseldi." if b["year"] > o["year"] else "düştü." if b["year"] < o["year"] else "değişmedi.")]
-    return "\n".join([*out, "", "Kaynak: TÜİK", "", SIGN])
+    return "\n".join([*out, "", "Kaynak: " + b["src"], "", SIGN])
 
 
 def _tufe(gs: list[dict], now: float) -> list[str]:
     if now - _tf["at"] < (18 if _near(gs, "tufe", now) else 1800):
         return []
     _tf["at"] = now
-    no, day = tufe_no(), datetime.fromtimestamp(now, _tz()).date()
-    if _tf["last"] and _tf["last"]["no"] == no and _tf["day"] == day:
-        return []
-    b = tufe_bulletin(no)
-    if b["date"] == day.isoformat() and b["link"] not in _sent():
+    day, old, durum = datetime.fromtimestamp(now, _tz()).date(), None, "ok"
+    try:
+        no = tufe_no()
+        if _tf["last"] and _tf["last"]["no"] == no and _tf["day"] == day:
+            return []
+        b = tufe_bulletin(no)
+    except Exception as e:  # noqa: BLE001 (TÜİK yanıt vermiyor: aynı rakamlar Merkez Bankası tablosunda)
+        b, *rest = tufe_table()
+        old, durum = rest[0] if rest else None, f"ok (TCMB; TÜİK {_hata(e)})"
+    out, key = [], "tufe:" + b["period"]
+    if b["date"] == day.isoformat() and key not in _sent():
         try:
-            old = tufe_bulletin(b["old"]) if b["old"] else None
+            old = old or b["old"] and tufe_bulletin(b["old"])
         except Exception:  # noqa: BLE001 (önceki ay okunamazsa sonuç yine gider)
-            old = None
-        if not _send(b["link"], tufe_text(b, old), now):
+            pass
+        if not _send(key, tufe_text(b, old), now):
             _tf["at"] = now - 1740
             return []
-        out = [b["link"]]
-    else:
-        out = []
+        out = [key]
     _tf.update(day=day, last=b, next=b["next"] or _tf["next"])
-    src["tufe"] = "ok"
+    src["tufe"] = durum
     return out
 
 
@@ -410,6 +434,10 @@ def _send(key: str, text: str, now: float) -> bool:
         return False
     tl._store.put("meta", "econ_sent", {**{k: t for k, t in _sent().items() if now - t < 10 * DAY}, key: now})
     return True
+
+
+def _hata(e: Exception) -> str:
+    return " ".join(str(x) for x in (type(e).__name__, getattr(e, "code", "")) if x)
 
 
 def _near(gs: list[dict], k: str, now: float) -> bool:
@@ -470,7 +498,7 @@ def tick(now: float | None = None) -> list[str]:
         try:
             out += job(gs, now)
         except Exception as e:  # noqa: BLE001
-            src[k] = type(e).__name__
+            src[k] = _hata(e)
     return out
 
 

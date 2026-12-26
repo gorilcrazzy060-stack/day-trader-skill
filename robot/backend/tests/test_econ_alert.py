@@ -207,3 +207,21 @@ def test_turkish_inflation_never_guessed(tg, tuik):
     b = A.tufe_bulletin("9"); assert b["month"] == -.4 and "Aylık: -%0,40" in A.tufe_text(b, None) and "önceki" not in A.tufe_text(b, None)
     tuik["press/9"]["content"] = "Metin değişti"
     t = A.tufe_text(A.tufe_bulletin("9"), None); assert "%" not in t and "press/9" in t
+
+
+def test_turkish_inflation_falls_back_to_central_bank_table(tg, tuik, monkeypatch):
+    row = "<tr><td style='x'>{}</td><td>{}</td>\n<td>{}</td></tr>"
+    table = [row.format("11-2026", "30.08", "1.11"), row.format("10-2026", "29.77", "2.58")]
+
+    def get(u, d=None):
+        if u.startswith(A.TUIK):
+            raise A.urllib.request.HTTPError(u, 403, "", {}, None)
+        return "".join(table) if "Tuketici" in u else ""
+    monkeypatch.setattr(A, "_get", get)
+    t = datetime(2027, 1, 4, 7, 0, tzinfo=timezone.utc).timestamp()
+    A.tick(t - 86400 * 3); assert not tg and A._tf["next"] == (2027, 1, 4) and A.src["tufe"] == "ok (TCMB; TÜİK HTTPError 403)"
+    A.tick(t + 30); assert not tg
+    table.insert(0, row.format("12-2026", "31.00", "1.50"))
+    A.tick(t + 60); A.tick(t + 90); A.tick(t + 7200)
+    assert len(tg) == 1 and "Aralık 2026" in tg[0] and "Yıllık: %31,00 (önceki %30,08)" in tg[0] and "yükseldi" in tg[0] and "Merkez Bankası tablosu" in tg[0]
+    assert A._tf["next"] == (2027, 2, 3) and A._cikis(2027, 3) == (2027, 4, 5) and A._cikis(2026, 4) == (2026, 5, 4)
