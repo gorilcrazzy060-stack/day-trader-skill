@@ -225,3 +225,15 @@ def test_turkish_inflation_falls_back_to_central_bank_table(tg, tuik, monkeypatc
     A.tick(t + 60); A.tick(t + 90); A.tick(t + 7200)
     assert len(tg) == 1 and "Aralık 2026" in tg[0] and "Yıllık: %31,00 (önceki %30,08)" in tg[0] and "yükseldi" in tg[0] and "Merkez Bankası tablosu" in tg[0]
     assert A._tf["next"] == (2027, 2, 3) and A._cikis(2027, 3) == (2027, 4, 5) and A._cikis(2026, 4) == (2026, 5, 4)
+
+
+def test_turkish_inflation_late_table_is_still_sent_once(tg, tuik, monkeypatch):
+    row = "<tr><td>{}</td><td>{}</td><td>{}</td></tr>"
+    table = [row.format("11-2026", "30.08", "1.11")]
+    monkeypatch.setattr(A, "_get", lambda u, d=None: "".join(table) if "Tuketici" in u else "{}")
+    t = datetime(2027, 1, 4, 7, 0, tzinfo=timezone.utc).timestamp()
+    A.tick(t + 7200); A.tick(t + 10 * 3600); assert not tg
+    table.insert(0, row.format("12-2026", "31.00", "1.50"))
+    for k in (26, 27, 50, 74, 200):
+        A.tick(t + k * 3600)
+    assert len(tg) == 1 and "Aralık 2026" in tg[0]

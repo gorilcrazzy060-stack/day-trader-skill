@@ -356,10 +356,11 @@ def tufe_text(b: dict, old: dict | None) -> str:
 
 
 def _tufe(gs: list[dict], now: float) -> list[str]:
-    if now - _tf["at"] < (18 if _near(gs, "tufe", now) else 1800):
+    bugun = datetime.fromtimestamp(now, _tz())
+    if now - _tf["at"] < (18 if _near(gs, "tufe", now) else 180 if bugun.timetuple()[:3] == tuple(_tf["next"]) and bugun.hour >= 10 else 1800):
         return []
     _tf["at"] = now
-    day, old, durum = datetime.fromtimestamp(now, _tz()).date(), None, "ok"
+    day, old, durum = bugun.date(), None, "ok"
     try:
         no = tufe_no()
         if _tf["last"] and _tf["last"]["no"] == no and _tf["day"] == day:
@@ -369,7 +370,8 @@ def _tufe(gs: list[dict], now: float) -> list[str]:
         b, *rest = tufe_table()
         old, durum = rest[0] if rest else None, f"ok (TCMB; TÜİK {_hata(e)})"
     out, key = [], "tufe:" + b["period"]
-    if b["date"] == day.isoformat() and key not in _sent():
+    # Merkez Bankası tablosu bir iki gün geç yenilenebilir: yeni ayın sonucu o zaman da gider
+    if 0 <= (day - datetime.fromisoformat(b["date"]).date()).days <= 3 and key not in _sent():
         try:
             old = old or b["old"] and tufe_bulletin(b["old"])
         except Exception:  # noqa: BLE001 (önceki ay okunamazsa sonuç yine gider)
