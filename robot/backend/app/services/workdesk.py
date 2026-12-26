@@ -431,6 +431,9 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
         st_.put(RUN_KIND, rid, {"id": rid, "user": user, "market": market, "symbol": symbol, "plan": p, "size": size, "account": account, "max_loss": max_loss,
                                 "or_bars": or_bars, "stop_rule": stop_rule, "target_r": target_r, "created_ts": out["created_ts"], "source": f.source, "status": "ready"})
         out["run_id"] = rid
+        for old in st_.list(RUN_KIND, limit=200):       # masa sürekli döndüğü için süresi çoktan geçmiş, kullanılmamış biletler birikmesin
+            if old["status"] == "ready" and out["created_ts"] - old["created_ts"] > 2 * RUN_TTL:
+                st_.delete(RUN_KIND, old["id"])
     return out
 
 
@@ -447,7 +450,7 @@ def approve(terminal, user: str, run_id: str) -> dict:
         if r["status"] != "ready":
             raise ValueError("Bu bilet zaten kullanıldı")
         if time.time() - r["created_ts"] > RUN_TTL:
-            raise ValueError("Bilet 15 dakikadan eski: masayı yeniden çalıştır")
+            raise ValueError("Bilet 15 dakikadan eski: yeni turu bekle")
         if kill_switch.status(store)["active"]:
             raise ValueError("Kill switch açık: yeni pozisyon açılamaz")
         m, sym, p, s = r["market"], r["symbol"], r["plan"], r["size"]
@@ -455,9 +458,9 @@ def approve(terminal, user: str, run_id: str) -> dict:
             raise ValueError("Bu enstrümanda zaten açık sanal pozisyon var")
         cur = _setup(m, sym, r["or_bars"], r["stop_rule"], r["target_r"])
         if cur["phase"] != "enter" or not cur["fresh"]["fresh"]:
-            raise ValueError("Kurulum artık geçerli değil: masayı yeniden çalıştır")
+            raise ValueError("Kurulum artık geçerli değil: yeni turu bekle")
         if abs(cur["bars"][-1]["c"] - p["entry"]) > LATE_R * p["risk"]:
-            raise ValueError("Fiyat biletten uzaklaştı: masayı yeniden çalıştır")
+            raise ValueError("Fiyat biletten uzaklaştı: yeni turu bekle")
         used, n = _today_usage(store, m)
         chk = dt.risk_check(p, s, r["account"], {"max_loss": r["max_loss"], "daily_loss": r["max_loss"] * 3}, used, n)
         if chk["verdict"] != "GEÇTİ":

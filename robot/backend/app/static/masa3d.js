@@ -1,10 +1,10 @@
 /* 3D Çalışma Masası: 12 ajan masada, 4 yardımcı ekip arka ofiste, tek iş akışı. Veri /workdesk/run'dan gelir; sahne masa_sahne.js'tedir.
    Birleştir/Ayır: masalar tek tek, ekip adası ya da tek büyük masa olur; rapor da aynı gruplara göre birleşir. Sanal hesap. */
-const M3 = { ros: null, eng: null, run: null, groups: null, sel: null, pick: null, shown: {}, play: 0, follow: true, auto: 0, f: { market: "crypto", symbol: "", account: 5000, max_loss: 50, or_bars: 2, stop_rule: "or_mid", target_r: 2 } };
+const M3 = { ros: null, eng: null, run: null, groups: null, sel: null, pick: null, shown: {}, play: 0, follow: false, tm: 0, next: 0, n: 0, at: 0, cur: null, err: "", px: null, side: null, f: { market: "crypto", symbol: "", account: 5000, max_loss: 50, or_bars: 2, stop_rule: "or_mid", target_r: 2 } };
 const M3_ST = { ok: "Tamam", warn: "Dikkat", block: "Durdurdu", wait: "Bekliyor", off: "Veri yok", work: "Çalışıyor", idle: "Hazır" };
 const M3_COL = { ok: "#22c55e", warn: "#f59e0b", block: "#ef4444", wait: "#60a5fa", off: "#807c6f", work: "#eceae6", idle: "#807c6f" };
 const M3_V = { HAZIR: "ok", "DİKKAT": "warn", BEKLE: "wait", ENGEL: "block", TEKRAR: "off" };
-const m3Save = () => { try { localStorage.setItem("gat-masa3d", JSON.stringify({ groups: M3.groups, f: M3.f, follow: M3.follow })); } catch { /* depolama kapalı */ } };
+const m3Save = () => { try { localStorage.setItem("gat-masa3d", JSON.stringify({ groups: M3.groups, f: M3.f, fol: M3.follow })); } catch { /* depolama kapalı */ } };
 const m3Preset = (k) => { const a = M3.ros.agents; return k === "tek" ? [a.map((x) => x.id)] : k === "ayri" ? a.map((x) => [x.id]) : M3.ros.teams.map((t) => a.filter((x) => x.team === t.id).map((x) => x.id)); };
 const m3Agent = (id) => M3.ros.agents.find((a) => a.id === id);
 const m3Team = (id) => M3.ros.teams.find((t) => t.id === id);
@@ -13,7 +13,7 @@ const m3Back = (id) => M3.ros.back.find((b) => b.id === id);
 const M3_TO = { news: ["b-ara"], council: ["b-ordu", "b-ind"] };
 const M3_IC = { scanner: "funnel", news: "newspaper", analyst: "article", congress: "globe-hemisphere-west", entry: "crosshair", council: "users-three", exit: "flag-banner", timemachine: "clock-counter-clockwise", budget: "briefcase", risk: "shield-check", broker: "swap", alerts: "bell-ringing", "b-ind": "wave-sine", "b-ordu": "brain", "b-ara": "map-trifold", "b-yayin": "broadcast" };
 const m3Stn = (id) => (M3.shown[id] === "done" ? [...M3.run.stations, ...M3.run.back].find((s) => s.id === id) : null);
-const m3Stat = (id) => (M3.shown[id] === "work" ? "work" : m3Stn(id)?.status || "idle");
+const m3Stat = (id) => (M3.shown[id] === "work" || M3.cur === id ? "work" : m3Stn(id)?.status || "idle");
 const m3GroupName = (g) => { if (g.length === M3.ros.agents.length) return "Tek masa"; const t = M3.ros.teams.find((t) => { const m = M3.ros.agents.filter((a) => a.team === t.id); return m.length === g.length && m.every((a) => g.includes(a.id)); }); return t ? t.name + " ekibi" : g.map((id) => m3Agent(id).name).join(" + "); };
 
 /* ---------- ekran çizimleri (canvas) ---------- */
@@ -68,7 +68,7 @@ const m3Phone = () => innerWidth <= 1100;
 function m3Card(id) {
   const b = id.startsWith("b-") && m3Back(id), a = b || m3Agent(id), s = m3Stn(id), g = b ? [] : M3.groups.find((x) => x.includes(id)), pg = deskPages(id), st = m3Stat(id);
   return `<div class="m3-ch"><span class="m3-ic" style="--t:${b ? b.color : m3Team(a.team).color}">${ik(M3_IC[id])}</span><div><h2>${esc(a.name)}</h2><small>${b ? `Arka ofis, ${b.count} ajan` : esc(m3Team(a.team).name) + " ekibi"}</small></div>${m3Badge(st, id)}<button type="button" class="m3-x" id="m3-close" data-x aria-label="Kapat">✕</button></div>
-  ${s ? `<p class="m3-hl">${esc(s.headline)}</p>${s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}` : `<p class="m3-rl">${esc(a.role)}. ${st === "work" ? "Şu an çalışıyor." : "Masayı çalıştırınca raporu burada görünür."}</p>`}
+  ${s ? `<p class="m3-hl">${esc(s.headline)}</p>${s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}` : `<p class="m3-rl">${esc(a.role)}. ${st === "work" ? "Şu an çalışıyor." : "Raporu birazdan burada görünür."}</p>`}
   ${s?.share ? `<button type="button" class="btn primary m3-wide" id="m3-share">Özeti paylaş</button>` : ""}
   ${pg.length ? `<div class="m3-pgs">${pg.map((o) => `<a class="ap-set" data-x href="${o[0]}">${ik(o[1])}<span><b>${esc(o[2])}</b></span>${ik("caret-right")}</a>`).join("")}</div>` : ""}
   ${b ? "" : `<div class="m3-row"><button type="button" class="btn small" data-x id="m3-over">Ekranına yaklaş</button>${g.length > 1 ? `<button type="button" class="btn small" data-x id="m3-split">Masasını ayır</button>` : ""}<button type="button" class="btn small" data-x id="m3-join">Masaları birleştir</button></div>`}`;
@@ -83,14 +83,14 @@ function m3Sheet(id) {      // panel açıkken masa çalışırsa içindeki rapo
   const s = sheet(m3Card(id), () => { M3.sh = null; if (M3.sel === id && m3Here()) m3Select(null); }); s.el.classList.add("m3", "m3s"); document.fullscreenElement?.append(s.el); M3.sh = { ...s, id }; m3CardBind(s.el, id);
 }
 function m3Rail() {
-  const h = $("#m3-rail"); if (!h) return; h.hidden = !(M3.pick || M3.busy || !M3.eng); /* yalnız birleştirirken, çalışırken ya da 3D yokken gerekli */
+  const h = $("#m3-rail"); if (!h) return; h.hidden = !(M3.pick || !M3.eng); /* yalnız birleştirirken ya da 3D yokken gerekli */
   h.innerHTML = M3.ros.agents.map((a, i) => { const st = m3Stat(a.id); return `<button type="button" class="m3-step ${M3.sel === a.id ? "sel" : ""} ${st === "work" ? "work" : ""} ${M3.pick?.includes(a.id) ? "pick" : ""}" data-id="${a.id}" style="--c:${M3_COL[st]};--t:${m3Team(a.team).color}" title="${esc(a.role)}"><i>${i + 1}</i><span>${esc(a.name)}</span></button>`; }).join("");
 }
 function m3Side() {
   const h = $("#m3-side"); if (!h) return; const R = M3.run, fin = M3.shown.alerts === "done"; let html = "";
-  if (M3.busy) html += `<div class="m3-verd" style="--c:#e8953a"><img src="goril-dusun.jpg" alt="" width="104" height="104"><b>Çalışıyor</b><span>Ajanlar sonuçlarını sıradaki masaya veriyor.</span></div>`;
+  if (M3.busy && !fin) html += `<div class="m3-verd" style="--c:#e8953a"><img src="goril-dusun.jpg" alt="" width="104" height="104"><b>İlk tur</b><span>Ajanlar sonuçlarını sıradaki masaya veriyor.</span></div>`;
   else if (R && fin) html += `<div class="m3-verd" style="--c:${M3_COL[M3_V[R.verdict.code]]}"><img src="goril-karar.jpg" alt="" width="104" height="104"><b>${esc(R.verdict.code)}</b><span>${esc(R.verdict.text)}</span></div>`;
-  else html += `<div class="m3-verd" style="--c:#e8953a"><img src="goril-dusun.jpg" alt="" width="104" height="104"><b>Masa hazır</b><span>Piyasayı seç ve çalıştır. Rapor için bir ajana dokun.</span></div>`;
+  else html += `<div class="m3-verd" style="--c:#e8953a"><img src="goril-dusun.jpg" alt="" width="104" height="104"><b>Masa açılıyor</b><span>${M3.err ? "Sunucuya ulaşılamadı. Kendiliğinden yeniden deneniyor." : "Ajanlar yerine geçiyor, ilk tur birazdan başlar."}</span></div>`;
   if (R && fin && R.ticket) { const t = R.ticket; html += `<div class="m3-tick"><div class="m3-tt"><b>AL ${esc(t.symbol)}</b><span>sanal hesap</span></div><dl><dt>Adet</dt><dd>${num(t.qty, t.qty % 1 ? 4 : 0)}</dd><dt>Giriş</dt><dd>${price(t.entry)}</dd><dt>Stop</dt><dd class="down">${price(t.stop)}</dd><dt>Hedef</dt><dd class="up">${price(t.target)}</dd><dt>En çok kayıp</dt><dd>${num(t.max_loss)} ${esc(t.currency)}</dd><dt>Son saat</dt><dd>${esc(R.flat_by)}</dd></dl>${M3.opened ? `<div class="m3-okd">Sanal pozisyon açıldı. <a href="#/trades">Açık işlemlere git</a></div>` : R.can_approve ? `<button type="button" class="btn primary m3-wide" id="m3-ok">Sanal alışı onayla</button>` : `<button type="button" class="btn m3-wide" disabled>Bu bilet onaylanamaz</button>`}</div>`; }
   if (M3.sel && !m3Phone()) html += `<div class="m3-card">${m3Card(M3.sel)}</div>`;
   else {
@@ -118,53 +118,91 @@ function m3Select(id) { if (M3.pick && id) { if (id.startsWith("b-")) return; M3
 /* ---------- çalıştırma ---------- */
 const m3Wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const m3Here = () => state.route === "#/masa3d" && !!$("#m3-stage");
-async function m3Run(auto) {
-  if (M3.busy) return; const my = ++M3.play, alive = () => m3Here() && my === M3.play, ids = M3.ros.agents.map((a) => a.id); M3.busy = true; M3.skip = false; M3.opened = null; M3.shown = {}; M3.run = null; if (!auto) { M3.sel = null; M3.eng?.home(); }
-  const btn = $("#m3-go"); btn.textContent = "Atla"; ids.forEach((id) => { M3.eng?.setStatus(id, "idle"); M3.eng?.label(id, ""); m3Screen(id); }); const bk = M3.ros.back.map((b) => b.id), say = (id, st) => { M3.shown[id] = st; M3.eng?.backSay(id, m3Stat(id), st === "done" ? m3Stn(id).headline : "çalışıyor…"); }; m3Wall(); bk.forEach((id) => say(id, "work"));
-  const set = (id, st) => { M3.shown[id] = st; M3.eng?.setStatus(id, m3Stat(id)); M3.eng?.label(id, st === "done" ? m3Stn(id).headline : "çalışıyor…"); m3Screen(id); };
-  set("scanner", "work"); M3.eng?.setActive("scanner"); m3Paint();
+const m3Labels = (id) => { M3.eng?.setStatus(id, m3Stat(id)); M3.eng?.label(id, M3.shown[id] === "work" || M3.cur === id ? "çalışıyor…" : m3Stn(id)?.headline || ""); m3Screen(id); };
+const m3BackLabel = (id) => M3.eng?.backSay(id, m3Stat(id), M3.shown[id] === "work" || M3.cur === id ? "çalışıyor…" : m3Stn(id)?.headline || "");
+/* İlk tur ajan ajan açılır; sonraki turlar eski raporu silmeden arkada yenilenir. Düğme yok: masa açık kaldıkça döner. */
+async function m3Run() {
+  if (M3.busy) return; const my = ++M3.play, alive = () => m3Here() && my === M3.play, ids = M3.ros.agents.map((a) => a.id), bk = M3.ros.back.map((b) => b.id);
+  const first = !M3.run, old = M3.run; M3.busy = true; M3.cur = null; const t0 = Date.now();
+  if (first) { M3.shown = {}; M3.opened = null; M3.shown.scanner = "work"; bk.forEach((id) => { M3.shown[id] = "work"; m3BackLabel(id); }); ids.forEach(m3Labels); m3Wall(); M3.eng?.setActive("scanner"); m3Paint(); }
+  m3Live();
   try {
-    M3.run = await api("/workdesk/run", { method: "POST", body: M3.f }); if (!alive()) return;
+    const R = await api("/workdesk/run", { method: "POST", body: M3.f }); if (!alive()) return;
+    if (M3.appr) return;                                             // onay sürerken bilet değiştirilmez
+    M3.run = R; M3.err = ""; M3.n++; M3.at = Date.now(); M3.took = M3.at - t0; M3.side = null;
+    if (!first) { if (M3.opened && (M3.opened.symbol !== R.symbol || R.can_approve)) M3.opened = null; m3Wall(); m3Side(); if (R.can_approve && !old.can_approve) toast(`Yeni plan hazır: AL ${R.symbol}. Karar senin.`, "ok"); }
     for (let i = 0; i < ids.length; i++) {
-      const id = ids[i]; (M3_TO[id] || []).forEach((b) => { say(b, "done"); if (!M3.skip) M3.eng?.pass(b, id); }); if (!M3.skip) { if (M3.shown[id] !== "work") set(id, "work"); M3.eng?.setActive(id); if (M3.follow && !auto) M3.eng?.focus(id); m3Rail(); await m3Wait(M3.follow && !auto ? 1500 : 650); if (!alive()) return; }
-      set(id, "done"); const s = m3Stn(id); if (VOICE.on && !M3.skip && s.status !== "off") VOICE.feed([{ t: Date.now() / 1000, agent: id, label: m3Agent(id).name, text: s.headline, kind: "" }]);
-      m3Wall(); if (!M3.skip) { m3Side(); m3Rail(); if (M3.follow && !auto) await m3Wait(700); if (ids[i + 1]) M3.eng?.pass(id, ids[i + 1]); if (!alive()) return; }
+      const id = ids[i], was = old?.stations.find((x) => x.id === id)?.headline;
+      (M3_TO[id] || []).forEach((b) => { M3.shown[b] = "done"; m3BackLabel(b); M3.eng?.pass(b, id); });
+      M3.cur = id; if (first) M3.shown[id] = "work"; m3Labels(id); M3.eng?.setActive(id); if (M3.follow && !M3.sel) M3.eng?.focus(id); m3Rail(); m3Dot(); m3Live();
+      await m3Wait(first ? 500 : 1000); if (!alive()) return;
+      M3.cur = null; M3.shown[id] = "done"; m3Labels(id); const s = m3Stn(id);
+      if (VOICE.on && s.status !== "off" && s.headline !== was) VOICE.feed([{ t: Date.now() / 1000, agent: id, label: m3Agent(id).name, text: s.headline, kind: "" }]);
+      if (first) m3Wall(); if (ids[i + 1]) M3.eng?.pass(id, ids[i + 1]);
     }
-    say("b-yayin", "done"); ids.forEach((id) => m3Screen(id));
-  } catch (e) { if (alive()) { M3.shown = {}; M3.run = null; ids.forEach((id) => { M3.eng?.setStatus(id, "idle"); M3.eng?.label(id, ""); m3Screen(id); }); bk.forEach((id) => M3.eng?.backSay(id, "idle", "")); m3Wall(); toast(e.message, "bad"); } }
-  finally { if (my === M3.play) { M3.busy = false; M3.eng?.setActive(null); if (m3Here()) { if (!M3.sel && !auto) M3.eng?.home(); $("#m3-go").textContent = "Masayı çalıştır"; m3Paint(); } } }
+    M3.shown["b-yayin"] = "done"; bk.forEach(m3BackLabel); ids.forEach(m3Labels);
+  } catch (e) { if (alive()) { M3.err = e.message || "bağlantı yok"; if (first) { M3.shown = {}; ids.forEach(m3Labels); bk.forEach(m3BackLabel); } } }
+  finally {
+    if (my === M3.play) {                                            // sunucu ağır kaldıysa ara kendiliğinden uzar
+      M3.busy = false; M3.cur = null; M3.next = M3.err ? Date.now() + 15000 : Math.max(Date.now() + 3000, t0 + Math.min(120000, Math.max(30000, (M3.took || 0) * 6)));
+      M3.eng?.setActive(null); if (m3Here()) { if (M3.follow && !M3.sel) M3.eng?.home(); if (first) m3Paint(); else m3Dot(); m3Live(); }
+    }
+  }
+}
+/* ajan düğmelerinin renkleri; liste baştan çizilmez ki dokunuş ve kaydırma bozulmasın */
+function m3Dot() { document.querySelectorAll("#m3-side .m3-tiles .m3-l, #m3-side .m3-off .m3-l").forEach((b) => { const st = m3Stat(b.dataset.id); b.style.setProperty("--c", M3_COL[st]); b.classList.toggle("now", st === "work"); }); }
+/* her saniye: son fiyat planın seviyeleriyle karşılaştırılır; biri aşılırsa tam tur beklemeden başlar */
+function m3Price() {
+  const R = M3.run; if (!R || M3.shown.alerts !== "done") return null; const q = DOCK.px[R.market + ":" + R.symbol], live = q && q[0] > 0, px = live ? q[0] : R.bars.at(-1)?.[4]; if (!(px > 0)) return null;
+  const lv = R.plan ? [["Stop", R.plan.stop], ["Giriş", R.plan.entry], ["Hedef", R.plan.target]] : [["Aralık tepesi", R.or?.high], ["Aralık dibi", R.or?.low]], L = lv.filter((x) => x[1] > 0), side = L.map((x) => px >= x[1]);
+  const hit = live && M3.side && M3.side.length === side.length ? side.findIndex((v, i) => v !== M3.side[i]) : -1; M3.side = live ? side : null;
+  return { R, px, live, L, hit: hit < 0 ? null : L[hit][0] };
+}
+function m3Tick() {
+  if (!m3Here()) { clearInterval(M3.tm); M3.tm = 0; return; } if (document.hidden) return;
+  const p = m3Price(); if (p?.hit && !M3.busy) { M3.next = Math.min(M3.next, M3.at + 10000); }
+  if (!M3.busy && !M3.pick && !M3.appr && Date.now() >= M3.next) m3Run(); m3Live(p);
+}
+function m3Live(p = m3Price()) {
+  const h = $("#m3-live"); if (!h) return; const left = Math.max(0, Math.ceil((M3.next - Date.now()) / 1000)), off = !navigator.onLine || M3.err;
+  if (!h.firstChild) h.innerHTML = `<div class="m3-lt"><i></i><b></b><span></span></div><p></p><dl></dl>`; h.classList.toggle("off", !!off);
+  const put = (q, t) => { const e = h.querySelector(q); if (e.textContent !== t) e.textContent = t; };
+  put(".m3-lt b", off ? "Bağlantı bekleniyor" : "Sürekli çalışıyor"); put(".m3-lt span", M3.n ? `${M3.n}. tur` : "İlk tur");
+  put("p", off ? `${left} sn sonra yeniden denenecek` : M3.pick ? "Masaları birleştirirken bekliyor" : M3.cur ? `${m3Agent(M3.cur).name} kontrol ediyor` : M3.busy ? "Yeni veriler alınıyor" : p?.live ? `Fiyat ${p.R.market === "crypto" && hatDirect() ? "her saniye " : ""}izleniyor. Yeni tur ${left} sn sonra` : `Yeni tur ${left} sn sonra`);
+  const d = p ? `<div><dt>${esc(p.R.symbol)}</dt><dd>${price(p.px)}</dd></div>` + p.L.map(([k, v]) => { const f = (v / p.px - 1) * 100; return `<div><dt>${k}</dt><dd>${f >= 0 ? "+" : "−"}%${num(Math.abs(f), 2)}</dd></div>`; }).join("") : ""; const dl = h.querySelector("dl"); if (dl.dataset.h !== d) { dl.dataset.h = d; dl.innerHTML = d; }
 }
 async function m3Approve() {
-  const b = $("#m3-ok"), id = M3.run?.run_id; if (!id) return; b.disabled = true;
+  const b = $("#m3-ok"), id = M3.run?.run_id; if (!id) return; b.disabled = true; M3.appr = true;
   try { const r = await api("/workdesk/approve", { method: "POST", body: { run_id: id } }); M3.opened = r.opened; toast(`Sanal alış açıldı: ${r.opened.symbol}. Stop ve hedef alarmı kuruldu.`, "ok"); m3Screen("broker"); } catch (e) { toast(e.message, "bad"); M3.run.can_approve = false; }
+  M3.appr = false;
   if (m3Here()) m3Side();
 }
 async function pageMasa3d() {
-  clearInterval(M3.auto); M3.auto = 0; M3.play++; M3.busy = false; M3.pick = null;
+  clearInterval(M3.tm); M3.tm = 0; M3.play++; M3.busy = M3.appr = false; M3.cur = null; M3.side = null; M3.pick = null;
   const ros = M3.ros || (M3.ros = await api("/workdesk/roster")); if (state.route !== "#/masa3d") return;
-  if (!M3.groups) { let s = {}; try { s = JSON.parse(localStorage.getItem("gat-masa3d") || "{}"); } catch { /* bozuk kayıt */ } const all = ros.agents.map((a) => a.id).sort().join(); M3.groups = Array.isArray(s.groups) && s.groups.flat().sort().join() === all ? s.groups : m3Preset("ekip"); if (s.f) Object.keys(M3.f).forEach((k) => { if (typeof s.f[k] === typeof M3.f[k]) M3.f[k] = s.f[k]; }); if (s.follow === false) M3.follow = false; }
+  if (!M3.groups) { let s = {}; try { s = JSON.parse(localStorage.getItem("gat-masa3d") || "{}"); } catch { /* bozuk kayıt */ } const all = ros.agents.map((a) => a.id).sort().join(); M3.groups = Array.isArray(s.groups) && s.groups.flat().sort().join() === all ? s.groups : m3Preset("ekip"); if (s.f) Object.keys(M3.f).forEach((k) => { if (typeof s.f[k] === typeof M3.f[k]) M3.f[k] = s.f[k]; }); M3.follow = s.fol === true; }
   if (!state.markets.some((m) => m.id === M3.f.market)) M3.f.market = state.markets[0]?.id || "crypto";
   const f = M3.f, opt = (v, t, c) => `<option value="${esc(v)}" ${String(v) === String(c) ? "selected" : ""}>${esc(t)}</option>`;
   setMain(`<div class="m3">
   <h1 class="m3-h1">Çalışma Masası</h1>
   <div class="m3-pick" id="m3-pick" hidden></div>
-  <form class="m3-form" id="m3-form"><label>Piyasa<select name="market">${state.markets.map((m) => opt(m.id, m.name, f.market)).join("")}</select></label><button class="btn primary" id="m3-go">Masayı çalıştır</button><button type="button" class="btn" id="m3-advb" aria-expanded="false" aria-controls="m3-adv">Gelişmiş</button><label class="m3-layl">Masa düzeni<select id="m3-lay"><option value="ayri">Ayrı masalar</option><option value="ekip">Ekip adaları</option><option value="tek">Tek masa</option><option value="ozel">Kendin birleştir…</option></select></label><div class="m3-adv" id="m3-adv" hidden><label>Enstrüman<select name="symbol"></select></label><label>Bütçe<input name="account" type="number" min="100" step="any" value="${f.account}"></label><label>İşlem başı en çok kayıp<input name="max_loss" type="number" min="1" step="any" value="${f.max_loss}"></label><label>Açılış aralığı<select name="or_bars">${[1, 2, 3, 4].map((n) => opt(n, n * 15 + " dk", f.or_bars)).join("")}</select></label><label>Stop<select name="stop_rule">${opt("or_mid", "Aralık ortası", f.stop_rule)}${opt("or_low", "Aralık dibi", f.stop_rule)}</select></label><label>Hedef<select name="target_r">${[1, 1.5, 2, 3].map((n) => opt(n, String(n).replace(".", ",") + "R", f.target_r)).join("")}</select></label></div></form>
-  <div class="m3-body"><div class="m3-stage" id="m3-stage"><div class="m3-labs" id="m3-labs"></div><div class="m3-load" id="m3-load">Ofis hazırlanıyor…</div><div class="m3-cam"><button type="button" id="m3-home">Genel görünüm</button><button type="button" id="m3-ofis">Arka ofis</button><button type="button" class="x" id="m3-wall">Duvar ekranı</button><button type="button" id="m3-full">Tam ekran</button><button type="button" id="m3-more" aria-expanded="false">Diğer</button><button type="button" class="x" id="m3-fol" aria-pressed="${M3.follow}">Ajanı takip et</button><button type="button" class="x" id="m3-lab" aria-pressed="true">Etiketler</button><button type="button" class="x" id="m3-auto" aria-pressed="false">Her dakika çalıştır</button><button type="button" class="voice-btn x" id="m3-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button></div></div><div class="m3-side" id="m3-side"></div></div>
+  <form class="m3-form" id="m3-form"><label>Piyasa<select name="market">${state.markets.map((m) => opt(m.id, m.name, f.market)).join("")}</select></label><button type="button" class="btn" id="m3-advb" aria-expanded="false" aria-controls="m3-adv">Masa ayarları</button><div class="m3-adv" id="m3-adv" hidden><label class="m3-layl">Masa düzeni<select id="m3-lay"><option value="ayri">Ayrı masalar</option><option value="ekip">Ekip adaları</option><option value="tek">Tek masa</option><option value="ozel">Kendin birleştir…</option></select></label><label>Enstrüman<select name="symbol"></select></label><label>Bütçe<input name="account" type="number" min="100" step="any" value="${f.account}"></label><label>İşlem başı en çok kayıp<input name="max_loss" type="number" min="1" step="any" value="${f.max_loss}"></label><label>Açılış aralığı<select name="or_bars">${[1, 2, 3, 4].map((n) => opt(n, n * 15 + " dk", f.or_bars)).join("")}</select></label><label>Stop<select name="stop_rule">${opt("or_mid", "Aralık ortası", f.stop_rule)}${opt("or_low", "Aralık dibi", f.stop_rule)}</select></label><label>Hedef<select name="target_r">${[1, 1.5, 2, 3].map((n) => opt(n, String(n).replace(".", ",") + "R", f.target_r)).join("")}</select></label></div></form>
+  <div class="m3-body"><div class="m3-stage" id="m3-stage"><div class="m3-labs" id="m3-labs"></div><div class="m3-load" id="m3-load">Ofis hazırlanıyor…</div><div class="m3-cam"><button type="button" id="m3-home">Genel görünüm</button><button type="button" id="m3-ofis">Arka ofis</button><button type="button" class="x" id="m3-wall">Duvar ekranı</button><button type="button" id="m3-full">Tam ekran</button><button type="button" id="m3-more" aria-expanded="false">Diğer</button><button type="button" class="x" id="m3-fol" aria-pressed="${M3.follow}">Ajanı takip et</button><button type="button" class="x" id="m3-lab" aria-pressed="true">Etiketler</button><button type="button" class="voice-btn x" id="m3-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button></div></div><section class="m3-live" id="m3-live" aria-label="Masanın durumu"></section><div class="m3-side" id="m3-side"></div></div>
   <div class="m3-rail" id="m3-rail" aria-label="İş akışı"></div></div>`);
   const F = $("#m3-form"), syms = () => { const m = state.markets.find((x) => x.id === f.market); if (f.symbol && !m.instruments.some((i) => i.symbol === f.symbol)) f.symbol = ""; F.symbol.innerHTML = opt("", "Tarayıcı seçsin", f.symbol) + m.instruments.map((i) => opt(i.symbol, i.symbol === i.name ? i.symbol : `${i.symbol} · ${i.name}`, f.symbol)).join(""); }; syms();
   const read = () => { ["account", "max_loss", "or_bars", "target_r"].forEach((k) => (f[k] = +F[k].value)); f.market = F.market.value; f.symbol = F.symbol.value; f.stop_rule = F.stop_rule.value; m3Save(); };
-  F.onchange = (e) => { read(); if (e.target.name === "market") { f.symbol = ""; syms(); } }; F.onsubmit = (e) => { e.preventDefault(); if (M3.busy) { M3.skip = true; return; } read(); m3Run(); };
+  F.onchange = (e) => { read(); if (e.target.name === "market") { f.symbol = ""; syms(); m3Save(); } M3.play++; M3.busy = false; M3.run = null; M3.side = null; M3.n = 0; m3Run(); }; F.onsubmit = (e) => e.preventDefault();
   $("#m3-lay").onchange = (e) => { e.stopPropagation(); const v = e.target.value; if (v === "ozel") return m3PickStart([]); M3.pick = null; m3Groups(m3Preset(v)); };
   $("#m3-advb").onclick = (e) => { const d = $("#m3-adv"); d.hidden = !d.hidden; e.currentTarget.setAttribute("aria-expanded", String(!d.hidden)); };
   $("#m3-rail").onclick = (e) => { const b = e.target.closest(".m3-step"); if (b) m3Select(b.dataset.id); };
   const tog = (q, fn) => ($(q).onclick = (e) => e.currentTarget.setAttribute("aria-pressed", String(fn())));
   $("#m3-home").onclick = () => m3Select(null); $("#m3-ofis").onclick = () => { M3.sel = null; M3.eng?.backView(); m3Rail(); m3Side(); }; $("#m3-wall").onclick = () => { M3.sel = null; M3.eng?.wallView(); m3Rail(); m3Side(); }; tog("#m3-fol", () => { M3.follow = !M3.follow; m3Save(); return M3.follow; }); tog("#m3-lab", () => !$("#m3-labs").classList.toggle("off")); $("#m3-voice").onclick = () => VOICE.toggle();
-  tog("#m3-auto", () => { if (M3.auto) { clearInterval(M3.auto); M3.auto = 0; return false; } M3.auto = setInterval(() => { if (!m3Here()) { clearInterval(M3.auto); M3.auto = 0; return; } if (!document.hidden) m3Run(true); }, 60000); if (!M3.busy) m3Run(true); return true; });
   $("#m3-more").onclick = (e) => e.currentTarget.setAttribute("aria-expanded", String(e.currentTarget.parentElement.classList.toggle("more")));
   $("#m3-full").onclick = () => { const s = $("#m3-stage"); document.fullscreenElement ? document.exitFullscreen() : s.requestFullscreen ? s.requestFullscreen().catch(() => s.classList.toggle("big")) : s.classList.toggle("big"); };
   if (M3.run && M3.shown.alerts !== "done") { M3.shown = {}; M3.run = null; } m3Paint();
   try {
-    if (!M3.eng) { await Promise.race([document.fonts?.load("900 40px 'Big Shoulders'", "Gİ"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); const mod = await import("./masa_sahne.js"); if (!m3Here()) return; M3.eng = new mod.Sahne(ros.agents, ros.teams, { onPick: m3Select, onTick: (n) => { Object.keys(M3.shown).forEach((id) => M3.shown[id] === "work" && m3Screen(id, n)); if (n % 60 === 0) M3.eng.clocks(); } }, ros.back); }
+    if (!M3.eng) { await Promise.race([document.fonts?.load("900 40px 'Big Shoulders'", "Gİ"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); const mod = await import("./masa_sahne.js"); if (!m3Here()) return; M3.eng = new mod.Sahne(ros.agents, ros.teams, { onPick: m3Select, onTick: (n) => { Object.keys(M3.shown).forEach((id) => m3Stat(id) === "work" && m3Screen(id, n)); if (n % 60 === 0) M3.eng.clocks(); } }, ros.back); }
     M3.eng.layout(M3.groups, true); ros.agents.forEach((a) => { M3.eng.setStatus(a.id, m3Stat(a.id)); M3.eng.label(a.id, m3Stn(a.id)?.headline || ""); m3Screen(a.id); }); ros.back.forEach((b) => M3.eng.backSay(b.id, m3Stat(b.id), m3Stn(b.id)?.headline || "")); M3.eng.setActive(null); m3Wall(); M3.eng.clocks(); M3.eng.mount($("#m3-stage"), $("#m3-labs")); M3.eng.home(true); m3Bar(); m3Rail(); $("#m3-load").remove();
   } catch (e) { console.warn("3D sahne açılamadı:", e); const l = $("#m3-load"); if (l) l.textContent = "Bu cihazda 3D açılamadı (WebGL gerekli). Ajanlar yine çalışır; sonuçlar yandaki listede."; }
+  if (!m3Here()) return; if (!M3.run) M3.n = 0; M3.next = 0; M3.tm = setInterval(m3Tick, 1000); m3Tick();   // düğmesiz: sayfa açılınca başlar
 }

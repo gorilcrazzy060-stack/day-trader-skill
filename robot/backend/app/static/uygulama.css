@@ -59,3 +59,5 @@
 .hat-r{display:flex;overflow-x:auto;scrollbar-width:none;min-width:0}.hat-r::-webkit-scrollbar{display:none}
 .hat-r a{flex:none;display:flex;gap:7px;align-items:center;padding:0 12px;color:inherit;text-decoration:none;font-variant-numeric:tabular-nums}.hat-r a span{border-radius:4px;padding:1px 3px}.hat-r .chg{font-style:normal;font-size:12px;padding:2px 5px}
 @media (max-width:860px){.app{grid-template-rows:calc(52px + env(safe-area-inset-top)) auto 1fr;grid-template-areas:"top" "hat" "main"}}
+/* iPhone ana ekranından açılınca kök %100 iken uygulama bir durum çubuğu kısa kalıyor, altta boş bant oluyor; 100vh ile tam ekrana uzuyor */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
