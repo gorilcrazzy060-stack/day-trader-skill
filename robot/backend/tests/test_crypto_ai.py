@@ -1,6 +1,6 @@
 """Kripto Robotu · indikatör kataloğu · kaynak dizini — çevrimdışı."""
 import os
-os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false", SEED_DEMO="true", CO_ENABLED="0", CRYPTO_BOT_ENABLED="0")
+os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false", CO_ENABLED="0", CRYPTO_BOT_ENABLED="0")
 from datetime import datetime, timezone
 
 import numpy as np

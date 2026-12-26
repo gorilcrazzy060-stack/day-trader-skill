@@ -27,7 +27,6 @@ class RuntimeConfig:
     monitor_enabled: bool
     monitor_interval_sec: int
     crypto_fast_sec: int
-    seed_demo: bool
     paper_initial_equity: float
     risk_per_trade_pct: float
     max_position_pct: float
@@ -50,7 +49,6 @@ def load() -> RuntimeConfig:
         monitor_enabled=_b("MONITOR_ENABLED", True),
         monitor_interval_sec=int(_f("MONITOR_INTERVAL_SEC", 300)),
         crypto_fast_sec=int(_f("CRYPTO_FAST_SEC", 30)),
-        seed_demo=_b("SEED_DEMO", True),
         paper_initial_equity=_f("PAPER_INITIAL_EQUITY", 100000),
         risk_per_trade_pct=_f("RISK_PER_TRADE_PCT", 0.5),
         max_position_pct=_f("MAX_POSITION_PCT", 10),

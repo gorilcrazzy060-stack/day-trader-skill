@@ -2,7 +2,7 @@
 
 DATA_MODE=live       : only real feeds; failures raise FeedError (decisions become NO_TRADE).
 DATA_MODE=simulated  : only the simulator (demo / offline / tests).
-DATA_MODE=auto       : try live first, fall back to the simulator. Every Frame carries `source` and
+DATA_MODE=auto       : real feeds only; if a feed drops, the last real candles are shown as stale. Every Frame carries `source` and
                        `is_simulated`, so the UI and the auditor always know what they are looking at.
 """
 from __future__ import annotations
@@ -109,8 +109,8 @@ def _live_frame(market: str, symbol: str, timeframe: str, limit: int) -> Frame:
     raise live.LiveFeedError(" | ".join(errs) or "sağlayıcı yok")
 
 
-def get_frame(market: str, symbol: str, timeframe: str, limit: int = 500, now: datetime | None = None, allow_sim: bool = False) -> Frame:
-    """Gerçek veri önceliklidir. Simülasyon YALNIZCA DATA_MODE=simulated iken (veya allow_sim=True + DATA_MODE=auto) kullanılır;
+def get_frame(market: str, symbol: str, timeframe: str, limit: int = 500, now: datetime | None = None) -> Frame:
+    """Gerçek veri önceliklidir. Simülasyon YALNIZCA DATA_MODE=simulated iken (deneme/test) kullanılır;
     canlı kaynak geçici düşerse son gerçek mum seti 'eski veri' notuyla gösterilir, sahte veri üretilmez."""
     mode = runtime.CFG.data_mode
     now = now or datetime.now(timezone.utc)
@@ -143,10 +143,8 @@ def get_frame(market: str, symbol: str, timeframe: str, limit: int = 500, now: d
         frame.delayed = True
         frame.note = f"Son alınan GERÇEK veri (yenilenemedi: {err[:110]})"
     if frame is None:
-        if mode == "simulated" or (mode == "auto" and allow_sim):
+        if mode == "simulated":
             frame = simulated.get_frame(market, symbol, timeframe, 1500, now)
-            if err:
-                frame.note = f"SİMÜLASYON (canlı veri alınamadı: {err[:120]})"
         else:
             raise FeedError(f"Canlı veri alınamadı: {err or 'bilinmeyen hata'}")
     with _LOCK:

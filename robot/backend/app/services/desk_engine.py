@@ -87,9 +87,6 @@ def evaluate(base: dict, px: float, prev: str = "HOLD") -> dict:
     return out
 
 
-AGENT_SIM = os.environ.get("AGENT_SIM_FALLBACK", "1") != "0"   # canlı veri hiç alınamazsa ajanlar boşta kalmasın: SİMÜLASYON ile çalış (her yerde etiketli)
-
-
 class DeskEngine:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -110,7 +107,7 @@ class DeskEngine:
         key = f"{m}:{ins.symbol}"
         cpu0 = time.thread_time()
         try:
-            f = feed.get_frame(m, ins.symbol, "1d", 400, allow_sim=AGENT_SIM)
+            f = feed.get_frame(m, ins.symbol, "1d", 400)
             b = build_base(f.c, f.h, f.l)
             if not b:
                 return key, None, None, "yetersiz mum"

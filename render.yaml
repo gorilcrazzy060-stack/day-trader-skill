@@ -21,8 +21,6 @@ services:
         value: "true"
       - key: MONITOR_INTERVAL_SEC
         value: "300"
-      - key: SEED_DEMO
-        value: "true"
       - key: STUDIO_AUTO  # otomatik video üretimi: ücretsiz planın 512 MB belleğine sığmaz; ücretli planda "1" yap
         value: "0"
       - key: NEWSROOM

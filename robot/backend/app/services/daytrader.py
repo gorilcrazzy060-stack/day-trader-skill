@@ -51,9 +51,12 @@ def _tz(market: str, symbol: str):
     return ZoneInfo(v.tz) if v.kind == "exchange" else timezone.utc
 
 
-def sessions(market: str, symbol: str, limit: int = 1500, allow_sim: bool = True):
+def sessions(market: str, symbol: str, limit: int = 1500):
     """-> (frame, OrderedDict[date -> [bar,...]]); bar = dict(t,o,h,l,c,v), yerel tarihe göre gruplu."""
-    f = feed.get_frame(market, symbol, TF, limit, allow_sim=allow_sim)
+    try:
+        f = feed.get_frame(market, symbol, TF, limit)
+    except feed.FeedError as exc:
+        raise DTError(f"Gerçek fiyat verisi şu an alınamadı: {exc}") from exc
     tz = _tz(market, symbol)
     days: "OrderedDict" = OrderedDict()
     for i in range(len(f)):

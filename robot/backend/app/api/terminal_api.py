@@ -837,8 +837,12 @@ def strategies_evaluate(ctx):
 def news(ctx):
     now = time.time()
     rows = T().sources.recent_news(60)
+    if not rows:                                             # gerçek haber sitelerinin canlı akışı
+        from app.services import news_feed
+        rows = [{"title": r["title"], "domain": r["source"], "verification_status": "unverified", "sentiment_score": None, "published_ts": r["ts"]}
+                for r in news_feed.get_feed().snapshot(60)["items"]]
     return {"news": [{"title": r["title"], "domain": r["domain"], "status": r["verification_status"], "sentiment": r["sentiment_score"], "trust": r.get("trust"),
-                      "age_hours": (now - r["published_ts"]) / 3600, "demo": bool(r.get("demo")), "symbols": r.get("symbols", [])[:4]} for r in rows]}
+                      "age_hours": (now - r["published_ts"]) / 3600, "symbols": r.get("symbols", [])[:4]} for r in rows]}
 
 
 @route("GET", "/analysts")
@@ -848,7 +852,7 @@ def analysts(ctx):
     for k, s in T().sources.analyst_stats().items():
         rep, w = reputation(s["n"], s["correct"])
         out.append({"name": s["name"], "resolved": s["n"], "correct": s["correct"], "raw_accuracy_pct": (s["correct"] / s["n"] * 100) if s["n"] else None,
-                    "shrunk_accuracy_pct": rep * 100, "weight": w, "demo": bool(s.get("demo"))})
+                    "shrunk_accuracy_pct": rep * 100, "weight": w})
     out.sort(key=lambda r: -r["weight"])
     return {"analysts": out, "note": "Az sayıda sonuçlanmış tahmini olan analistler düşük ağırlık alır (Beta öncül ile daraltılmış doğruluk)."}
 
@@ -859,7 +863,7 @@ def put_fundamentals(ctx):
     sym = str(b.get("symbol", "")).strip()
     if not sym:
         raise ApiError(422, "symbol gerekli")
-    doc = {"symbol": sym, "as_of_ts": time.time(), "source": str(b.get("source") or "manuel giriş"), "demo": False}
+    doc = {"symbol": sym, "as_of_ts": time.time(), "source": str(b.get("source") or "manuel giriş")}
     for k in ("pe", "pb", "ev_ebitda", "debt_equity", "roe", "rev_growth", "net_margin", "fcf_yield"):
         if b.get(k) not in (None, ""):
             try:

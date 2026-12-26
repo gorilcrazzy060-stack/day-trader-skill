@@ -1,6 +1,6 @@
 """AMD / NVIDIA bağımsız robotlar — çevrimdışı, deterministik."""
 import os
-os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false", SEED_DEMO="true", CO_ENABLED="0")
+os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false", CO_ENABLED="0")
 import time
 from types import SimpleNamespace
 

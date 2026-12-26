@@ -6,7 +6,7 @@ from app.decision.decision_engine import independent_clusters
 
 
 def audit(signals: list[EngineSignal], fusion: dict, data: dict, integrity: list[dict], manip: dict,
-          cross: list[dict], demo_lineages: list[str]) -> dict:
+          cross: list[dict]) -> dict:
     findings: list[dict] = []
 
     def add(level, code, text):
@@ -66,9 +66,6 @@ def audit(signals: list[EngineSignal], fusion: dict, data: dict, integrity: list
     shifts = [c for c in cross if c.get("regime_change")]
     if shifts:
         add("warn", "CORRELATION_SHIFT", "Korelasyon rejimi değişti: " + ", ".join(f"{c['label']} ({c['corr_long']:+.2f}→{c['corr60']:+.2f})" for c in shifts[:3]))
-
-    if demo_lineages:
-        add("info", "DEMO_INPUTS", "Bu analizde DEMO verisi kullanılan motorlar var: " + ", ".join(demo_lineages))
 
     abstained = [s.label for s in signals if s.directional and s.abstain]
     if abstained:

@@ -11,7 +11,6 @@ TAKER    Hepsi uyuşursa 'sanal hesapta uygulanabilir' der. Gerçek emir gönder
 Geçmiş sonuçlar geleceği garanti etmez; örnek sayısı azsa sonuç güvenilmez sayılır. Yatırım tavsiyesi değildir."""
 from __future__ import annotations
 
-import os
 import numpy as np
 
 from app.analysis import indicators as I
@@ -216,7 +215,7 @@ def _with_live_price(f, market: str, symbol: str):
 
 def run(market: str, symbol: str, tf: str = "1h", equity: float = 10000.0) -> dict:
     get_instrument(market, symbol)
-    f = feed.get_frame(market, symbol, tf, 1500, allow_sim=os.environ.get("AGENT_SIM_FALLBACK", "1") != "0")
+    f = feed.get_frame(market, symbol, tf, 1500)
     f, live_px = _with_live_price(f, market, symbol)
     out = analyze(f, equity)
     out.update(market=market, symbol=symbol, tf=tf, live=live_px is not None, live_px=live_px)

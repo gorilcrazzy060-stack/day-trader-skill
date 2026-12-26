@@ -1,6 +1,6 @@
 """v0.3 terminal tests — offline, deterministic (simulated data, in-memory store)."""
 import os
-os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false", SEED_DEMO="true")
+os.environ.update(DATA_MODE="simulated", DOCSTORE="memory", MONITOR_ENABLED="false")
 import numpy as np
 import pytest
 from starlette.testclient import TestClient

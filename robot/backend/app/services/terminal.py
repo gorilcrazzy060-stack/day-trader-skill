@@ -118,14 +118,6 @@ class Terminal:
         risk_sig = risk_engine.analyze(regime, liq, manip, regime["vol_percentile"], atr / price if price else 0, account)
         by_name = {s.engine: s for s in (news_sig, chart_sig, fund_sig, macro_sig, flow_sig, sent_sig, analyst_sig, risk_sig)}
         signals: list[EngineSignal] = [by_name[k] for k in ENGINE_ORDER]
-        demo_in = []
-        if any(a.get("demo") for a in articles):
-            demo_in.append(news_sig.label)
-        if fund and fund.get("demo"):
-            demo_in.append(fund_sig.label)
-        if any(x.get("demo") for x in forecasts):
-            demo_in.append(analyst_sig.label)
-
         fusion = decision_engine.fuse(signals, regime["id"])
         bias = fusion["bias"]
         cost_p = {"commission_bps": mdef.commission_bps, "base_slippage_bps": mdef.base_slippage_bps}
@@ -146,7 +138,7 @@ class Terminal:
         data = {"source": f.source, "is_simulated": f.is_simulated, "delayed": f.delayed, "bars": len(f), "fresh": fr["fresh"],
                 "market_open": fr["market_open"], "freshness_note": fr["note"], "age_seconds": fr["age_seconds"],
                 "last_candle_ts": float(f.t[-1]), "note": f.note, "has_volume": f.has_volume}
-        audit = independent_auditor.audit(signals, fusion, data, integ, manip, cross, demo_in)
+        audit = independent_auditor.audit(signals, fusion, data, integ, manip, cross)
         conf = fusion["confidence"] * (1 - 0.5 * devil["counter_score"])
         conf = float(min(conf, audit["confidence_cap"]))
         scen = scenario_engine.analyze(f.c, ind["ret"], tf, fusion["raw"], conf, plan, symbol, float(f.t[-1]))
@@ -172,7 +164,7 @@ class Terminal:
             "reasons": reasons, "levels": levels, "indicators": ta.indicator_snapshot(ind), "manipulation": manip, "liquidity": liq,
             "cross_market": cross, "price_action": PA.report(ind), "smart_money": smart_money.analyze(f), "data": data, "position_advice": {"has_position": bool(existing), "side": existing["side"] if existing else None},
             "macro": {"regime": snap.get("regime"), "label": snap.get("regime_label"), "source": snap.get("data_source")},
-            "inputs": {"last_candles": f.candles(5), "news_used": [{"title": a["title"], "domain": a["domain"], "status": a["verification_status"], "demo": a.get("demo", False)} for a in articles[:10]],
+            "inputs": {"last_candles": f.candles(5), "news_used": [{"title": a["title"], "domain": a["domain"], "status": a["verification_status"]} for a in articles[:10]],
                        "fundamentals_used": bool(fund), "forecasts_used": len(forecasts), "limits": {"risk_per_trade_pct": cfg.risk_per_trade_pct, "min_confidence": cfg.min_confidence,
                                                                                                        "min_net_rr": cfg.min_net_reward_risk, "max_daily_loss_pct": cfg.max_daily_loss_pct, "max_drawdown_pct": cfg.max_drawdown_pct}},
             "mode": "paper", "live_trading": False,

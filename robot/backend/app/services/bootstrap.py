@@ -4,17 +4,26 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 
 from app.api import terminal_api
 from app.core import runtime
-from app.markets.registry import MARKETS
 from app.services.monitor import Monitor
 from app.services.terminal import Terminal, get_terminal, set_terminal
 from app.storage.docstore import get_store
-from app.storage.sources import BaseSources, SqlSources, seed_demo
+from app.storage.sources import BaseSources, SqlSources, purge_demo
 
 log = logging.getLogger("terminal")
 _monitor: Monitor | None = None
+
+
+def _clean(store) -> None:
+    try:
+        n = purge_demo(store)
+        if n:
+            log.info("örnek veri silindi: %s kayıt", n)
+    except Exception as exc:  # noqa: BLE001 - silinemese de okunmaz; sonraki açılışta yeniden denenir
+        log.warning("örnek veri silinemedi: %s", exc)
 
 
 def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Terminal:
@@ -27,9 +36,7 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
     set_terminal(t)
     from app.services import telegram_link
     telegram_link.load(store)
-    if runtime.CFG.seed_demo and runtime.CFG.data_mode != "live":
-        if seed_demo(store, MARKETS):
-            log.info("DEMO news/analyst/fundamental data seeded (clearly labelled demo)")
+    threading.Thread(target=_clean, args=(store,), name="ornek-temizlik", daemon=True).start()
     _monitor = Monitor(t)
     terminal_api.set_monitor(_monitor)
     if (runtime.CFG.monitor_enabled if start_monitor is None else start_monitor):

@@ -257,12 +257,11 @@ def _news(terminal, market: str, symbol: str) -> list[dict]:
     out = []
     for r in terminal.sources.recent_news(400):
         if keys & {str(s).lower() for s in r.get("symbols", [])}:
-            out.append({"title": r["title"], "source": r["domain"], "age_h": round((now - r["published_ts"]) / 3600, 1), "score": r["sentiment_score"], "demo": bool(r.get("demo"))})
+            out.append({"title": r["title"], "source": r["domain"], "age_h": round((now - r["published_ts"]) / 3600, 1), "score": r["sentiment_score"]})
     for r in news_feed.get_feed().snapshot(300)["items"]:
         if now - r["ts"] < 48 * 3600 and any(k in (r["title"] + " " + r["summary"]).lower() for k in names):
-            out.append({"title": r["title"], "source": r["source"], "age_h": round((now - r["ts"]) / 3600, 1), "score": None, "demo": False})
-    real = [x for x in out if not x["demo"]]
-    return sorted(real or out, key=lambda x: x["age_h"])[:6]
+            out.append({"title": r["title"], "source": r["source"], "age_h": round((now - r["ts"]) / 3600, 1), "score": None})
+    return sorted(out, key=lambda x: x["age_h"])[:6]
 
 
 def run(terminal, user: str, market: str, symbol: str = "", account: float = 5000.0, max_loss: float = 50.0, or_bars: int = 2,
@@ -292,9 +291,8 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
     except Exception:  # noqa: BLE001
         news = []
     neg = sum(1 for n in news if (n["score"] or 0) <= -0.3)
-    demo = any(n["demo"] for n in news)
     if news:
-        D.put("news", "warn" if neg else "ok", f"{len(news)} haber" + (f", {neg} tanesi olumsuz" if neg else "") + (" (DEMO)" if demo else ""),
+        D.put("news", "warn" if neg else "ok", f"{len(news)} haber" + (f", {neg} tanesi olumsuz" if neg else ""),
               [f"{n['title']} · {n['source']}, {n['age_h']:.0f} sa önce" for n in news[:4]], news=news)
     else:
         D.put("news", "off", "Bu enstrüman için yeni haber bulunamadı", ["Haber kaynaklarına ulaşılamıyorsa da burası boş kalır."])

@@ -21,8 +21,6 @@ services:
         value: "true"
       - key: MONITOR_INTERVAL_SEC
         value: "300"
-      - key: SEED_DEMO
-        value: "true"
       - key: LIGHT  # hafif kip: 0,1 işlemcide canlı fiyat akışı öncelikli; ücretli (en az 1 işlemci) planda "0" yap
         value: "1"
       - key: STUDIO_AUTO  # otomatik video üretimi: ücretsiz planın 512 MB belleğine sığmaz; ücretli planda "1" yap

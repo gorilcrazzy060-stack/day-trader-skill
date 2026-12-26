@@ -12,9 +12,12 @@ def test_bulletin(tmp_path):
     assert b.load(d["date"])["md"].startswith("# Günlük")
 
 
-def test_live_trades(tmp_path):
+def test_live_trades(tmp_path, monkeypatch):
+    from datetime import datetime
     from app.services import econ_bulletin as b, econ_video as ev
     ev.DEMO = True; b.DIR = tmp_path
+    noon, make = datetime.now().replace(hour=12, minute=0).timestamp(), ev._demo_events      # gece koşunca örnek olaylar ertesi güne kaymasın
+    monkeypatch.setattr(ev, "_demo_events", lambda now: make(noon)); monkeypatch.setitem(ev._CACHE, "t", 0)
     d = b.build()
     assert d["trades"] and all(t["net"] in ("AL", "SAT", "BEKLE") for t in d["trades"])
     assert b._act("Tahvil getirisi", "↑") == "SAT" and b._act("Dolar", "↑") == "AL"
