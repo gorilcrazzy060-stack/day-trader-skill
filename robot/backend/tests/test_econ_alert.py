@@ -98,3 +98,73 @@ def test_failed_send_is_retried_and_noise_is_skipped(tg, monkeypatch):
     n = notifier.get_notifier(); ok = n.deliver
     n.deliver = lambda t: {"telegram": "hata"}; assert A.tick(T - 1000) == []
     n.deliver = ok; assert len(A.tick(T - 980)) == 1 and "Sonuç açıklanınca" not in tg[0]      # ücretsiz resmî kaynağı yok: söz verilmez
+
+
+# --------------------------------------------------------------- TCMB
+P = "Para Politikası Kurulu (Kurul), politika faizi olan bir hafta vadeli repo ihale faiz oranının {} karar vermiştir. Kurul ayrıca, borç verme faiz oranını yüzde 41’den yüzde 40’a indirmiştir."
+
+
+def duyuru(txt, day="21 Ocak 2027", title="Faiz Oranlarına İlişkin Basın Duyurusu (2027-03)"):
+    return f"<html><head><title>TCMB - {title}</title></head><body><nav>5 Mart 2020</nav><p>Sayı: 2027-03</p><p>{day}</p><p>{P.format(txt)}</p></body></html>"
+
+
+def ppk(rows_):
+    return "<table>" + "".join(f'<tr><td><a href="/x/basin/{n[:4]}/duy{n}">{a}</a></td><td>{b}</td></tr>' if n else f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b, n in rows_) + "</table>"
+
+
+@pytest.fixture
+def tcmb(monkeypatch):
+    monkeypatch.setattr(A, "_tc", {"at": 0.0, "day": None, "meet": {2027: [(2027, *d) for d in A.PPK_2027]}, "rate": "", "skip": set()})
+    site = {"home": "", 2027: ppk([(f"{g} 2027", "28 Ocak 2027", None) for g in ("21 Ocak", "18 Mart", "22 Nisan", "10 Haziran")]),
+            2026: ppk([("22&nbsp;Ekim 2026", "30 Ekim 2026", "2026-45"), ("10 Aralık 2026", "17 Aralık 2026", "2026-53")]), "2026-53": duyuru("yüzde 36’da sabit tutulmasına", "10 Aralık 2026")}
+
+    def get(u, d=None):
+        if u == A.TCMB + "/":
+            return site["home"]
+        k = u.rsplit("/", 1)[1].removeprefix("duy")
+        return site.get(int(k) if k.isdigit() else k, "")
+    monkeypatch.setattr(A, "_get", get)
+    return site
+
+
+@pytest.mark.parametrize("txt,want", [("yüzde 36’da sabit tutulmasına", (36, 36, 0)), ("yüzde 38’den yüzde 37’ye indirilmesine", (38, 37, -1)), ("yüzde 42,5'ten yüzde 46'ya yükseltilmesine", (42.5, 46, 1)),
+                                      ("yüzde 39,5’ten yüzde 38’e indirilmesine", (39.5, 38, -1))])
+def test_tcmb_statement(txt, want):
+    r = A.parse_tcmb(duyuru(txt))
+    assert (r["old"], r["new"], r["way"]) == want
+
+
+def test_tcmb_text_that_does_not_fit_is_not_guessed():
+    for t in ("gözden geçirilmesine", "yüzde 36’dan yüzde 37’ye indirilmesine"):
+        assert A.parse_tcmb(duyuru(t)) is None
+    assert "%" not in A.tcmb_text({"page": duyuru("gözden geçirilmesine"), "link": "https://www.tcmb.gov.tr/a"})
+
+
+def test_tcmb_day_hour_and_decision(tg, tcmb, monkeypatch):
+    cal(monkeypatch, [])
+    t = datetime(2027, 1, 21, 11, 0, tzinfo=timezone.utc).timestamp()          # 14.00 Türkiye
+    A.tick(t - 40 * 3600); assert not tg and A._tc["rate"] == "36%" and A.src["tcmb"] == "ok"
+    A.tick(t - 20 * 3600); A.tick(t - 19 * 3600)
+    assert len(tg) == 1 and "20 saat sonra: TCMB faiz kararı" in tg[0] and "şu an %36" in tg[0] and "beklenti" not in tg[0]
+    A.tick(t - 3000); assert len(tg) == 2 and "bugün 14:00" in tg[1] and "Sonuç açıklanınca" in tg[1]
+    A.tick(t + 5); assert len(tg) == 2
+    tcmb["home"] = '<a href="/x/Basin/2027/DUY2027-04"></a><a href="/x/Basin/2027/DUY2027-03"></a>'
+    tcmb["2027-04"] = duyuru("yüzde 1’de sabit tutulmasına", title="Para Politikası Kurulu Toplantı Özeti (2027-04)")       # karar değil, özet
+    tcmb["2027-03"] = duyuru("yüzde 36’dan yüzde 34,5’e indirilmesine")
+    for k in (30, 60, 90, 5000):
+        A.tick(t + k)
+    assert len(tg) == 3 and "150 baz puan İNDİRDİ" in tg[2] and "Politika faizi: %34,5" in tg[2] and "Önceki: %36" in tg[2] and tg[2].endswith("Goril sinyali")
+
+
+def test_old_tcmb_decision_is_not_news_and_outage_does_not_stop_fed(tg, tcmb, monkeypatch):
+    cal(monkeypatch, [])
+    tcmb["home"] = '<a href="/x/Basin/2027/DUY2027-03"></a>'; tcmb["2027-03"] = duyuru("yüzde 36’da sabit tutulmasına")
+    A.tick(datetime(2027, 1, 22, 11, 0, tzinfo=timezone.utc).timestamp()); assert not tg
+    monkeypatch.setattr(A, "tcmb_latest", lambda now: 1 / 0)
+    A.tick(datetime(2027, 1, 23, 11, 0, tzinfo=timezone.utc).timestamp()); assert A.src["tcmb"] == "ZeroDivisionError" and A.src["fed"] == "ok"
+
+
+def test_next_meeting_is_always_listed(tcmb, monkeypatch):
+    now = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
+    cal(monkeypatch, [e("GDP q/q", now + 3600 * i, f="1%") for i in range(1, 9)])
+    g = A._next(now); assert len(g) == 7 and g[-1]["tcmb"] and g[-1]["title"] == "TCMB faiz kararı"

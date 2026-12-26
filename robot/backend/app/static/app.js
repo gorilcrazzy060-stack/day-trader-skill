@@ -2231,8 +2231,8 @@ async function tvSignal(host) {
 /* Fed ve önemli veriler: sıradakiler ekranda, zamanı gelince Telegram'da */
 async function tvEcon() {
   const h = $("#tv-eco"); let d; try { d = await api("/econ/alerts"); } catch { return; } if (!h || !h.isConnected) return;
-  const w = (t) => new Date(t * 1000).toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-  h.innerHTML = `<div class="card eco"><h3>Fed ve önemli veriler</h3>${d.events.length ? d.events.map((e) => `<div class="eco-r"><b>${e.flag} ${esc(e.title)}</b><small>${w(e.ts)}</small>${e.lines.map((l) => `<span>${esc(l)}</span>`).join("")}</div>`).join("") + `<button type="button" class="btn primary gi-b" id="eco-tg">Listeyi Telegram'a gönder</button>` : `<p class="muted">${d.error ? "Ekonomik takvim şu an alınamadı." : "Bu hafta kalan önemli veri yok. Yeni haftanın takvimi pazar günü gelir."}</p>`}<p class="muted">Veriden 1 saat önce kanala kendiliğinden haber gider. Fed faizi için bir gün önce de gider, karar açıklanınca sonucu yazılır.</p></div>`;
+  const w = (t) => new Date(t * 1000).toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  h.innerHTML = `<div class="card eco"><h3>Faiz kararları ve önemli veriler</h3>${d.events.length ? d.events.map((e) => `<div class="eco-r"><b>${e.flag} ${esc(e.title)}</b><small>${w(e.ts)}</small>${e.lines.filter((l) => l !== e.title).map((l) => `<span>${esc(l)}</span>`).join("")}</div>`).join("") + `<button type="button" class="btn primary gi-b" id="eco-tg">Listeyi Telegram'a gönder</button>` : `<p class="muted">${d.error ? "Ekonomik takvim şu an alınamadı." : "Bu hafta kalan önemli veri yok. Yeni haftanın takvimi pazar günü gelir."}</p>`}<p class="muted">Saatler Türkiye saatidir. Veriden 1 saat önce kanala kendiliğinden haber gider. Fed ve Türkiye Merkez Bankası faizi için bir gün önce de gider, karar açıklanınca sonucu yazılır.</p></div>`;
   if ($("#eco-tg")) $("#eco-tg").onclick = (e) => tgSend(e.currentTarget, {}, "econ");
 }
 async function pageTV() {

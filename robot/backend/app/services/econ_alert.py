@@ -1,6 +1,6 @@
 """Fed faizi ve önemli ekonomik veriler: Telegram'a önceden haber, açıklanınca sonuç.
 Saat, beklenti ve önceki değer ekonomik takvimden gelir; takvim açıklanan değeri vermez. Sonuç bu yüzden yalnız resmî kaynaktan okunur:
-faiz kararı federalreserve.gov, enflasyon ve istihdam ABD istatistik kurumu (BLS). Kaynağı okunamayan sonuç yazılmaz, tahmin edilmez."""
+Fed kararı federalreserve.gov, Türkiye kararı ve toplantı günleri tcmb.gov.tr, enflasyon ve istihdam ABD istatistik kurumu (BLS). Kaynağı okunamayan sonuç yazılmaz, tahmin edilmez."""
 from __future__ import annotations
 
 import html
@@ -21,6 +21,11 @@ FED = "https://www.federalreserve.gov"
 BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 BLS_TRIES = (20, 60, 120, 240, 420, 720, 1200, 1800, 2500)   # BLS günde 25 istek verir: açıklamadan sonraki saniyeler
 FLAG = {"USD": "🇺🇸", "EUR": "🇪🇺", "GBP": "🇬🇧", "JPY": "🇯🇵", "TRY": "🇹🇷"}
+TCMB = "https://www.tcmb.gov.tr"
+PPK = TCMB + "/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/PPK/"
+DUY = TCMB + "/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/basin/{}/duy{}"
+AYLAR = ("ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık")
+PPK_2027 = ((1, 21), (3, 18), (4, 22), (6, 10), (7, 22), (9, 16), (10, 21), (12, 16))     # resmî takvim; karar saat 14.00'te yayımlanır
 FED_NAMES = ("federal funds rate", "fomc statement")
 NAMES = [("federal funds rate", "Fed faiz kararı"), ("fomc statement", "Fed karar metni"), ("fomc economic projections", "Fed ekonomik tahminleri"), ("fomc meeting minutes", "Fed toplantı tutanakları"),
          ("fed chair", "Fed başkanı konuşuyor"), ("core cpi m/m", "Çekirdek enflasyon (aylık)"), ("core cpi y/y", "Çekirdek enflasyon (yıllık)"), ("cpi m/m", "Enflasyon (aylık)"), ("cpi y/y", "Enflasyon (yıllık)"),
@@ -36,6 +41,8 @@ SERIES = {"cpi m/m": ("CUSR0000SA0", "mm", 1), "core cpi m/m": ("CUSR0000SA0L1E"
 _FRAC = r"(\d+(?:\.\d+)?(?:-\d/\d)?|\d/\d)"
 _tries: dict[str, int] = {}
 _fed_at = 0.0
+_tc = {"at": 0.0, "day": None, "meet": {2027: [(2027, *d) for d in PPK_2027]}, "rate": "", "skip": set()}
+src: dict[str, str] = {}                       # kaynakların son durumu (sağlık sayfasında görünür)
 _th: threading.Thread | None = None
 
 
@@ -74,8 +81,9 @@ def groups(rows: list[dict]) -> list[dict]:
         g["items"] = num or g["items"][:1]            # sayısı olmayan karar metni, sayının yanında ayrıca yazılmaz
         g["fed"] = any(is_fed(e) for e in g["items"])
         g["items"].sort(key=lambda e: not is_fed(e))
+        g["tcmb"] = any(e.get("tcmb") for e in g["items"])
         g["title"] = name(g["items"][0]["title"])
-        g["result"] = g["fed"] or any(_series(e) for e in g["items"])
+        g["result"] = g["fed"] or g["tcmb"] or any(_series(e) for e in g["items"])
     return sorted(out.values(), key=lambda g: g["ts"])
 
 
@@ -103,13 +111,13 @@ def when(ts: float, now: float) -> str:
 
 
 def _line(e: dict) -> str:
-    return f"• {name(e['title'])}" + (f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
+    return f"• {name(e['title'])}" + (f": şu an {val(e['previous'])}" if e.get("tcmb") and e["previous"] else f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
 
 
 def pre_text(g: dict, now: float) -> str:
     left = max(1, round((g["ts"] - now) / 60))
     head = f"{left} dakika sonra" if left < 90 else f"{round(left / 60)} saat sonra"
-    out = [f"{'🏦' if g['fed'] else '⏰'} {head}: {g['title']}", f"{FLAG[g['country']]} {g['ctry']}, {when(g['ts'], now)}", "", *map(_line, g["items"][:5])]
+    out = [f"{'🏦' if g['fed'] or g['tcmb'] else '⏰'} {head}: {g['title']}", f"{FLAG[g['country']]} {g['ctry']}, {when(g['ts'], now)}", "", *map(_line, g["items"][:5])]
     a = ev.analyze(g["items"][0])
     if a.get("if_above"):
         out += ["", a["if_above"], a["if_below"]]
@@ -179,6 +187,105 @@ def fed_text(d: dict, e: dict | None) -> str:
     return "\n".join([*out, "", "Kaynak: Fed", "", SIGN])
 
 
+# ------------------------------------------------------------------ TCMB kararı
+def _tz():
+    from zoneinfo import ZoneInfo
+    return ZoneInfo("Europe/Istanbul")
+
+
+def _text(page: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page)))
+
+
+def _gun(t: str) -> tuple[int, int, int] | None:
+    """'10 Aralık 2026' → (2026, 12, 10)"""
+    m = re.search(r"(\d{1,2}) (" + "|".join(AYLAR) + r") (20\d\d)", t.replace("İ", "i").lower())
+    return m and (int(m.group(3)), AYLAR.index(m.group(2)) + 1, int(m.group(1)))
+
+
+def ppk_rows(page: str) -> list[tuple[tuple, str | None]]:
+    """Yıllık karar sayfası: [(gün, duyuru no ya da None)]. İlk sütun karar, ikinci sütun toplantı özetidir."""
+    out = []
+    for row in re.findall(r"<tr.*?</tr>", page, re.S | re.I):
+        td = (re.findall(r"<td.*?</td>", row, re.S | re.I) or [""])[0]
+        d, k = _gun(_text(td)), re.search(r"duy(20\d\d-\d+)", td, re.I)
+        if d:
+            out.append((d, k and k.group(1)))
+    return out
+
+
+def _duy(no: str) -> str:
+    return DUY.format(no[:4], no)
+
+
+def parse_tcmb(page: str) -> dict | None:
+    """Karar metninden yeni ve eski politika faizi. Beklenen kalıpta değilse None: sayı uydurulmaz."""
+    m = re.search(r"bir hafta vadeli repo ihale faiz oranının yüzde (\d+(?:,\d+)?)\W?\s?\w+ (?:yüzde (\d+(?:,\d+)?)\W?\s?\w+ )?(sabit|indir|yüksel|artır)", _text(page))
+    if not m:
+        return None
+    a, b = (float(x.replace(",", ".")) if x else None for x in m.group(1, 2))
+    way = {"sabit": 0, "indir": -1}.get(m.group(3), 1)
+    if (b is None) != (way == 0) or b is not None and (b - a) * way <= 0:
+        return None
+    return {"old": a, "new": a if b is None else b, "way": way}
+
+
+def tcmb_events(now: float) -> list[dict]:
+    """Sıradaki Kurul toplantısı (ve az önce yapılmış olan). Beklenti yazılmaz: resmî bir beklenti kaynağı yok."""
+    ts = sorted(datetime(*d, 14, tzinfo=_tz()).timestamp() for ds in _tc["meet"].values() for d in ds)
+    past, nxt = [t for t in ts if 0 <= now - t < 4 * 3600], [t for t in ts if t > now][:1]
+    return [{"ts": t, "title": "One-Week Repo Rate", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": _tc["rate"], "actual": "", "tcmb": True} for t in past + nxt]
+
+
+def rows(now: float) -> list[dict]:
+    return [e for e in ev.events()["events"] if e["country"] != "TRY" or ev.category(e["title"])[0] != "rate"] + tcmb_events(now)
+
+
+def tcmb_refresh(now: float) -> None:
+    """Günde bir: toplantı günleri ve yürürlükteki faiz resmî sayfadan okunur."""
+    d = datetime.fromtimestamp(now, _tz())
+    if _tc["day"] == d.date():
+        return
+    last = []
+    for y in (d.year, d.year - 1):
+        got = ppk_rows(_get(f"{PPK}{y}"))
+        if y == d.year and len(got) >= 4:
+            _tc["meet"][y] = [g[0] for g in got]
+        last += [g for g in got if g[1] and g[0] <= (d.year, d.month, d.day)]
+    r = parse_tcmb(_get(_duy(max(last)[1]))) if last else None
+    if r:
+        _tc["rate"] = f"{r['new']:g}%"
+        _tc["day"] = d.date()
+
+
+def tcmb_latest(now: float) -> dict | None:
+    """Bugün yayımlanan faiz kararı: {link, page}. Ara toplantı kararı da buradan yakalanır."""
+    d = datetime.fromtimestamp(now, _tz())
+    pages = _get(TCMB + "/") + _get(f"{PPK}{d.year}")
+    nos = {n for n in re.findall(r"duy(20\d\d-\d+)", pages, re.I) if n.startswith(f"{d.year}-")} - _tc["skip"]
+    for no in sorted(nos, key=lambda n: -int(n[5:]))[:4]:
+        page = _get(_duy(no))
+        t = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
+        if not t:
+            continue
+        body = _text(page)
+        if re.search(r"Faiz Oranlarına İlişkin|Toplantı Kararı", _text(t.group(1))) and _gun(body[max(0, body.find("Sayı:")):]) == (d.year, d.month, d.day):
+            return {"link": _duy(no), "page": page}
+        _tc["skip"].add(no)
+    return None
+
+
+def tcmb_text(d: dict) -> str:
+    r = parse_tcmb(d["page"])
+    if not r:
+        return "\n".join(["🏦 Merkez Bankası faiz kararını açıkladı", "", "Karar metni: " + d["link"], "", SIGN])
+    bp = round(abs(r["new"] - r["old"]) * 100)
+    head = {1: f"{bp} baz puan ARTIRDI", -1: f"{bp} baz puan İNDİRDİ", 0: "DEĞİŞTİRMEDİ"}[r["way"]]
+    p = lambda v: "%" + f"{v:g}".replace(".", ",")  # noqa: E731
+    out = ["🏦 Merkez Bankası faizi " + head, "🇹🇷 Türkiye", "", f"Politika faizi: {p(r['new'])}"] + ([f"Önceki: {p(r['old'])}"] if bp else [])
+    return "\n".join([*out, "", "Kaynak: TCMB", "", SIGN])
+
+
 # ------------------------------------------------------------------ BLS verileri
 def _month(ts: float, lag: int) -> tuple[str, str]:
     from zoneinfo import ZoneInfo
@@ -232,18 +339,50 @@ def _send(key: str, text: str, now: float) -> bool:
     return True
 
 
+def _near(gs: list[dict], k: str, now: float) -> bool:
+    return any(g[k] and -60 <= now - g["ts"] <= RESULT_WAIT for g in gs)
+
+
+def _fed(gs: list[dict], now: float) -> list[str]:
+    global _fed_at
+    if now - _fed_at < (18 if _near(gs, "fed", now) else 600):      # takvim alınamasa da karar 10 dakikada bir yoklanır
+        return []
+    _fed_at = now
+    d = fed_latest(now)
+    src["fed"] = "ok"
+    if not d or d["link"] in _sent():
+        return []
+    e = next((e for g in gs if g["fed"] and abs(now - g["ts"]) < 4 * 3600 for e in g["items"] if "federal funds rate" in e["title"].lower()), None)
+    return [d["link"]] if _send(d["link"], fed_text(d, e), now) else []
+
+
+def _tcmb(gs: list[dict], now: float) -> list[str]:
+    if now - _tc["at"] < (18 if _near(gs, "tcmb", now) else 1800):
+        return []
+    _tc["at"] = now
+    d = tcmb_latest(now)
+    if d and d["link"] not in _sent():
+        if not _send(d["link"], tcmb_text(d), now):
+            _tc["at"] = now - 1740                       # Telegram yanıt vermedi: bir dakika sonra yeniden
+            return []
+        _tc["day"] = None
+        return [d["link"]]
+    tcmb_refresh(now)
+    src["tcmb"] = "ok" if _tc["day"] else "okunamadı"
+    return []
+
+
 def tick(now: float | None = None) -> list[str]:
     """Zamanı gelen mesajları yollar; giden mesajların anahtarlarını döndürür."""
-    global _fed_at
     now, out, done = now or time.time(), [], _sent()
-    gs = groups(ev.events()["events"])
+    gs = groups(rows(now))
     for g in gs:
         k, left = g["key"], g["ts"] - now
         if 120 < left <= LEAD and k + ":once" not in done:
             out += [k + ":once"] if _send(k + ":once", pre_text(g, now), now) else []
-        elif g["fed"] and 2 * LEAD < left <= DAY and k + ":gun" not in done:
+        elif (g["fed"] or g["tcmb"]) and 2 * LEAD < left <= DAY and k + ":gun" not in done:
             out += [k + ":gun"] if _send(k + ":gun", pre_text(g, now), now) else []
-        elif 0 <= -left <= RESULT_WAIT and not g["fed"] and g["result"] and k + ":sonuc" not in done:
+        elif 0 <= -left <= RESULT_WAIT and not g["fed"] and not g["tcmb"] and g["result"] and k + ":sonuc" not in done:
             i = _tries.get(k, 0)
             if i < len(BLS_TRIES) and -left >= BLS_TRIES[i]:
                 _tries[k] = i + 1
@@ -254,13 +393,11 @@ def tick(now: float | None = None) -> list[str]:
                 if got and (len(got) == sum(bool(_series(e)) for e in g["items"]) or i + 1 >= len(BLS_TRIES) - 2):
                     if _send(k + ":sonuc", result_text(g, got), now):
                         out.append(k + ":sonuc")
-    near = next((g for g in gs if g["fed"] and -60 <= now - g["ts"] <= RESULT_WAIT), None)
-    if now - _fed_at >= (18 if near else 600):         # takvim alınamasa da karar 10 dakikada bir yoklanır
-        _fed_at = now
-        d = fed_latest(now)
-        if d and d["link"] not in _sent():
-            e = next((e for g in gs if g["fed"] and abs(now - g["ts"]) < 4 * 3600 for e in g["items"] if "federal funds rate" in e["title"].lower()), None)
-            out += [d["link"]] if _send(d["link"], fed_text(d, e), now) else []
+    for k, job in (("fed", _fed), ("tcmb", _tcmb)):       # biri kapalıysa öteki yine çalışır
+        try:
+            out += job(gs, now)
+        except Exception as e:  # noqa: BLE001
+            src[k] = type(e).__name__
     return out
 
 
@@ -289,9 +426,16 @@ def start() -> None:
 
 
 # ------------------------------------------------------------------ ekran ve düğme
+def _next(now: float, limit: int = 6) -> list[dict]:
+    """Sıradakiler; TCMB toplantısı uzakta olsa da listenin sonunda görünür."""
+    gs = [g for g in groups(rows(now)) if g["ts"] > now]
+    return gs[:limit] + [g for g in gs[limit:] if g["tcmb"]]
+
+
 def upcoming(limit: int = 6) -> dict:
     now, d = time.time(), ev.events()
-    return {"events": [{"title": g["title"], "ctry": g["ctry"], "flag": FLAG[g["country"]], "ts": g["ts"], "fed": g["fed"], "lines": [_line(e)[2:] for e in g["items"][:3]]} for g in groups(d["events"]) if g["ts"] > now][:limit],
+    gs = _next(now, limit)
+    return {"events": [{"title": g["title"], "ctry": g["ctry"], "flag": FLAG[g["country"]], "ts": g["ts"], "fed": g["fed"] or g["tcmb"], "lines": [_line(e)[2:] for e in g["items"][:3]]} for g in gs],
             "error": bool(d["error"]) and not d["events"]}
 
 
@@ -299,7 +443,7 @@ def send_list() -> dict:
     from app.services import market_card as mc, notifier, telegram_link as tl
     mc.ready()
     now = time.time()
-    gs = [g for g in groups(ev.events()["events"]) if g["ts"] > now][:6]
+    gs = _next(now)
     if not gs:
         raise tl.TgError("Bu hafta kalan önemli veri yok")
     out = ["📅 Sıradaki önemli veriler"]
