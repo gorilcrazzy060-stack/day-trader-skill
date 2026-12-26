@@ -54,7 +54,7 @@ const cap = (r, l) => new T.CapsuleGeometry(r, l, 8, 18);
 const sph = (r, s = 24) => new T.SphereGeometry(r, s, Math.round(s * 0.7));
 
 export class Sahne {
-  constructor(agents, teams, hooks) {
+  constructor(agents, teams, hooks, back = []) {
     this.hooks = hooks; this.teams = Object.fromEntries(teams.map((t) => [t.id, t])); this.clock = 0; this.last = 0; this.units = []; this.fly = []; this.sel = null; this.active = null; this.cam = null; this.follow = true;
     const R = (this.r = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
     R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false;
@@ -65,7 +65,7 @@ export class Sahne {
     this.ctl = new T.OrbitControls(this.camera, this.el); Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.08, minDistance: 0.7, maxDistance: 27, maxPolarAngle: 1.5, minPolarAngle: 0.2, enablePan: true, zoomSpeed: 0.8 });
     this.ctl.addEventListener("start", () => { this.cam = null; hooks.onManual?.(); });
     this.mats(); this.room(); this.lights(); this.templates();
-    agents.forEach((a, i) => this.units.push(this.unit(a, i)));
+    agents.forEach((a, i) => this.units.push(this.unit(a, i))); if (back.length) this.buildBack(back);
     this.paper = this.makePaper(); this.home(true); this.pointer();
     this.comp = new T.EffectComposer(R, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
     this.comp.addPass(new T.RenderPass(this.scene, this.camera)); this.bloom = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.3, 0.45, 1.3); this.comp.addPass(this.bloom); this.comp.addPass(new T.OutputPass());
@@ -89,17 +89,15 @@ export class Sahne {
     const W = 21, D = 16, H = 4.3;
     add(new T.PlaneGeometry(W, D), new T.MeshPhysicalMaterial({ map: tex(woodFloor(), 5, 3.8), roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.28 }), 0, 0, 0, -Math.PI / 2);
     const wall = new T.MeshStandardMaterial({ color: "#272620", roughness: 0.92 });
-    add(new T.PlaneGeometry(W, H), wall, 0, H / 2, -D / 2); add(new T.PlaneGeometry(W, D), new T.MeshStandardMaterial({ color: "#1a1915", roughness: 1 }), 0, H, 0, Math.PI / 2);
-    // ahşap lata duvar
-    const slat = new T.InstancedMesh(box(0.05, 3.7, 0.05, 0.006), m.wood, 92); slat.receiveShadow = true; let i = 0;
-    for (const sd of [-1, 1]) for (let k = 0; k < 46; k++) slat.setMatrixAt(i++, M4(sd * (4.55 + k * 0.12), 1.95, -D / 2 + 0.05)); s.add(slat);
+    add(new T.PlaneGeometry(8.6, H), wall, 0, H / 2, -D / 2); for (const sd of [-1, 1]) add(new T.PlaneGeometry(6.2, 1.02), wall, sd * 7.4, H - 0.51, -D / 2);      // ekran duvarı; iki yanı cam, arkası arka ofis
+    add(new T.PlaneGeometry(W, D), new T.MeshStandardMaterial({ color: "#1a1915", roughness: 1 }), 0, H, 0, Math.PI / 2);
     // duvar ekranı
     this.wallCv = document.createElement("canvas"); this.wallCv.width = 1792; this.wallCv.height = 704; this.wallTx = tex(this.wallCv);
     add(box(7.86, 3.14, 0.1, 0.03), m.plastic, 0, 2.18, -D / 2 + 0.08); this.wallMesh = add(new T.PlaneGeometry(7.66, 3.01), new T.MeshBasicMaterial({ map: this.wallTx, toneMapped: false }), 0, 2.18, -D / 2 + 0.135);
     // LED şerit + saatler
     const led = new T.MeshStandardMaterial({ color: "#000", emissive: "#e8953a", emissiveIntensity: 1.5 }); add(new T.BoxGeometry(W, 0.02, 0.02), led, 0, 3.92, -D / 2 + 0.06); add(new T.BoxGeometry(W, 0.015, 0.02), led, 0, 0.06, -D / 2 + 0.03);
     this.clkCv = document.createElement("canvas"); this.clkCv.width = 1024; this.clkCv.height = 200; this.clkTx = tex(this.clkCv);
-    for (const sd of [-1, 1]) { const t = this.clkTx.clone(); t.repeat.set(0.5, 1); t.offset.x = sd < 0 ? 0 : 0.5; (this.clks = this.clks || []).push(t); add(box(2.72, 1.1, 0.06, 0.03), m.plastic, sd * 6.6, 2.6, -D / 2 + 0.12); add(new T.PlaneGeometry(2.62, 1.02), new T.MeshBasicMaterial({ map: t, toneMapped: false }), sd * 6.6, 2.6, -D / 2 + 0.156); }
+    for (const sd of [-1, 1]) { const t = this.clkTx.clone(); t.repeat.set(0.5, 1); t.offset.x = sd < 0 ? 0 : 0.5; (this.clks = this.clks || []).push(t); add(box(2.02, 0.8, 0.06, 0.03), m.plastic, sd * 7.4, 3.78, -D / 2 + 0.12); add(new T.PlaneGeometry(1.94, 0.74), new T.MeshBasicMaterial({ map: t, toneMapped: false }), sd * 7.4, 3.78, -D / 2 + 0.156); }
     // pencereler ve şehir
     const city = tex(skyline(new Date().getHours())), cm = new T.MeshBasicMaterial({ map: city, fog: false }), frame = m.metal;
     const glass = new T.MeshPhysicalMaterial({ color: "#9fc3e6", transparent: true, opacity: 0.08, roughness: 0.25, metalness: 0 });
@@ -117,10 +115,10 @@ export class Sahne {
     // bitkiler
     const pk = new Kit(); pk.add(m.pot, new T.LatheGeometry([[0, 0], [0.17, 0], [0.23, 0.42], [0.2, 0.42], [0.19, 0.36], [0, 0.36]].map((p) => new T.Vector2(...p)), 32)).add(m.soil, new T.CircleGeometry(0.19, 24), M4(0, 0.37, 0, -Math.PI / 2));
     for (let k = 0; k < 26; k++) { const a = k * 2.4, up = 0.55 + rnd() * 0.75, out = 0.22 + rnd() * 0.36, g = new T.PlaneGeometry(0.15, 0.46, 2, 6), p = g.attributes.position; for (let q = 0; q < p.count; q++) { const v = p.getY(q) / 0.46 + 0.5; p.setX(q, p.getX(q) * Math.sin(Math.PI * Math.min(0.97, v + 0.06))); p.setZ(q, -v * v * 0.16 + Math.abs(p.getX(q)) * 0.4); } g.computeVertexNormals(); pk.add(m.leaf, g, M4(Math.sin(a) * out, 0.35 + up * 0.8, Math.cos(a) * out, 0.75, a, 0)); pk.add(m.leaf, cyl(0.006, 0.009, up, 5), M4(Math.sin(a) * out * 0.45, 0.35 + up * 0.36, Math.cos(a) * out * 0.45, 0.5 * Math.cos(a), 0, -0.5 * Math.sin(a))); }
-    const pg = pk.geos(); for (const [x, z, sc] of [[-9.6, -7.2, 1.15], [9.6, -7.2, 1.15], [-9.7, 6.4, 1], [9.7, 6.4, 1], [-4.25, -7.35, 0.85], [4.25, -7.35, 0.85]]) { const g = inst(pg); g.position.set(x, 0, z); g.scale.setScalar(sc); g.rotation.y = x; s.add(g); }
+    const pg = pk.geos(); for (const [x, z, sc] of [[-9.7, 6.4, 1], [9.7, 6.4, 1], [-4.25, -7.35, 0.85], [4.25, -7.35, 0.85], [-9.9, -12.6, 1], [9.9, -12.6, 1]]) { const g = inst(pg); g.position.set(x, 0, z); g.scale.setScalar(sc); g.rotation.y = x; s.add(g); }
     // sunucu dolabı
     this.rackLeds = []; const rk = new Kit().add(m.plastic, box(0.8, 2, 0.8, 0.02), M4(0, 1, 0)); for (let k = 0; k < 14; k++) rk.add(m.metal, box(0.7, 0.1, 0.02, 0.006), M4(0, 0.2 + k * 0.128, 0.405)); const rg = rk.geos();
-    for (const x of [-8.2, -7.35]) { const g = inst(rg); g.position.set(x, 0, -7.25); s.add(g); for (let k = 0; k < 14; k++) { const l = new T.Mesh(new T.BoxGeometry(0.05, 0.012, 0.004), new T.MeshBasicMaterial({ color: k % 5 ? "#22c55e" : "#38bdf8" })); l.position.set(x + 0.24, 0.2 + k * 0.128, -6.83); s.add(l); this.rackLeds.push(l); } }
+    for (const x of [-0.45, 0.45]) { const g = inst(rg); g.position.set(x, 0, -12.6); s.add(g); for (let k = 0; k < 14; k++) { const l = new T.Mesh(new T.BoxGeometry(0.05, 0.012, 0.004), new T.MeshBasicMaterial({ color: k % 5 ? "#22c55e" : "#38bdf8" })); l.position.set(x + 0.24, 0.2 + k * 0.128, -12.18); s.add(l); this.rackLeds.push(l); } }
   }
   lights() {
     const s = this.scene; s.add(new T.HemisphereLight("#eeeae0", "#2a2018", 0.35));
@@ -200,6 +198,45 @@ export class Sahne {
     U.lab = document.createElement("button"); U.lab.type = "button"; U.lab.className = "m3-lab"; U.lab.style.setProperty("--tc", team.color); U.lab.innerHTML = `<b></b><span></span>`; U.lab.firstChild.textContent = a.name; U.lab.onclick = () => this.hooks.onPick?.(a.id);
     this.scene.add(g); return U;
   }
+  /* ---------- arka ofis: camın arkasında yardımcı ekipler. 16 çalışan tek çizimle çoğaltılır; telefonu yormaz ---------- */
+  buildBack(teams) {
+    const s = this.scene, m = this.m, W = 21, Z0 = -8, B = 5.4, H = 4.3, zc = Z0 - B / 2, add = (g, mat, x, y, z, rx = 0, ry = 0) => { const k = new T.Mesh(g, mat); k.position.set(x, y, z); k.rotation.set(rx, ry, 0); s.add(k); return k; };
+    const wall = new T.MeshStandardMaterial({ color: "#4a4539", roughness: 0.95 }), rug = new T.MeshStandardMaterial({ color: "#3a3d3a", roughness: 1, bumpMap: tex(fabric(), 12, 4, false), bumpScale: 0.5 });
+    add(new T.PlaneGeometry(W, B), rug, 0, 0, zc, -Math.PI / 2); add(new T.PlaneGeometry(W, B), new T.MeshStandardMaterial({ color: "#1f1e19", roughness: 1 }), 0, H, zc, Math.PI / 2); add(new T.PlaneGeometry(W, H), wall, 0, H / 2, Z0 - B);
+    for (const sd of [-1, 1]) add(new T.PlaneGeometry(B, H), wall, sd * W / 2, H / 2, zc, 0, -sd * Math.PI / 2);
+    // cam bölme: çerçeve ve tek saydam yüzey
+    const gl = new T.MeshPhysicalMaterial({ color: "#bcd6e8", transparent: true, opacity: 0.07, roughness: 0.12, metalness: 0, depthWrite: false });
+    for (const sd of [-1, 1]) { add(new T.PlaneGeometry(6.2, 3.2), gl, sd * 7.4, 1.68, Z0 + 0.02); add(new T.BoxGeometry(6.2, 0.08, 0.1), m.metal, sd * 7.4, 0.04, Z0); add(new T.BoxGeometry(6.2, 0.07, 0.1), m.metal, sd * 7.4, 3.28, Z0); for (const x of [4.33, 7.4, 10.44]) add(new T.BoxGeometry(0.07, 3.28, 0.1), m.metal, sd * x, 1.64, Z0); }
+    // çalışan: sade gövde, masa ve ekran; başlar ayrı ki kıpırdasın
+    const lo = new T.MeshStandardMaterial({ color: "#5b4632", roughness: 0.6 }), tint = new T.MeshStandardMaterial({ color: "#ffffff", roughness: 0.75 }), hood = new T.MeshStandardMaterial({ color: "#1b1b1d", roughness: 0.95 }), b3 = (w, h, d) => new T.BoxGeometry(w, h, d), sp = (r) => new T.SphereGeometry(r, 14, 10), cp = (r, l) => new T.CapsuleGeometry(r, l, 3, 9);
+    const k = new Kit(); k.add(lo, b3(1.34, 0.035, 0.72), M4(0, 0.73, 0)); for (const x of [-0.6, 0.6]) k.add(m.metal, b3(0.05, 0.71, 0.6), M4(x, 0.355, 0));
+    k.add(m.plastic, b3(0.66, 0.4, 0.025), M4(0, 1.04, -0.18)).add(m.metal, b3(0.05, 0.16, 0.05), M4(0, 0.82, -0.2)).add(m.metal, b3(0.24, 0.012, 0.16), M4(0, 0.755, -0.19)).add(m.plastic, b3(0.42, 0.018, 0.14), M4(0, 0.757, 0.13));
+    k.add(m.mug, new T.CylinderGeometry(0.036, 0.032, 0.09, 12), M4(0.45, 0.79, 0.12)).add(m.paper, b3(0.21, 0.014, 0.28), M4(-0.46, 0.755, 0.08, 0, 0.2));
+    k.add(m.fabric, b3(0.48, 0.07, 0.46), M4(0, 0.455, 0.6)).add(m.fabric, b3(0.44, 0.5, 0.05), M4(0, 0.82, 0.86, 0.1)).add(m.metal, new T.CylinderGeometry(0.03, 0.03, 0.4, 8), M4(0, 0.24, 0.6)).add(m.metal, new T.CylinderGeometry(0.24, 0.26, 0.04, 10), M4(0, 0.04, 0.6));
+    k.add(hood, new T.LatheGeometry([[0, 0.48], [0.17, 0.5], [0.18, 0.72], [0.2, 0.92], [0.17, 1.02], [0.08, 1.09], [0, 1.1]].map((p) => new T.Vector2(...p)), 16), M4(0, 0, 0.58, 0, 0, 0, 1.12, 1, 0.84)).add(tint, new T.TorusGeometry(0.1, 0.03, 8, 18), M4(0, 1.065, 0.58, Math.PI / 2 + 0.3)).add(tint, b3(0.24, 0.05, 0.012), M4(0, 0.86, 0.755));
+    for (const x of [-1, 1]) { const ux = x * 0.235; k.add(hood, cp(0.082, 0.26), M4(x * 0.11, 0.52, 0.37, Math.PI / 2)).add(hood, cp(0.062, 0.24), M4(x * 0.12, 0.29, 0.17)).add(m.sole, b3(0.1, 0.05, 0.22), M4(x * 0.12, 0.05, 0.12)).add(hood, cp(0.056, 0.17), M4(ux, 0.87, 0.5, 0.65)).add(hood, cp(0.047, 0.17), M4(x * 0.19, 0.78, 0.31, Math.PI / 2 - 0.12, 0, x * 0.25)).add(m.hand, sp(0.043), M4(x * 0.14, 0.785, 0.17, 0, 0, 0, 1, 0.7, 1.3)); }
+    const hd = new Kit(); hd.add(m.fur, sp(0.115), M4(0, 0.13, 0.012, 0, 0, 0, 0.95, 1.05, 1.05)).add(m.fur, sp(0.07), M4(0, 0.215, 0.03, 0.2, 0, 0, 0.9, 0.6, 1.1)).add(m.skin, sp(0.09), M4(0, 0.115, -0.038, 0, 0, 0, 0.9, 0.82, 0.9)).add(m.skin, sp(0.062), M4(0, 0.063, -0.098, 0, 0, 0, 1.1, 0.8, 0.94)).add(m.brow, cp(0.017, 0.07), M4(0, 0.156, -0.103, 0, 0, Math.PI / 2)).add(tint, new T.TorusGeometry(0.128, 0.011, 6, 18, Math.PI), M4(0, 0.13, 0.014));
+    for (const x of [-1, 1]) hd.add(m.dark, sp(0.015), M4(x * 0.036, 0.127, -0.108)).add(m.skin, sp(0.034), M4(x * 0.12, 0.13, 0.012, 0, 0, 0, 0.35, 1.1, 0.85)).add(tint, new T.CylinderGeometry(0.036, 0.036, 0.03, 12), M4(x * 0.132, 0.125, 0.012, 0, 0, Math.PI / 2));
+    const seats = [], n = teams.length * 4, grp = (geos) => geos.map(([mat, g]) => { const q = new T.InstancedMesh(g, mat, n); q.frustumCulled = false; s.add(q); return q; }), body = grp(k.geos()), head = grp(hd.geos());
+    this.team = teams.map((t, i) => {
+      const cx = [-8.95, -5.95, 5.95, 8.95][i], cz = -10.75, col = new T.Color(t.color), scr = canvas(320, 200, () => {}), stx = new T.CanvasTexture(scr); stx.colorSpace = T.SRGBColorSpace; const sm = new T.MeshBasicMaterial({ map: stx, toneMapped: false }), pl = [];
+      for (let q = 0; q < 4; q++) { const bk = q > 1, mt = M4(cx + (q % 2 ? 0.68 : -0.68), 0, cz + (bk ? -0.38 : 0.38), 0, bk ? Math.PI : 0), id = i * 4 + q; seats.push({ mt, ph: id * 1.7 }); body.forEach((b) => { b.setMatrixAt(id, mt); if (b.material === tint) b.setColorAt(id, col); }); head.forEach((b) => b.material === tint && b.setColorAt(id, col)); const g = new T.PlaneGeometry(0.62, 0.36); g.applyMatrix4(M4(0, 1.04, -0.166)); g.applyMatrix4(mt); pl.push(g); }
+      s.add(new T.Mesh(T.mergeGeometries(pl), sm));
+      const sg = canvas(768, 256, () => {}), gtx = tex(sg), led = new T.MeshStandardMaterial({ color: "#000", emissive: t.color, emissiveIntensity: 1.2 }); add(new T.BoxGeometry(2.5, 0.86, 0.05), m.plastic, cx, 2.55, Z0 - B + 0.04); add(new T.PlaneGeometry(2.43, 0.81), new T.MeshBasicMaterial({ map: gtx, toneMapped: false }), cx, 2.55, Z0 - B + 0.07); add(new T.BoxGeometry(2.5, 0.025, 0.03), led, cx, 2.09, Z0 - B + 0.05); add(new T.BoxGeometry(2.3, 0.02, 1), new T.MeshStandardMaterial({ color: "#000", emissive: "#fff1dc", emissiveIntensity: 1.1 }), cx, H - 0.02, cz);
+      const hit = new T.Mesh(b3(2.8, 3, 3.6), sm); hit.position.set(cx, 1.5, cz); hit.visible = false; hit.userData.u = { a: { id: t.id } }; s.add(hit); hit.updateMatrixWorld();
+      const U = { a: t, back: true, to: { x: cx, z: cz, r: 0 }, scr, stx, sg, gtx, led, hit, lab: document.createElement("button") }; U.lab.type = "button"; U.lab.className = "m3-lab bk"; U.lab.style.setProperty("--tc", t.color); U.lab.innerHTML = "<b></b><span></span>"; U.lab.firstChild.textContent = t.name; U.lab.onclick = () => this.hooks.onPick?.(t.id); return U;
+    });
+    const im = head[0].instanceMatrix; head.forEach((h) => (h.instanceMatrix = im)); this.staff = { seats, im, o: new T.Matrix4() }; this.nod(0); this.team.forEach((u) => this.backSay(u.a.id, "idle", ""));
+  }
+  nod(t) {      // başlar yavaşça ekrana, yandakine ve klavyeye bakar
+    const { seats, im, o } = this.staff, tr = (this.nt = this.nt || new T.Matrix4()); seats.forEach((q, i) => { const y = Math.max(-0.7, Math.min(0.7, Math.sin(t * 0.37 + q.ph) * 1.6 * (Math.sin(t * 0.13 + q.ph * 2) > 0.45 ? 1 : 0.12))), x = -0.04 + Math.sin(t * 0.61 + q.ph) * 0.08; o.multiplyMatrices(q.mt, tr.makeRotationFromEuler(this.ne = (this.ne || new T.Euler()).set(x, y, 0)).setPosition(0, 1.06, 0.555)); o.toArray(im.array, i * 16); }); im.needsUpdate = true;
+  }
+  backBy(id) { return this.team?.find((u) => u.a.id === id); }
+  backSay(id, st, txt) {      // ekip tabelası, masalardaki ekranlar ve etiket
+    const u = this.backBy(id); if (!u) return; const c = STATUS[st] || STATUS.idle, x = u.sg.getContext("2d"); u.led.emissive.set(st === "idle" ? u.a.color : c); u.lab.dataset.st = st; u.lab.lastChild.textContent = txt || "";
+    x.fillStyle = "#12110c"; x.fillRect(0, 0, 768, 256); x.fillStyle = u.a.color; x.fillRect(0, 0, 14, 256); x.fillStyle = "#f4f2eb"; x.font = "900 84px 'Big Shoulders',system-ui,sans-serif"; x.fillText(u.a.name, 44, 96, 540); x.textAlign = "right"; x.fillStyle = u.a.color; x.fillText(String(u.a.count), 740, 96); x.textAlign = "left"; x.fillStyle = st === "idle" ? "#bdb8ab" : c; x.font = "600 36px system-ui,sans-serif"; const ws = (txt || u.a.role).split(" "); let l = "", y = 160, n = 0; for (const w of ws) { if (x.measureText(l + w).width > 690) { x.fillText(l, 44, y); y += 46; l = ""; if (++n > 1) break; } l += w + " "; } if (n < 2) x.fillText(l, 44, y); u.gtx.needsUpdate = true;
+    const z = u.scr.getContext("2d"), s0 = id.length * 7 + (txt || "").length; z.fillStyle = "#0e1210"; z.fillRect(0, 0, 320, 200); z.strokeStyle = "#26302c"; for (let g = 1; g < 5; g++) { z.beginPath(); z.moveTo(0, g * 40); z.lineTo(320, g * 40); z.stroke(); } z.fillStyle = u.a.color; z.font = "700 20px system-ui,sans-serif"; z.fillText(u.a.name, 12, 28); z.lineWidth = 4; [u.a.color, "#5f6d67"].forEach((q, j) => { z.strokeStyle = q; z.beginPath(); for (let k = 0; k <= 320; k += 8) z.lineTo(k, 115 + j * 30 + Math.sin(k * 0.03 + s0 + j) * 24 + Math.sin(k * 0.11 + s0 * 2) * 9); z.stroke(); }); u.stx.needsUpdate = true;
+  }
   makePaper() { const g = new T.Group(), p = new T.Mesh(new T.BoxGeometry(0.21, 0.004, 0.297), new T.MeshStandardMaterial({ color: "#fff", emissive: "#8fd0ff", emissiveIntensity: 0.7 })); g.add(p); g.visible = false; this.scene.add(g); return g; }
   by(id) { return this.units.find((u) => u.a.id === id); }
 
@@ -225,7 +262,9 @@ export class Sahne {
     for (; k < 30; k += 0.25) { cam.position.copy(t).addScaledVector(dir, k); cam.lookAt(t); cam.updateMatrixWorld(); let a = 9, b = -9, m = 0; pts.forEach((q) => { v.copy(q).project(cam); a = Math.min(a, v.y); b = Math.max(b, v.y); m = Math.max(m, Math.abs(v.x)); }); if (m < 0.95 && b - a < 1.42) { const up = V3(0, 1, 0).applyQuaternion(cam.quaternion).multiplyScalar(((a + b) / 2 + 0.02) * k * Math.tan((cam.fov * Math.PI) / 360)); t.add(up); cam.position.add(up); break; } }
     const p = cam.position.clone(); if (now) { this.cam = null; this.camera.position.copy(p); this.ctl.target.copy(t); this.ctl.update(); } else this.goto(p, t);
   }
+  backView() { this.eye = null; this.sel = "b"; this.goto(V3(-10.1, 2.6, -8.3), V3(-0.5, 0.95, -11.9)); }
   focus(id, close) {      // omuz üstünden ekrana ya da ajana 3/4 açı
+    const b = this.backBy(id); if (b) { const sd = b.to.x < 0 ? 1 : -1, nar = (this.camera.aspect || 1.7) < 1.3 ? 0.25 : 0; this.sel = id; this.eye = null; return this.goto(V3(b.to.x + sd * 1.35, 2.3, -7.75 + nar), V3(b.to.x, 1.62, -11.4)); }
     const u = this.by(id); if (!u) return; this.sel = id; const f = u.to || { x: 0, z: 0, r: 0 }, w = (x, y, z) => V3(x, y, z).applyMatrix4(M4(f.x, 0, f.z, 0, f.r)); const nar = (this.camera.aspect || 1.7) < 1 ? 1.45 : 1;
     this.eye = close ? id : null; close ? this.goto(w(-0.17, 1.16, (this.camera.aspect || 1.7) < 1 ? 1.15 : 0.62), w(-0.17, 1.04, -0.2)) : this.goto(w(-1.35 * nar, 1.78, 1.55 * nar), w(0.02, 0.98, 0.15));
   }
@@ -234,18 +273,18 @@ export class Sahne {
   setStatus(id, st) { const u = this.by(id); if (!u) return; u.status = st; u.led.emissive.set(STATUS[st] || STATUS.idle); u.led.emissiveIntensity = st === "idle" ? 0.9 : 2.2; u.lab.dataset.st = st; }
   setActive(id) { this.active = id; const u = this.by(id); this.units.forEach((x) => x.lab.classList.toggle("on", x === u)); if (u) { this.spot.intensity = 26; this.spot.position.set(u.to.x, 4.1, u.to.z + 0.4); this.spot.target.position.set(u.to.x, 0.7, u.to.z); u.look.set(0, 0, 0); } else this.spot.intensity = 0; }
   label(id, txt) { const u = this.by(id); if (u) u.lab.lastChild.textContent = txt || ""; }
-  pass(a, b) { const A = this.by(a), B = this.by(b); if (!A || !B || this.reduced) return; const w = (u) => V3(u.to.x, 0.95, u.to.z); this.fly = { a: w(A), b: w(B), t: 0 }; this.paper.visible = true; }
+  pass(a, b) { const A = this.by(a) || this.backBy(a), B = this.by(b); if (!A || !B || this.reduced) return; const w = (u) => V3(u.to.x, 0.95, u.to.z); this.fly = { a: w(A), b: w(B), t: 0 }; this.paper.visible = true; }
   screens(id) { const u = this.by(id); if (u) { u.tx.needsUpdate = true; u.tx2.needsUpdate = true; } }
 
   pointer() {
     const ray = new T.Raycaster(), p = new T.Vector2(); let dn = null;
-    const hit = (e) => { const r = this.el.getBoundingClientRect(); p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(p, this.camera); const h = ray.intersectObjects([...this.units.map((u) => u.g), this.wallMesh], true)[0]; if (!h) return null; if (h.object === this.wallMesh) return "#wall"; let o = h.object; while (o && !o.userData.u) o = o.parent; return o ? o.userData.u.a.id : null; };
+    const hit = (e) => { const r = this.el.getBoundingClientRect(); p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(p, this.camera); const h = ray.intersectObjects([...this.units.map((u) => u.g), this.wallMesh, ...(this.team || []).map((u) => u.hit)], true)[0]; if (!h) return null; if (h.object === this.wallMesh) return "#wall"; let o = h.object; while (o && !o.userData.u) o = o.parent; return o ? o.userData.u.a.id : null; };
     this.el.addEventListener("pointerdown", (e) => { dn = [e.clientX, e.clientY, e.timeStamp]; });
     this.el.addEventListener("pointerup", (e) => { if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6 || e.timeStamp - dn[2] > 500) return; const h = hit(e); if (h === "#wall") this.wallView(); else if (h) this.hooks.onPick?.(h); });
     let last = 0; this.el.addEventListener("pointermove", (e) => { if (e.buttons || e.timeStamp - last < 90) return; last = e.timeStamp; this.el.style.cursor = hit(e) ? "pointer" : "grab"; });
   }
 
-  mount(host, labels) { this.host = host; this.labHost = labels; host.prepend(this.el); this.units.forEach((u) => labels.append(u.lab)); this.size(); if (!this.ro) this.ro = new ResizeObserver(() => this.size()); this.ro.disconnect(); this.ro.observe(host); this.r.shadowMap.needsUpdate = true; this.shadowT = 1; this.last = 0; cancelAnimationFrame(this.raf); const f = (t) => { if (!this.el.isConnected || this.host !== host) return; this.raf = requestAnimationFrame(f); if (!document.hidden) this.frame(t); }; this.raf = requestAnimationFrame(f); }
+  mount(host, labels) { this.host = host; this.labHost = labels; host.prepend(this.el); this.units.forEach((u) => labels.append(u.lab)); this.team?.forEach((u) => labels.append(u.lab)); this.size(); if (!this.ro) this.ro = new ResizeObserver(() => this.size()); this.ro.disconnect(); this.ro.observe(host); this.r.shadowMap.needsUpdate = true; this.shadowT = 1; this.last = 0; cancelAnimationFrame(this.raf); const f = (t) => { if (!this.el.isConnected || this.host !== host) return; this.raf = requestAnimationFrame(f); if (!document.hidden) this.frame(t); }; this.raf = requestAnimationFrame(f); }
   size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.w = w; this.h = h; const dpr = Math.min(devicePixelRatio || 1, [0.8, 1.15, 1.75][this.q]); this.r.setPixelRatio(dpr); this.r.setSize(w, h); this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); const pa = this.camera.aspect; this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 52 : 42; this.camera.updateProjectionMatrix(); if (!this.sel && this.units.length && Math.abs(pa - w / h) > 0.05) this.home(true); }
   setQuality(q) { this.q = q; this.qLock = true; this.bloom.enabled = q > 0; this.size(); }
 
@@ -270,9 +309,10 @@ export class Sahne {
     if (this.cam) { const c = this.cam; c.k = Math.min(1, c.k + rd / c.d); const k = ease(c.k); this.camera.position.lerpVectors(c.p0, c.p, k); this.ctl.target.lerpVectors(c.t0, c.t, k); if (c.k >= 1) this.cam = null; }
     this.units.forEach((u) => { const near = this.eye === u.a.id && this.camera.position.distanceTo(u.r.getWorldPosition(this.tmp || (this.tmp = V3(0, 0, 0)))) < 1.35; u.r.visible = u.chair.visible = !near; if (this.eye === u.a.id) this.labHost.style.opacity = near ? 0 : 1; });      // ajanın gözünden bakış: gövde ekranı kapatmasın
     if (!this.eye) this.labHost.style.opacity = 1;
-    this.ctl.update(); const P = this.camera.position; P.x = Math.max(-10.2, Math.min(10.2, P.x)); P.y = Math.max(0.3, P.y); P.z = Math.max(-7.4, P.z); const low = P.y < 3.3; this.lamps.forEach((l) => (l.visible = low));      // yukarıdan bakışta lambalar ekranı kesmesin
+    this.ctl.update(); const P = this.camera.position; P.x = Math.max(-10.2, Math.min(10.2, P.x)); P.y = Math.max(0.3, P.y); P.z = Math.max(String(this.sel).startsWith("b") || this.cam ? -12.9 : -7.4, P.z); const low = P.y < 3.3; this.lamps.forEach((l) => (l.visible = low));      // yukarıdan bakışta lambalar ekranı kesmesin
     if (this.paper.visible) { const f = this.fly; f.t += rd / 0.6; const k = ease(Math.min(1, f.t)); this.paper.position.lerpVectors(f.a, f.b, k); this.paper.position.y = 0.95 + Math.sin(k * Math.PI) * 0.75; this.paper.rotation.set(0.5 * Math.sin(k * 6), k * 6.3, 0.2); if (f.t >= 1) this.paper.visible = false; }
     if (((t * 6) | 0) !== this.lt) { this.lt = (t * 6) | 0; this.rackLeds.forEach((l) => (l.visible = Math.random() > 0.22)); this.hooks.onTick?.(this.lt); }
+    if (this.team && !this.reduced) this.nod(t);
     this.labels(); this.q > 0 ? this.comp.render(dt) : this.r.render(this.scene, this.camera);
     // yavaş cihazda kaliteyi kendisi düşürür
     if (!this.qLock) { this.ft.push(raw); if (this.ft.length >= 50) { const m = this.ft.sort((a, b) => a - b)[25]; this.ft = []; if (m > 42 && this.q > 0) { this.q--; this.bloom.enabled = this.q > 0; this.size(); this.hooks.onQuality?.(this.q); } } }
@@ -280,8 +320,10 @@ export class Sahne {
   labels() {
     const v = V3(0, 0, 0), D = this.camera.position, put = [], vis = [];
     this.units.forEach((u) => { v.set(0, 1.62, 0.6).applyMatrix4(u.g.matrixWorld); const dist = v.distanceTo(D); v.project(this.camera); const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 && dist > 2.1; u.lab.style.display = on ? "" : "none"; if (on) vis.push({ u, dist, x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }); });
+    this.team?.forEach((u) => { v.set(u.to.x, 2, u.to.z); const dist = v.distanceTo(D); v.project(this.camera); const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 && dist > 5; u.lab.style.display = on ? "" : "none"; if (on) vis.push({ u, dist, x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }); });
     vis.sort((a, b) => a.dist - b.dist).forEach((o) => {      // yakındaki yerinde kalır, arkadaki çakışırsa yukarı kayar
       const w = o.u.lab.offsetWidth + 4, h = o.u.lab.offsetHeight + 3, x = Math.max(w / 2, Math.min(this.w - w / 2, o.x)); let y = o.y, n = 0, c; while (n++ < 12 && (c = put.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 && y > q.y - q.h && y - h < q.y))) y = c.y - c.h;
+      if (o.u.back && (n > 2 || y - h < 0)) { o.u.lab.style.visibility = "hidden"; return; } o.u.lab.style.visibility = "";      // yer yoksa ekip etiketi ajanların üstüne binmez
       put.push({ x, y, w, h }); const k = o.u.ly == null ? 1 : 0.3; o.u.ly = o.u.ly == null ? y : o.u.ly + (y - o.u.ly) * k; o.u.lab.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${o.u.ly.toFixed(1)}px)`; o.u.lab.style.zIndex = 100 - Math.round(o.dist * 3) + (this.active === o.u.a.id ? 100 : 0);
     });
   }

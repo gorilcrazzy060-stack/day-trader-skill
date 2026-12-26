@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from app.analysis import data_quality
 from app.core import runtime
 from app.markets.registry import VENUES, get_instrument, get_market, venue_is_open
-from app.services import agent_desk
+from app.services import agent_desk, back_office
 from app.services import daytrader as dt
 
 RUN_KIND = "workdesk_run"
@@ -56,7 +56,7 @@ AGENTS = [
 
 
 def roster() -> dict:
-    return {"teams": TEAMS, "agents": [{"id": a, "name": n, "role": r, "skill": s, "team": t} for a, n, r, s, t in AGENTS],
+    return {"teams": TEAMS, "back": back_office.roster(), "agents": [{"id": a, "name": n, "role": r, "skill": s, "team": t} for a, n, r, s, t in AGENTS],
             "limits": dt.LIMITS, "note": "Kural tabanlı ajanlar, sanal hesap. Gerçek emir göndermez; yatırım tavsiyesi değildir."}
 
 
@@ -341,6 +341,11 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
             "done_stop": ("block", "BİTTİ: bu kurulum stopa zaten değdi")}[phase]
     D.put("entry", head[0], head[1], [st["msg"], lvl, S["error"], "Yalnız alış yönü (long) izlenir."])
 
+    # Arka Ofis: indikatörler, strateji ordusu ve takvim aynı varlığa bakar; sonuçları Karar Kurulu'nun önüne gelir
+    back = back_office.look(market, symbol, _net)
+    team = {t[0]: t[1] for t in back_office.TEAMS}
+    notes = [f"{team[k]}: {b['headline']}" for k, b in back.items() if b["status"] != "off"]
+
     # 6 · Karar Kurulu (uygulamanın 6 ajanlık karar hattı; bağımsız ikinci görüş)
     against = False
     try:
@@ -350,9 +355,9 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
         against = dn > up
         w = {"LONG": "AL", "SHORT": "SAT", "FLAT": "yönsüz", "PASS": "pas"}
         D.put("council", "warn" if against else "ok", f"{up} AL, {dn} SAT, {len(votes) - up - dn} pas" + (": plana karşı" if against else ""),
-              [f"{v['name']}: {w.get(v['vote'], v['vote'])} · {v['headline']}" for v in votes], votes=votes)
+              [f"{v['name']}: {w.get(v['vote'], v['vote'])} · {v['headline']}" for v in votes] + notes, votes=votes)
     except Exception as e:  # noqa: BLE001
-        D.put("council", "off", "Kurul toplanamadı", [str(e)[:140]])
+        D.put("council", "off", "Kurul toplanamadı", [str(e)[:140]] + notes)
 
     # 7-10 · plan, Time Machine, bütçe, risk
     size = risk = tm = None
@@ -392,6 +397,7 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
 
     # 11 · Emir Masası, 12 · Alarmcı, hüküm
     warns = [D.out[a]["headline"] for a in ("news", "analyst", "council", "timemachine") if D.out[a]["status"] == "warn"]
+    warns += [f"{team[k]}: {b['headline']}" for k, b in back.items() if b["status"] == "warn"]
     can = bool(phase == "enter" and risk and risk["verdict"] == "GEÇTİ" and S["fresh"]["fresh"])
     if can:
         verdict = ("DİKKAT", "Plan geçti ama itiraz var: " + "; ".join(warns)) if warns else ("HAZIR", "Bütün masalar geçti, onayını bekliyor")
@@ -417,6 +423,8 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
            "or": {"high": st.get("or_high"), "low": st.get("or_low"), "bars": or_bars}, "entry_bar": k if p else None,
            "bars": [[dt._clock(b["t"], S["tz"]), b["o"], b["h"], b["l"], b["c"]] for b in bars], "created_ts": time.time(), "expires_ts": time.time() + RUN_TTL, "flat_by": ses["flat_by"],
            "disclaimer": "Kural tabanlı senaryo, sanal hesap. Yatırım tavsiyesi değildir." + (" Veri SİMÜLASYON: gerçek piyasa sonucu değildir." if sim else "")}
+    back["b-yayin"] = back_office.summary(out, _f)
+    out["back"] = [back[t[0]] for t in back_office.TEAMS]
     if can:
         st_ = terminal.store
         rid = f"{st_.next_id(RUN_KIND)}"

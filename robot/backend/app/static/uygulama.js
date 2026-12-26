@@ -10,10 +10,10 @@ function spark(a, w = 74, h = 28) {
   return `<svg class="spk ${up ? "up" : "down"}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${a.map((v, i) => `${((i / (a.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - lo) / k) * (h - 4)).toFixed(1)}`).join(" ")}"/></svg>`;
 }
 /* alttan açılan panel */
-function sheet(html) {
+function sheet(html, onclose) {
   $("#ap-sheet")?.remove(); const back = document.activeElement;
   document.body.insertAdjacentHTML("beforeend", `<div class="ap-sheet" id="ap-sheet"><div class="ap-sh" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`);
-  const s = $("#ap-sheet"), close = () => { s.remove(); document.removeEventListener("keydown", esc_); back?.focus?.(); }, esc_ = (e) => e.key === "Escape" && close();
+  const s = $("#ap-sheet"), close = () => { s.remove(); document.removeEventListener("keydown", esc_); back?.focus?.({ preventScroll: true }); onclose?.(); }, esc_ = (e) => e.key === "Escape" && close();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-x]")) close(); }; document.addEventListener("keydown", esc_); s.firstChild.focus();
   return { el: s, close };
 }
@@ -55,17 +55,14 @@ function tradeSheet(id) {
 }
 
 /* ---------- Bugün ---------- */
-const TOPICS = ["#/news", "#/signals", "#/critical", "#/bulletin", "#/strategies", "#/ind", "#/ai", "#/countries"];
 async function pageBugun() {
-  const T = TOPICS.map((r) => hubOptions().find((o) => o.route === r)).filter(Boolean);
   setMain(`<div class="ap ap-home"><h1 class="m3-h1">Bugün</h1>
   <section class="ap-money" id="ap-money">${loading}</section>
-  <a class="ap-desk" href="#/masa3d"><img src="goril-ekip.jpg" alt="" width="1000" height="848"><span><b>Masayı çalıştır</b><small>12 ajan piyasayı tarar, planı önüne koyar.</small></span></a>
+  <a class="ap-desk" href="#/masa3d"><img src="goril-ekip.jpg" alt="" width="1000" height="848"><span><b>Masayı çalıştır</b><small>12 ajan masada, 4 ekip arka ofiste. Planı önüne koyarlar.</small></span></a>
   <section class="ap-a"><header><h2>Fiyatlar</h2><a href="#/piyasa">Hepsi</a></header><div class="ap-px" id="ap-px">${loading}</div></section>
   <section class="ap-b"><header><h2>Robotlar</h2><a href="#/robotlar">Yönet</a></header><div id="ap-rb">${loading}</div></section>
   <section class="ap-c"><header><h2>Açık işlemler</h2><a href="#/islemler">Hepsi</a></header><div id="ap-tr">${loading}</div></section>
-  <section class="ap-d"><header><h2>Haberler</h2><a href="#/news">Hepsi</a></header><div id="ap-nw">${loading}</div></section>
-  <section class="ap-e"><header><h2>Konular</h2><a href="#/hub">Tümü</a></header><div class="ap-tp">${T.map((o) => `<a href="${o.route}">${o.icon}<span>${esc(o.name)}</span></a>`).join("")}</div></section></div>`);
+  <section class="ap-d"><header><h2>Haberler</h2><a href="#/news">Hepsi</a></header><div id="ap-nw">${loading}</div></section></div>`);
   bugunNews(); appFill();
 }
 async function bugunMoney() {
@@ -194,7 +191,7 @@ window.addEventListener("online", () => { hatPing(); hatOpen(); }); window.addEv
 /* ---------- Ayarlar ---------- */
 function pageAyarlar() {
   const row = (ic, t, s, at) => `<${at.startsWith("href") ? "a" : 'button type="button"'} class="ap-set" ${at}>${ik(ic)}<span><b>${t}</b><small>${s}</small></span>${ik("caret-right")}</${at.startsWith("href") ? "a" : "button"}>`;
-  setMain(`<div class="ap"><div class="ap-top"><h1>Ayarlar</h1></div><div class="ap-sets">${row("device-mobile", "Telefona kur", "Ana ekrana simge ekle", 'href="#/phone"')}${row("shield-check", "Risk ve kurallar", "Zarar sınırları, acil durdurma, hesabı sıfırlama", 'href="#/risk"')}${row("bell-ringing", "Bildirimler", "Telegram ve uyarılar", 'href="#/notify"')}${row("presentation", "Günlük sunum", "Bugünün özetini dinle ve izle", 'data-a="brief"')}${row("ticker", "Canlı akış çubuğu", "Ekranın altında son fiyat ve işlemler", 'data-a="dock"')}${row("sparkle", "Görsel efektler", "Hareketleri aç ya da kapat", 'data-a="fx"')}${row("squares", "Bütün sayfalar", "Hepsinde ara", 'href="#/hub"')}${row("sign-out", "Çıkış yap", esc(state.user || ""), 'data-a="out"')}</div></div>`);
+  setMain(`<div class="ap"><div class="ap-top"><h1>Ayarlar</h1></div><div class="ap-sets">${row("device-mobile", "Telefona kur", "Ana ekrana simge ekle", 'href="#/phone"')}${row("shield-check", "Risk ve kurallar", "Zarar sınırları, acil durdurma, hesabı sıfırlama", 'href="#/risk"')}${row("bell-ringing", "Bildirimler", "Telegram ve uyarılar", 'href="#/notify"')}${row("presentation", "Günlük sunum", "Bugünün özetini dinle ve izle", 'data-a="brief"')}${row("ticker", "Canlı akış çubuğu", "Ekranın altında son fiyat ve işlemler", 'data-a="dock"')}${row("sparkle", "Görsel efektler", "Hareketleri aç ya da kapat", 'data-a="fx"')}${row("sign-out", "Çıkış yap", esc(state.user || ""), 'data-a="out"')}</div></div>`);
   $(".ap-sets").onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return; if (a === "out") $("#logout").click(); else { document.querySelector(`#ch-menu [data-a="${a}"]`)?.click(); if (a !== "brief") toast(a === "dock" ? (document.body.classList.contains("dock-on") ? "Canlı akış açıldı" : "Canlı akış kapandı") : "Efekt ayarı değişti", "ok"); } };
 }
 $("#tb-ai").innerHTML = ik("chat"); $("#tb-set").innerHTML = ik("gear-six"); $("#tb-ai").onclick = () => chatToggle(true);
