@@ -1,0 +1,81 @@
+/* 3D Robot Ordusu: saf CSS 3D (ek kütüphane yok). Hareket görseldir; karar verisi yalnız Karar katmanında gerçektir. */
+.rb-wrap{--mx:0;--my:0}
+.rb-stage{position:relative;height:470px;perspective:1150px;perspective-origin:50% 30%;overflow:hidden;border-radius:16px;border:1px solid #1e2a3d;
+  background:radial-gradient(ellipse at 50% 85%,#12315a 0%,#0a1424 45%,#060b14 100%);cursor:grab;touch-action:pan-y;user-select:none}
+.rb-stage.drag{cursor:grabbing}
+.rb-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rb-floor{position:absolute;left:50%;top:80%;width:1000px;height:1000px;margin:-500px 0 0 -500px;transform:rotateX(78deg);pointer-events:none;border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 46px,rgba(76,154,255,.28) 47px 48px),conic-gradient(from calc(var(--spin,0)*1deg),rgba(76,154,255,.0),rgba(76,154,255,.35),rgba(34,197,94,.0) 50%,rgba(167,139,250,.3),rgba(76,154,255,.0));
+  -webkit-mask:radial-gradient(circle,#000 25%,transparent 70%);mask:radial-gradient(circle,#000 25%,transparent 70%)}
+.rb-ring{position:absolute;left:50%;top:58%;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-7deg) rotateY(calc(var(--spin,0)*1deg))}
+.rb-slot{position:absolute;left:0;top:0;transform-style:preserve-3d;
+  transform:rotateY(calc(var(--a)*1deg)) translateZ(var(--R,340px)) rotateY(calc((var(--a) + var(--spin,0))*-1deg))}
+.rb-slot .rb{position:absolute;left:-2em;top:-8.6em}
+.rb-slot.go .rb-holo{box-shadow:0 0 22px var(--hc),inset 0 0 12px color-mix(in srgb,var(--hc) 40%,transparent)}
+.rb-holo{position:absolute;left:-76px;top:-205px;width:152px;text-align:center;padding:6px 8px;border-radius:10px;border:1px solid var(--hc);
+  background:linear-gradient(180deg,rgba(8,16,30,.88),rgba(8,16,30,.55));color:#e6eaf0;font-size:11px;line-height:1.25;backdrop-filter:blur(2px);animation:rbhf 3.4s ease-in-out infinite}
+.rb-holo b{display:block;font-size:13px;letter-spacing:.4px}
+.rb-holo em{font-style:normal;font-weight:800;color:var(--hc)}
+.rb-holo::after{content:"";position:absolute;left:50%;bottom:-18px;width:1px;height:18px;background:linear-gradient(var(--hc),transparent)}
+@keyframes rbhf{50%{transform:translateY(-6px)}}
+.rb-core{position:absolute;left:50%;top:58%;width:90px;height:90px;margin:-45px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#9bd0ff 0,#3b82f6 35%,transparent 70%);filter:blur(1px);opacity:.55;animation:rbcore 3s ease-in-out infinite;transform:translateY(60px) scaleY(.35)}
+@keyframes rbcore{50%{opacity:.9;transform:translateY(60px) scaleY(.35) scale(1.25)}}
+.rb-hint{position:absolute;left:14px;bottom:10px;font-size:11px;color:#7c8aa5;pointer-events:none}
+.rb-badge{position:absolute;right:14px;top:12px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid #1f9d62;color:#4ade80;background:rgba(20,60,40,.4)}
+.rb-badge.sim{border-color:#d97706;color:#fbbf24;background:rgba(80,50,10,.4)}
+
+/* ---- robot (1em = ölçek; boyut --s ile) ---- */
+.rb{position:relative;width:4em;height:7em;font-size:var(--s,16px);transform-style:preserve-3d;--c:#4c9aff}
+.rb-f{position:absolute;inset:0;transform-style:preserve-3d;animation:rbfl 3.2s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes rbfl{50%{transform:translateY(-.45em)}}
+.rb-hd{position:absolute;left:.8em;top:.4em;width:2.4em;height:2em;transform-style:preserve-3d;
+  transform:rotateY(calc(var(--mx,0)*30deg)) rotateX(calc(var(--my,0)*-20deg))}
+.rb-bd{position:absolute;left:1em;top:2.7em;width:2em;height:2em;transform-style:preserve-3d;transform:rotateY(calc(var(--mx,0)*9deg))}
+.rb-fc{position:absolute;box-sizing:border-box;border-radius:.28em;border:1px solid rgba(255,255,255,.18);
+  background:linear-gradient(150deg,#e3eaf5 0%,#9aa7bd 45%,#566178 100%);backface-visibility:hidden}
+.rb-hd .fr{inset:0;transform:translateZ(1em);background:linear-gradient(150deg,#d5deec,#7e8ba3 70%);display:flex;align-items:center;justify-content:center;gap:.35em;flex-wrap:wrap;align-content:center}
+.rb-hd .fr::before{content:"";position:absolute;inset:.28em .25em .5em;border-radius:.3em;background:linear-gradient(180deg,#04070d,#0b1220);box-shadow:inset 0 0 .5em #000}
+.rb-e{position:relative;width:.5em;height:.62em;margin-top:-.25em;border-radius:.2em;background:var(--c);box-shadow:0 0 .55em var(--c),0 0 1.2em var(--c);animation:rbbl 5s infinite;animation-delay:var(--d,0s)}
+@keyframes rbbl{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.rb-hd .fr u{position:absolute;left:50%;bottom:.4em;width:.9em;height:.12em;margin-left:-.45em;border-radius:1em;background:var(--c);opacity:.75;box-shadow:0 0 .4em var(--c);animation:rbmo 2.4s ease-in-out infinite}
+@keyframes rbmo{50%{width:.5em;margin-left:-.25em;opacity:.4}}
+.rb-hd .bk{inset:0;transform:rotateY(180deg) translateZ(1em);background:#4a566b}
+.rb-hd .lf{left:.2em;width:2em;top:0;bottom:0;transform:rotateY(-90deg) translateZ(1.2em);background:linear-gradient(90deg,#45506a,#7a869d)}
+.rb-hd .rt{left:.2em;width:2em;top:0;bottom:0;transform:rotateY(90deg) translateZ(1.2em);background:linear-gradient(90deg,#9aa7bd,#5c6882)}
+.rb-hd .tp{left:0;right:0;top:0;height:2em;transform:rotateX(90deg) translateZ(1em);background:linear-gradient(180deg,#f0f5ff,#aab6cb)}
+.rb-a{position:absolute;left:50%;top:-1.15em;width:.1em;height:.9em;margin-left:-.05em;background:#6b778e;transform:translateZ(0)}
+.rb-a::after{content:"";position:absolute;left:-.2em;top:-.3em;width:.5em;height:.5em;border-radius:50%;background:var(--c);box-shadow:0 0 .8em var(--c);animation:rbpu 1.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes rbpu{50%{transform:scale(1.5);opacity:.6}}
+.rb-bd .fr{inset:0;transform:translateZ(.7em);background:linear-gradient(160deg,#cdd6e6,#76829a 70%);display:flex;align-items:center;justify-content:center}
+.rb-bd .fr s{display:block;width:.8em;height:.8em;border-radius:50%;background:radial-gradient(circle,#fff,var(--c) 55%,transparent 72%);box-shadow:0 0 .9em var(--c);animation:rbpu 1.2s ease-in-out infinite;animation-delay:var(--d,0s)}
+.rb-bd .lf{left:.3em;width:1.4em;top:0;bottom:0;transform:rotateY(-90deg) translateZ(1em);background:#505b72}
+.rb-bd .rt{left:.3em;width:1.4em;top:0;bottom:0;transform:rotateY(90deg) translateZ(1em);background:#8895ac}
+.rb-hand{position:absolute;top:3.1em;width:.75em;height:.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8e9bb2 55%,#4a566b);box-shadow:0 0 .5em color-mix(in srgb,var(--c) 70%,transparent);animation:rbhn 2.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+.rb-hand.l{left:-.25em}.rb-hand.r{right:-.25em;animation-delay:calc(var(--d,0s) + .5s)}
+@keyframes rbhn{50%{transform:translateY(-.35em)}}
+.rb-sh{position:absolute;left:.4em;right:.4em;bottom:-.1em;height:.7em;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent 70%);transform:translateZ(-1px) translateY(.9em);animation:rbsh 3.2s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes rbsh{50%{transform:translateZ(-1px) translateY(.9em) scale(.82);opacity:.6}}
+.rb.go .rb-e,.rb.go .rb-bd .fr s{animation-duration:.9s}
+.rb.scan .rb-hd::after{content:"";position:absolute;left:0;right:0;top:0;height:.18em;background:linear-gradient(90deg,transparent,var(--c),transparent);transform:translateZ(1.02em);animation:rbsc 1.8s linear infinite;opacity:.9}
+@keyframes rbsc{from{top:.2em}to{top:1.7em}}
+
+/* ---- ordu ızgarası ---- */
+.rb-bar{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 8px;align-items:center}
+.rb-chip{padding:4px 11px;border-radius:99px;border:1px solid #243049;background:#0d1626;color:#9fb0cc;font-size:12px;cursor:pointer}
+.rb-chip.on{border-color:var(--c,#4c9aff);color:#fff;background:color-mix(in srgb,var(--c,#4c9aff) 22%,#0d1626)}
+.rb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;perspective:900px}
+.rb-cell{position:relative;padding:8px 6px 8px;border-radius:12px;border:1px solid #1b2740;text-align:center;cursor:pointer;transform-style:preserve-3d;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,#0b1322),#0a101c);transition:transform .25s,border-color .25s,box-shadow .25s}
+.rb-cell:hover{transform:translateY(-4px) rotateX(5deg);border-color:var(--c);box-shadow:0 10px 24px -8px var(--c)}
+.rb-cell .rb{--s:9px;margin:2px auto 0;height:6.6em;left:auto}
+.rb-cell .nm{font-size:11.5px;font-weight:700;color:#dbe4f3;line-height:1.2;min-height:28px;margin-top:2px}
+.rb-cell .sub{font-size:10px;color:#7c8aa5}
+.rb-cell .lv{font-size:10.5px;font-weight:800;margin-top:2px}
+.rb-cell.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 10px 26px -10px var(--c)}
+.rb-det{position:sticky;bottom:8px;margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid #243049;background:rgba(9,15,27,.94);backdrop-filter:blur(4px)}
+.rb-feed{margin-top:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;max-height:150px;overflow:hidden;border-radius:12px;border:1px solid #1b2740;background:#070c16;padding:8px 10px}
+.rb-feed div{padding:1px 0;animation:rbin .5s ease-out}
+@keyframes rbin{from{opacity:0;transform:translateX(-10px)}}
+@media (max-width:760px){.rb-stage{height:400px}.rb-holo{left:-62px;width:124px;top:-180px}.rb-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+@media (prefers-reduced-motion:reduce){.rb-f,.rb-e,.rb-hand,.rb-a::after,.rb-bd .fr s,.rb-holo,.rb-core,.rb-hd .fr u{animation:none!important}}

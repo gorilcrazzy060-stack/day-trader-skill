@@ -1,0 +1,36 @@
+# Render Blueprint: tek tıkla yayın (web servisi + PostgreSQL)
+services:
+  - type: web
+    name: global-ai-trading
+    runtime: docker
+    plan: free  # uyuyunca ilk açılış yaklaşık 1 dk; sürekli açık için ücretli plan seç
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /v1/terminal/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: gat-db, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DOCSTORE
+        value: sql
+      - key: DATA_MODE
+        value: auto
+      - key: MONITOR_ENABLED
+        value: "true"
+      - key: MONITOR_INTERVAL_SEC
+        value: "300"
+      - key: SEED_DEMO
+        value: "true"
+      - key: LIGHT  # hafif kip: 0,1 işlemcide canlı fiyat akışı öncelikli; ücretli (en az 1 işlemci) planda "0" yap
+        value: "1"
+      - key: STUDIO_AUTO  # otomatik video üretimi: ücretsiz planın 512 MB belleğine sığmaz; ücretli planda "1" yap
+        value: "0"
+      - key: NEWSROOM
+        value: "0"
+databases:
+  - name: gat-db
+    plan: free  # 30 gün sonra süresi dolar; kalıcı kayıt için ücretli plan seç
+    databaseName: trading
+    user: trading

@@ -1,0 +1,5 @@
+# KENDİ SEMBOLLERİNİZ — buraya ekleyin. Biçim:  pazar_id;SEMBOL;Ad;yahoo_sembolü
+# Örnekler (başındaki # işaretini kaldırın):
+# us_equities;SPOT;Spotify;SPOT
+# europe;SAP;SAP SE;SAP.DE
+# asia;7203;Toyota;7203.T

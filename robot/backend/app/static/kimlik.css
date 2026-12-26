@@ -1,0 +1,50 @@
+/* CRAZZYGORİLLA kimliği. Renkler karakterin fotoğraflarından: zeytin duvar, siyah kapüşon, bakır ten, kehribar göz. */
+@font-face{font-family:"Big Shoulders";src:url(fonts/big-shoulders-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Big Shoulders";src:url(fonts/big-shoulders-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-0130,U+0132-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
+:root{--bg:#12120d;--panel:#1c1c15;--panel2:#28271d;--line:#3a392b;--text:#f1ece0;--muted:#aca692;--dim:#8b8673;--yellow:#e8953a;--amber:#e8b04a;--blue:#8fb8c4;--amber-bg:rgba(232,149,58,.13);--blue-bg:rgba(143,184,196,.12);--r:6px;--disp:"Big Shoulders","Arial Narrow",Impact,sans-serif}
+body{background:var(--bg)}
+.ik{width:1.25em;height:1.25em;fill:currentColor;display:block;flex:none}
+.fx-scan,.fx-bg{display:none!important}
+h1,h2,.card>h3,.modal-card h3,.nav-m,.m3-verd b,.m3-ch b,.m3-gh,.m3-tm summary,.m3-tt b,.hb-back span,.btn.primary{font-family:var(--disp)}
+.page-head h2{font-size:34px;font-weight:800;line-height:1;letter-spacing:0}
+.btn,.m3-form select,.m3-form input,input,select,textarea,.card,.tile,.m3-stage,.m3-verd,.m3-card,.m3-tm,.m3-g,.dk-pg,.m3-rep>summary,.m3-tick,.m3-adv,.m3-pick,.m3-step,.hero{border-radius:var(--r)}
+.btn.primary{font-weight:800;font-size:18px;line-height:1.1;color:#1b0f04}
+/* üst çubuk + menü */
+.topbar{background:#0c0c09}
+.brand-sm{display:flex;align-items:center;gap:10px;text-decoration:none;letter-spacing:0}.brand-sm img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+.brand-sm .brand-big{font-family:var(--disp);font-weight:900;font-size:25px;line-height:1;letter-spacing:.01em;color:var(--text)}
+.side{background:#0c0c09}
+.nav-m{font-size:21px;font-weight:700;border-radius:var(--r);color:var(--muted);padding:12px 14px}.nav-m:hover{background:var(--panel)}
+.nav-m.active{background:none;color:var(--text);box-shadow:inset 5px 0 0 var(--yellow);border-radius:0}.nav-m.active .ic{color:var(--yellow)}
+.bnav{background:#0c0c09}.bnav .ic .ik{width:23px;height:23px}
+.hb-back span{font-size:20px;font-weight:700}
+/* masa */
+.m3{--ln:#3a392b;--pn:#1c1c15;color:var(--text)}
+.m3-verd{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto 1fr;gap:0 14px;padding:0;overflow:hidden;background:var(--pn);border:0;border-bottom:4px solid var(--c);min-height:104px}
+.m3-verd img{grid-row:1/3;width:104px;height:100%;min-height:104px;object-fit:cover}.m3-verd b{font-size:28px;font-weight:900;line-height:1;margin:14px 12px 5px 0;color:var(--text)}.m3-verd span{padding:0 12px 12px 0;color:#d2ccbb}
+.m3-ch b{font-size:25px;font-weight:800;line-height:1}.m3-gh{font-size:21px;font-weight:800}
+.m3-tm{border-left-width:5px}.m3-tm summary{font-size:20px;font-weight:700;padding:11px 13px}.m3-tm summary{color:var(--text)}
+.dk-pg{border-color:#46442f;background:#2b2a1f}.dk-pg:hover{background:#3a3828}.dk-pg .ic{color:var(--yellow);font-size:15px}
+.m3-cam{background:rgba(12,12,9,.88)}.m3-cam button[aria-pressed=true]{color:var(--yellow)}
+.m3 :focus-visible{outline-color:var(--yellow)!important}
+/* AI düğmesi: gorilin kendisi */
+.ch-fab{padding:0;overflow:hidden;border:2px solid var(--yellow);background:#0c0c09;box-shadow:0 6px 18px rgba(0,0,0,.5)}.ch-fab img{width:100%;height:100%;object-fit:cover;display:block}
+/* giriş */
+.login{background:var(--bg)}
+.login-bg{right:42%;background:#5b5a49 url(goril-kapi.jpg) center 12%/cover no-repeat;filter:none;transform:none;animation:none}
+.login-bg::after{background:linear-gradient(180deg,transparent 48%,rgba(12,12,9,.88) 100%)}
+.login-wrap{width:100%;max-width:none;margin:0;padding:0;gap:0;grid-template-columns:58% 42%;align-items:stretch}
+.login-hero{justify-content:flex-end;padding:0 0 44px 48px;gap:10px}
+.brand-xl{font-family:var(--disp);font-weight:900;font-size:clamp(76px,11vw,168px);line-height:.8;letter-spacing:-.01em;background:none;color:var(--text);filter:none;animation:none}.brand-xl span{display:block}
+.hero-p{color:#e4decd;font-size:18px;margin:8px 0 0}
+.login .login-card{align-self:center;justify-self:center;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0}
+.login .login-card h1{font-size:44px;font-weight:900;line-height:1}.login .login-card input{background:var(--panel);border-color:#56543f;min-height:48px;font-size:16px}
+.login .login-card input:focus{border-color:var(--yellow);box-shadow:0 0 0 3px rgba(232,149,58,.2)}
+.login .btn.wide{min-height:50px;font-size:21px}
+@media (max-width:860px){
+.login-bg{right:0;bottom:auto;height:54vh;height:54svh;position:absolute;background-position:center 8%}.login-bg::after{background:linear-gradient(180deg,transparent 40%,rgba(18,18,13,.75) 78%,var(--bg) 100%)}
+.login-wrap{grid-template-columns:1fr;gap:0;padding:0;align-content:start}.login-hero{height:54vh;height:54svh;padding:0 20px 4px}.brand-xl{font-size:clamp(66px,21vw,104px)}.hero-p{font-size:16px}
+.login .login-card{padding:20px 20px 40px;max-width:520px}.login .login-card h1{font-size:32px}
+.brand-sm{gap:7px}.brand-sm img{width:28px;height:28px}.brand-sm .brand-big{font-size:19px}.page-head h2{font-size:29px}
+.m3-verd b{font-size:25px}}
+@media (max-width:360px){.brand-sm img{display:none}}

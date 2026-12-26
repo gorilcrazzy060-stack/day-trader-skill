@@ -1,0 +1,34 @@
+# Render Blueprint (depo kökü). Uygulama robot/ klasöründedir.
+services:
+  - type: web
+    name: global-ai-trading
+    runtime: docker
+    plan: free  # uyuyunca ilk açılış yaklaşık 1 dk; sürekli açık için ücretli plan seç
+    dockerfilePath: ./robot/backend/Dockerfile
+    dockerContext: ./robot/backend
+    healthCheckPath: /v1/terminal/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: gat-db, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DOCSTORE
+        value: sql
+      - key: DATA_MODE
+        value: auto
+      - key: MONITOR_ENABLED
+        value: "true"
+      - key: MONITOR_INTERVAL_SEC
+        value: "300"
+      - key: SEED_DEMO
+        value: "true"
+      - key: STUDIO_AUTO  # otomatik video üretimi: ücretsiz planın 512 MB belleğine sığmaz; ücretli planda "1" yap
+        value: "0"
+      - key: NEWSROOM
+        value: "0"
+databases:
+  - name: gat-db
+    plan: free  # 30 gün sonra süresi dolar; kalıcı kayıt için ücretli plan seç
+    databaseName: trading
+    user: trading

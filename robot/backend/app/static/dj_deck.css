@@ -1,0 +1,26 @@
+/* v0.11 · DJ Standı */
+.dk-root { margin-top: 14px; }
+.dk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dk-deck { border: 1px solid var(--line, #1f2937); border-radius: 12px; padding: 12px; background: var(--panel-2, rgba(255,255,255,.02)); min-width: 0; }
+.dk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dk-t { margin: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-prog { height: 6px; background: rgba(148,163,184,.2); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.dk-bar { height: 100%; width: 0; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width .25s linear; }
+.dk-secs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dk-chip { border: 1px solid var(--c, #64748b); color: var(--c, #64748b); background: transparent; border-radius: 999px; padding: 2px 9px; font-size: 12px; cursor: pointer; }
+.dk-chip:hover { background: color-mix(in srgb, var(--c, #64748b) 18%, transparent); }
+.dk-eq { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dk-eq label { display: flex; flex-direction: column; font-size: 11px; color: var(--muted, #94a3b8); }
+.dk-eq input[type=range] { width: 100%; }
+.dk-xf { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+.dk-xf input { flex: 1; }
+.dk-auto-box { border-left: 3px solid #a855f7; padding: 6px 10px; margin: 8px 0; }
+.dk-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.dk-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line, #1f2937); border-radius: 10px; flex-wrap: wrap; }
+.dk-rt { flex: 1; min-width: 160px; }
+.dk-n { width: 22px; text-align: center; color: var(--muted, #94a3b8); }
+#dk-pv video { display: block; margin: 8px 0; }
+@media (max-width: 720px) {
+  .dk-grid { grid-template-columns: 1fr; }
+  .dk-eq { grid-template-columns: repeat(2, 1fr); }
+}

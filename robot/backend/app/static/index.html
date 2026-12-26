@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRAZZYGORİLLA GLOBAL AI TRADING</title>
+<meta name="description" content="7/24 yapay zekâ destekli küresel piyasa analiz terminali (paper trading)">
+<link rel="icon" href="goril-mini.jpg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12120d">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="CrazzyGorilla">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="swarm.css">
+<link rel="stylesheet" href="floor.css">
+<link rel="stylesheet" href="dip.css">
+<link rel="stylesheet" href="reactor.css">
+<link rel="stylesheet" href="dj.css">
+<link rel="stylesheet" href="dj_deck.css">
+<link rel="stylesheet" href="fx.css">
+<link rel="stylesheet" href="robo3d.css">
+<link rel="stylesheet" href="masa3d.css">
+<link rel="stylesheet" href="kimlik.css">
+<link rel="stylesheet" href="uygulama.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <div class="login-bg" aria-hidden="true"></div>
+  <div class="login-wrap">
+    <div class="login-hero">
+      <div class="brand-xl" aria-label="CRAZZYGORİLLA"><span>CRAZZY</span><span>GORİLLA</span></div>
+      <p class="hero-p">12 ajan masada çalışır. Son sözü sen söylersin.</p>
+    </div>
+    <div class="login-card">
+      <h1 id="login-title">Giriş</h1>
+      <p class="muted" id="login-sub">Hesabınla oturum aç.</p>
+      <form id="login-form" autocomplete="on">
+        <label>Kullanıcı adı<input id="lf-user" name="username" autocomplete="username" required minlength="3"></label>
+        <label>Şifre<input id="lf-pass" name="password" type="password" autocomplete="current-password" required></label>
+        <div class="hint hidden" id="lf-hint">İlk kurulum: yönetici hesabını oluştur. Şifre en az 10 karakter; büyük/küçük harf ve rakam içermeli.</div>
+        <div class="err" id="lf-err" role="alert"></div>
+        <button class="btn primary wide" id="lf-btn">Giriş yap</button>
+      </form>
+      <div class="login-foot"><span class="pill paper">PAPER / SİMÜLASYON</span><span class="muted small">Gerçek emir gönderimi bu sürümde kapalıdır.</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menü"><svg class="ik" viewBox="0 0 256 256" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/></svg></button>
+    <a class="brand-sm" href="#/bugun"><img src="goril-mini.jpg" alt="" width="34" height="34"><span class="brand-big">CRAZZYGORİLLA</span></a>
+    <div class="top-badges" id="top-badges"></div>
+    <div class="spacer"></div>
+    <div class="clock mono" id="clock"></div>
+    <button class="tb-i" id="tb-ai" aria-label="AI asistanla konuş"></button><a class="tb-i" id="tb-set" href="#/ayarlar" aria-label="Ayarlar"></a>
+    <div class="user"><span id="whoami"></span> <button class="btn ghost small" id="logout">Çıkış</button></div>
+  </header>
+  <aside class="side" id="side"><nav id="nav"></nav></aside>
+  <main id="main" class="main" tabindex="-1"></main>
+  <nav class="bnav" id="bnav" aria-label="Alt menü"></nav>
+</div>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card" id="modal-card"></div></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="ikon.js"></script>
+<script src="app.js"></script>
+<script src="uygulama.js"></script>
+<script src="swarm.js"></script>
+<script src="viz.js"></script>
+<script src="robo3d.js"></script>
+<script src="floor.js"></script>
+<script src="masa3d.js"></script>
+<script src="dip.js"></script>
+<script src="reactor.js"></script>
+<script src="dj.js"></script>
+<script src="dj_deck.js"></script>
+<script src="fx.js"></script>
+<script>try{if("serviceWorker"in navigator){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").catch(function(){});navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadSW&&!window.__rl){window.__rl=1;location.reload();}});}}catch(e){}</script>
+</body>
+</html>
