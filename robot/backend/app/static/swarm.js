@@ -35,7 +35,7 @@ const SW_AG = (() => {
 const SW = { live: {}, army: null, sel: 0, q: "", fm: "Tümü", fl: "Tümü", raf: 0, lc: 0, say: {} };
 const swTk = (r) => r && r.agents.find((a) => a.id === "taker");
 function swVerdict(r) {
-  if (!r) return { t: "veri yok", c: "#64748b" };
+  if (!r) return { t: "veri yok", c: "#807c6f" };
   const tk = swTk(r), n = tk && tk.metrics ? tk.metrics.agree : "?";
   return r.go ? { t: (r.side === "LONG" ? "AL" : "SAT") + " · uygulanabilir", c: AG_COL[r.side] } : { t: "İŞLEM YOK · " + n + "/5", c: AG_COL.PASS };
 }
@@ -61,7 +61,7 @@ function swPaintPlan() {
   const s = a.summary, m = SW_MK[SW.sel], r = SW.live[m.k];
   const chip = (t, c) => `<span class="pb-chip" style="--c:${c}">${t}</span>`;
   b.innerHTML = `<div class="sec" style="margin-top:0">Operasyon planı · sinyale göre seçenekler ve adımlar</div>
-  <div class="pb-chips">${chip(s.go + " uygulanabilir", "#22c55e")}${chip(s.wait + " onay bekliyor", "#f59e0b")}${s.watch ? chip(s.watch + " yalnız izle", "#a78bfa") : ""}${chip(s.flat + " yönsüz", "#94a3b8")}${s.failed ? chip(s.failed + " veri yok", "#ef4444") : ""}${chip("toplam risk %" + (s.total_risk_pct * 100).toFixed(2) + " / %" + (s.risk_cap_pct * 100).toFixed(0), s.total_risk_pct > s.risk_cap_pct ? "#ef4444" : "#3b82f6")}</div>
+  <div class="pb-chips">${chip(s.go + " uygulanabilir", "#22c55e")}${chip(s.wait + " onay bekliyor", "#f59e0b")}${s.watch ? chip(s.watch + " yalnız izle", "#a78bfa") : ""}${chip(s.flat + " yönsüz", "#aeaa9e")}${s.failed ? chip(s.failed + " veri yok", "#ef4444") : ""}${chip("toplam risk %" + (s.total_risk_pct * 100).toFixed(2) + " / %" + (s.risk_cap_pct * 100).toFixed(0), s.total_risk_pct > s.risk_cap_pct ? "#ef4444" : "#3b82f6")}</div>
   <ol class="pb-s">${a.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
   <div class="sec">${esc(m.k)} · ${esc(m.s)} için seçenekler</div>${r && r.playbook ? pbHtml(r.playbook) : `<div class="muted">${esc(m.k)} için karar verisi yok; plan üretilmedi.</div>`}`;
 }
@@ -87,7 +87,7 @@ function swPaintRoster() {
   const rows = SW_AG.filter((a) => (SW.fm === "Tümü" || a.g === SW.fm) && (SW.fl === "Tümü" || String(a.l) === SW.fl) && a.name.toLowerCase().includes(q));
   $("#sw-n").textContent = rows.length + " / " + SW_AG.length + " ajan";
   g.innerHTML = rows.length ? rows.map((a) => { const y = SW_LY[a.l]; let live = "";
-    if (a.l === 4 && a.g === "Küresel") live = `<div class="sw-lv" style="color:${goN ? "#22c55e" : "#64748b"}">${goN}/6 piyasada uygulanabilir sinyal</div>`;
+    if (a.l === 4 && a.g === "Küresel") live = `<div class="sw-lv" style="color:${goN ? "#22c55e" : "#807c6f"}">${goN}/6 piyasada uygulanabilir sinyal</div>`;
     else if (a.l === 4) { const v = swVerdict(SW.live[a.g]), pb = SW.live[a.g] && SW.live[a.g].playbook; live = `<div class="sw-lv" style="color:${v.c}">${esc(v.t)}</div>${pb ? `<div class="small dim">önerilen: ${esc(pb.options.find((o) => o.id === pb.recommended).title)}</div>` : ""}`; }
     return `<div class="sw-ag" data-fn="${a.id}" style="--c:${y.c}"><div class="small dim">#${String(a.id).padStart(3, "0")} · <span style="color:${y.c};font-weight:700">K${a.l + 1} ${y.n}</span></div><div class="sw-nm">${esc(a.name)}</div><div class="small muted">${esc(a.g)}</div>${live}<div class="sw-say small dim">${esc(SW.say[a.id] || "")}</div></div>`; }).join("") : `<div class="muted">Ajan bulunamadı.</div>`;
 }
@@ -103,17 +103,17 @@ function swReactor() {
       for (let a = 0; a <= 64; a++) { const th = a / 64 * Math.PI * 2, rr = R0 * (0.85 + 0.3 * k / 40) + Math.sin(th * 3 + t * 1.2 + ph) * R0 * 0.07 + Math.cos(th * 5 - t + ph) * R0 * 0.04;
         const X = cx + Math.cos(th + k * 0.03) * rr * 1.12, Y = cy + Math.sin(th + k * 0.03) * rr * 0.8; a ? x.lineTo(X, Y) : x.moveTo(X, Y); }
       x.closePath(); x.strokeStyle = `hsla(${(k * 9 + t * 20) % 360},85%,60%,.4)`; x.lineWidth = 1; x.stroke(); }
-    const g = x.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, R0 * 0.55); g.addColorStop(0, "#4a5878"); g.addColorStop(1, "#141a26");
+    const g = x.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, R0 * 0.55); g.addColorStop(0, "#6b6657"); g.addColorStop(1, "#201f18");
     x.fillStyle = g; x.shadowColor = "#4c9aff"; x.shadowBlur = 26; x.beginPath(); x.arc(cx, cy, R0 * 0.5, 0, 7); x.fill(); x.shadowBlur = 0;
-    const bl = (t % 4) > 3.85 ? 0.15 : 1; x.fillStyle = "#e6eaf0"; [-1, 1].forEach((s) => { x.beginPath(); x.ellipse(cx + s * R0 * 0.13, cy, R0 * 0.035, R0 * 0.1 * bl, 0, 0, 7); x.fill(); });
+    const bl = (t % 4) > 3.85 ? 0.15 : 1; x.fillStyle = "#edece9"; [-1, 1].forEach((s) => { x.beginPath(); x.ellipse(cx + s * R0 * 0.13, cy, R0 * 0.035, R0 * 0.1 * bl, 0, 0, 7); x.fill(); });
     SW_MK.forEach((m, i) => { const r = SW.live[m.k], th = t * 0.3 + i * Math.PI / 3, X = cx + Math.cos(th) * R0 * 1.32, Y = cy + Math.sin(th) * R0 * 0.95;
       const go = r && r.go, sp = go ? 0.9 : 0.4; x.strokeStyle = (r && r.go ? AG_COL[r.side] : m.c) + "55"; x.lineWidth = 1; x.beginPath(); x.moveTo(cx, cy); x.lineTo(X, Y); x.stroke();
       for (let q = 0; q < 5; q++) { const u = ((t * sp + q / 5 + i * 0.13) % 1), PX = X + (cx - X) * u, PY = Y + (cy - Y) * u; x.fillStyle = "#fff"; x.globalAlpha = 0.9 - u * 0.6; x.beginPath(); x.arc(PX, PY, 2.2, 0, 7); x.fill(); x.globalAlpha = 1; }
       for (let q = 0; q < 2; q++) { const u = ((t * 0.7 + q * 0.5 + i * 0.2) % 1); x.strokeStyle = (r && r.go ? AG_COL[r.side] : m.c); x.globalAlpha = 0.5 * (1 - u); x.beginPath(); x.arc(X, Y, 10 + u * 22, 0, 7); x.stroke(); x.globalAlpha = 1; }
       const col = r && r.go ? AG_COL[r.side] : m.c, big = r && r.go ? 13 : 10;
       x.fillStyle = col; x.shadowColor = col; x.shadowBlur = r && r.go ? 20 : 10; x.beginPath(); x.arc(X, Y, big, 0, 7); x.fill(); x.shadowBlur = 0;
-      x.fillStyle = "#0b0e11"; x.fillRect(X - 3, Y - 3, 1.8, 6); x.fillRect(X + 1.5, Y - 3, 1.8, 6);
-      x.fillStyle = "#e6eaf0"; x.font = "700 10px system-ui"; x.textAlign = "center"; x.fillText(m.k.toUpperCase(), X, Y + big + 12); });
+      x.fillStyle = "#0f0f0c"; x.fillRect(X - 3, Y - 3, 1.8, 6); x.fillRect(X + 1.5, Y - 3, 1.8, 6);
+      x.fillStyle = "#edece9"; x.font = "700 10px system-ui"; x.textAlign = "center"; x.fillText(m.k.toUpperCase(), X, Y + big + 12); });
     SW.raf = requestAnimationFrame(loop);
   };
   SW.raf = requestAnimationFrame(loop);
@@ -126,7 +126,7 @@ async function swRefresh() {
 function pageSwarm() {
   clearTimeout(state.swT);
   setMain(`<div class="sw-live ${SW.lc ? "min" : ""}" id="sw-livebar"><div class="sw-lh"><b>🎙 Canlı konuşma · 100 ajan</b><span class="sw-ls" id="sw-now">Bağlanıyor…</span><span class="sw-lb"><button class="btn small voice-btn" id="sw-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn small" id="sw-min">${SW.lc ? "▼ Aç" : "▲ Küçült"}</button></span></div><div id="fl-why"></div><div id="fl-top" class="fl-top">Bağlanıyor…</div><div id="fl-feed" class="fl-feed"></div></div>
-  <div class="page-h"><h1>🧠 Ajan Ordusu <a class="btn pri small" href="#/robo3d" style="margin-left:10px;vertical-align:middle">🤖 3D robot görünümü</a></h1><div class="small muted">100 uzman ajan, 5 katman, 6 piyasa. Her piyasada aynı hat çalışır: <b>Veri → Uzman → Sentez → Risk → Karar</b>. Karar katmanı canlı Ajan Masası’ndan (SPOTTER, PRIOR, EDGE, KELLY, CLOSER, TAKER) beslenir; her sinyal için <b>seçenekler ve adımlar</b> aşağıdaki Operasyon planında çıkar. Gerçek emir göndermez. Yatırım tavsiyesi değildir.</div></div>
+  <div class="page-h"><h1>Ajan Ordusu <a class="btn pri small" href="#/robo3d" style="margin-left:10px;vertical-align:middle">🤖 3D robot görünümü</a></h1><div class="small muted">100 uzman ajan, 5 katman, 6 piyasa. Her piyasada aynı hat çalışır: <b>Veri → Uzman → Sentez → Risk → Karar</b>. Karar katmanı canlı Ajan Masası’ndan (SPOTTER, PRIOR, EDGE, KELLY, CLOSER, TAKER) beslenir; her sinyal için <b>seçenekler ve adımlar</b> aşağıdaki Operasyon planında çıkar. Gerçek emir göndermez. Yatırım tavsiyesi değildir.</div></div>
   <div id="sw-warn"></div>
   <div class="sw-pipe">${SW_LY.map((y, i) => `<div class="sw-ly" style="--c:${y.c}"><div class="small dim">KATMAN ${i + 1} · ${SW_AG.filter((a) => a.l === i).length} ajan</div><b>${y.f}</b><div class="small muted">${y.d}</div></div>`).join("")}</div>
   <div id="rx-host"></div>

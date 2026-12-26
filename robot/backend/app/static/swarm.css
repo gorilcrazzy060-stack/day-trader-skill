@@ -23,7 +23,7 @@
 .pb-o summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;list-style:none}
 .pb-o summary::-webkit-details-marker{display:none}
 .pb-t{font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:99px;background:rgba(34,197,94,.16);color:#22c55e}
-.pb-t.off{background:rgba(148,163,184,.16);color:#94a3b8}
+.pb-t.off{background:rgba(174,170,158,.16);color:#aeaa9e}
 .pb-s{margin:8px 0 2px;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.45}
 .pb-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .pb-chip{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c);background:transparent}

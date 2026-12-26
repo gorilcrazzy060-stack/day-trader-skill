@@ -42,7 +42,7 @@ VOICE.arm();
 const FL = { after: 0, st: null, mk: "", t: null, route: "#/floor" };
 const flLayerCol = { Veri: "#3b82f6", Uzman: "#22c55e", Sentez: "#a78bfa", Risk: "#ef4444", Karar: "#f59e0b" };
 const flHi = (t) => esc(t).replace(/([+-]?\d[\d.,]*\s?%|%\s?[+-]?\d[\d.,]*)/g, (x) => `<b class="fl-n ${/-/.test(x) ? "dn" : /\+/.test(x) ? "up" : ""}">${x}</b>`).replace(/\b(AL|SAT|BEKLE|BUY|SELL|LONG|SHORT)\b/g, (x) => `<b class="fl-s ${/AL|BUY|LONG/.test(x) ? "up" : /SAT|SELL|SHORT/.test(x) ? "dn" : ""}">${x}</b>`).replace(/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\b\d+[.,]\d{2,}\b)/g, (x) => `<span class="fl-p">${x}</span>`);
-const flMsg = (m) => { const c = flLayerCol[m.layer] || "#64748b", ini = String(m.label || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase(), tag = m.kind === "decision" ? "KARAR" : m.kind === "alert" ? "ALARM" : m.kind === "veto" ? "UYUM VETOSU" : "";
+const flMsg = (m) => { const c = flLayerCol[m.layer] || "#807c6f", ini = String(m.label || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase(), tag = m.kind === "decision" ? "KARAR" : m.kind === "alert" ? "ALARM" : m.kind === "veto" ? "UYUM VETOSU" : "";
   return `<div class="fl-m ${esc(m.kind)}" style="--c:${c}" data-mk="${esc(m.market)}"><div class="fl-av" style="background:${c}">${esc(ini)}</div><div class="fl-bub"><div class="h"><b>${esc(m.label)}</b>${m.num ? `<span class="dim">#${String(m.num).padStart(3, "0")}</span>` : ""}<span class="dim">${esc(m.layer)}</span>${m.to ? `<span class="fl-to">→ ${esc(m.to)}</span>` : ""}${tag ? `<span class="fl-tag">${tag}</span>` : ""}<span class="am dim" style="margin-left:auto">${agT(m.t)}</span></div><div class="t">${flHi(m.text)}</div></div></div>`; };
 async function flPoll() {
   if (state.route !== FL.route) return;
@@ -64,15 +64,15 @@ async function flPoll() {
 }
 async function pageFloor() {
   clearInterval(state.flP); FL.after = 0; FL.mk = ""; FL.route = "#/floor";
-  setMain(`<div class="page-h"><h1>🎙 Canlı Borsa Katı</h1><div class="small muted">Piyasa ajanları gerçek veriye <b>tepki vererek</b> konuşur: sinyal değişince tam tartışma (veri → uzman → boğa → ayı → risk → karar), ani harekette kısa tepki, sessizlikte nöbet okuması. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; cümleler şablon, rakamlar gerçek terminal verisidir. Canlı olmayan veri her cümlede etiketlenir. Gerçek emir yok, yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Canlı Borsa Katı</h1><div class="small muted">Piyasa ajanları gerçek veriye <b>tepki vererek</b> konuşur: sinyal değişince tam tartışma (veri → uzman → boğa → ayı → risk → karar), ani harekette kısa tepki, sessizlikte nöbet okuması. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; cümleler şablon, rakamlar gerçek terminal verisidir. Canlı olmayan veri her cümlede etiketlenir. Gerçek emir yok, yatırım tavsiyesi değildir.</div></div>
   <div id="fl-why"></div><div class="card"><div id="fl-top" class="fl-top">Bağlanıyor…</div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn voice-btn" id="fl-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="fl-pause">⏸ Duraklat</button><select class="inp" id="fl-mk"><option value="">Tüm piyasalar</option></select><button class="btn" id="fl-js">⬇ Kaydı indir</button></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn voice-btn" id="fl-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="fl-pause">Duraklat</button><select class="inp" id="fl-mk"><option value="">Tüm piyasalar</option></select><button class="btn" id="fl-js">Kaydı indir</button></div></div>
   <div class="fl-wrap"><div class="card"><div class="sec" style="margin-top:0">Canlı konuşma</div><div id="fl-feed" class="fl-feed"></div></div>
   <div class="card"><div class="sec" style="margin-top:0">Ajanlar (konuşan yeşil yanar)</div><div id="fl-ros" class="fl-ros"></div></div></div>`);
   const d = await api("/floor/state?after=0").catch((e) => { toast(e.message, "bad"); return null; }); if (!d) return; FL.st = d;
   const sel = $("#fl-mk"); Object.entries(d.markets).forEach(([k, v]) => sel.insertAdjacentHTML("beforeend", `<option value="${esc(k)}">${esc(v)}</option>`));
   let lastM = "", html = "";
-  d.agents.forEach((a) => { if (a.market !== lastM) { lastM = a.market; html += `<div class="fl-mk">${esc(d.markets[a.market] || "Küresel")}</div>`; } html += `<div class="fl-ag" data-fa="${esc(a.key)}" style="border-left:3px solid ${flLayerCol[a.layer] || "#64748b"}"><div class="n">${esc(a.label)}</div><div class="r">${esc(a.role)}</div></div>`; });
+  d.agents.forEach((a) => { if (a.market !== lastM) { lastM = a.market; html += `<div class="fl-mk">${esc(d.markets[a.market] || "Küresel")}</div>`; } html += `<div class="fl-ag" data-fa="${esc(a.key)}" style="border-left:3px solid ${flLayerCol[a.layer] || "#807c6f"}"><div class="n">${esc(a.label)}</div><div class="r">${esc(a.role)}</div></div>`; });
   $("#fl-ros").innerHTML = html;
   sel.onchange = () => { FL.mk = sel.value; $("#fl-feed").innerHTML = ""; FL.after = 0; flPoll(); };
   $("#fl-voice").onclick = () => VOICE.toggle();

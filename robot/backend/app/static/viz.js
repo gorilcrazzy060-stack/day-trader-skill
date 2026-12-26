@@ -1,9 +1,9 @@
 /* Görsel katman: robot işaretli mum grafiği, Time Machine yelpazesi, ajan oy ısı haritası (saf SVG/HTML, kütüphane yok). */
-const VZ = { up: "#22c55e", dn: "#ef4444", tx: "#8b9bb5", gr: "#1b2740", bl: "#4c9aff" };
+const VZ = { up: "#22c55e", dn: "#ef4444", tx: "#a9a497", gr: "#343325", bl: "#4c9aff" };
 function vzRobot(x, y, c, label, up) {
   const dy = up ? 22 : -22;
   return `<g transform="translate(${x},${y + dy})"><line x1="0" y1="${up ? -12 : 12}" x2="0" y2="${up ? -22 : 22}" stroke="${c}" stroke-width="1.5"/>
-  <rect x="-9" y="-8" width="18" height="15" rx="4" fill="#cfd8e6" stroke="${c}" stroke-width="1.5"/><rect x="-6" y="-5" width="12" height="7" rx="2" fill="#0b1220"/>
+  <rect x="-9" y="-8" width="18" height="15" rx="4" fill="#e0ddd5" stroke="${c}" stroke-width="1.5"/><rect x="-6" y="-5" width="12" height="7" rx="2" fill="#191911"/>
   <rect x="-4.5" y="-3.5" width="3" height="4" rx="1" fill="${c}"/><rect x="1.5" y="-3.5" width="3" height="4" rx="1" fill="${c}"/><line x1="0" y1="-8" x2="0" y2="-12" stroke="${c}" stroke-width="1.5"/><circle cx="0" cy="-13" r="2" fill="${c}"/>
   <text y="${up ? 22 : -14}" text-anchor="middle" font-size="11" font-weight="700" fill="${c}">${label}</text></g>`;
 }
@@ -26,7 +26,7 @@ function dtChart(d) {
   if (st.state === "triggered" && st.bar_index != null) s += vzRobot(X(st.bar_index), Y(B[st.bar_index].l), VZ.up, "AL", true);
   if (st.state === "below") s += vzRobot(X(B.length - 1), Y(B[B.length - 1].h), VZ.dn, "SAT", false);
   const step = Math.max(1, Math.round(B.length / 8)); B.forEach((b, i) => { if (i % step === 0) s += `<text x="${X(i)}" y="${H - 8}" font-size="10" fill="${VZ.tx}" text-anchor="middle">${esc(b.t)}</text>`; });
-  return `<div class="mh-card"><h3>📈 Bugünün mumları ve robot işareti</h3><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Mum grafiği: ${esc(d.symbol)}; durum ${esc(st.state || "")}${p ? "; giriş " + fmt(p.entry) + ", stop " + fmt(p.stop) + ", hedef " + fmt(p.target) : ""}">${s}</svg><div class="small dim">Robot işareti kırılımın tetiklendiği mumu gösterir (tavsiye değil, sanal). Kesikli çizgiler stop ve hedef.${d.sim ? " Veri simülasyon." : ""}</div></div>`;
+  return `<div class="mh-card"><h3>Bugünün mumları ve robot işareti</h3><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Mum grafiği: ${esc(d.symbol)}; durum ${esc(st.state || "")}${p ? "; giriş " + fmt(p.entry) + ", stop " + fmt(p.stop) + ", hedef " + fmt(p.target) : ""}">${s}</svg><div class="small dim">Robot işareti kırılımın tetiklendiği mumu gösterir (tavsiye değil, sanal). Kesikli çizgiler stop ve hedef.${d.sim ? " Veri simülasyon." : ""}</div></div>`;
 }
 function dtFan(mc, p) {
   const B = mc && mc.bands; if (!B || B.length < 3) return "";
@@ -45,6 +45,6 @@ function vzHeat() {
   const col = { LONG: VZ.up, SHORT: VZ.dn }, tx = { LONG: "AL", SHORT: "SAT", FLAT: "yönsüz", PASS: "pas" };
   let al = 0, sa = 0, ps = 0;
   const rows = names.map((nm) => `<tr><td class="small" style="padding:3px 8px 3px 0;white-space:nowrap">${esc(nm)}</td>${ms.map((m) => { const a = SW.live[m.k].agents.find((x) => x.name === nm), v = a ? a.vote : null; if (v === "LONG") al++; else if (v === "SHORT") sa++; else ps++;
-    return `<td title="${esc(m.k)} · ${esc(nm)}: ${v ? tx[v] || esc(v) : "yok"}" style="padding:2px"><div style="width:100%;min-width:54px;height:24px;border-radius:5px;background:${col[v] || "#3a4458"};opacity:${v ? 1 : 0.35};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">${v ? tx[v] || esc(v) : "—"}</div></td>`; }).join("")}</tr>`).join("");
+    return `<td title="${esc(m.k)} · ${esc(nm)}: ${v ? tx[v] || esc(v) : "yok"}" style="padding:2px"><div style="width:100%;min-width:54px;height:24px;border-radius:5px;background:${col[v] || "#4d4c41"};opacity:${v ? 1 : 0.35};color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">${v ? tx[v] || esc(v) : "—"}</div></td>`; }).join("")}</tr>`).join("");
   return `<div class="card" style="margin-top:14px"><div class="sec" style="margin-top:0">🔥 Ajan oy ısı haritası <span class="small dim">· karar hattındaki gerçek oylar</span></div><div style="overflow:auto"><table style="border-collapse:separate;border-spacing:0;width:100%"><thead><tr><th></th>${ms.map((m) => `<th class="small" style="color:${m.c}">${esc(m.k)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="small dim" style="margin-top:6px">AL ${al} · SAT ${sa} · yönsüz/pas ${ps}. Burada yalnız karar hattında oy veren ajanlar var; 100 ajanın tamamı oy vermez. ${Object.values(SW.live).some((r) => r && r.simulated) ? "Veri SİMÜLASYON." : ""}</div></div>`;
 }

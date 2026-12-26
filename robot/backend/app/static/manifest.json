@@ -1,2 +1,25 @@
-{"name":"Global AI Trading","short_name":"AI Trading","description":"7/24 küresel piyasa analizi (paper)","start_url":"./","scope":"./","display":"standalone","background_color":"#0b0f14","theme_color":"#0b0f14","lang":"tr",
- "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+ "name": "CRAZZYGORİLLA",
+ "short_name": "CrazzyGorilla",
+ "description": "7/24 küresel piyasa analizi (paper)",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#12120d",
+ "theme_color": "#12120d",
+ "lang": "tr",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

@@ -65,7 +65,7 @@ async function rbRefresh() {
 }
 function pageRobo3d() {
   clearTimeout(state.rbT); clearTimeout(RB.F); cancelAnimationFrame(RB.raf); RB.drag = null; RB.T = 0; RB.loaded = false;
-  setMain(`<div id="rb-wrap" class="rb-wrap"><div class="page-h"><h1>🤖 3D Robot Ordusu</h1><div class="small muted">100 ajan, 3 boyutlu robot olarak. Sahneyi <b>sürükleyerek döndür</b>; robotların başı imlecini izler. Üstteki holograflar 6 piyasanın <b>canlı karar</b> robotlarıdır. Hareketler görsel; sinyal tavsiye değil, sanal hesap.</div></div>
+  setMain(`<div id="rb-wrap" class="rb-wrap"><div class="page-h"><h1>3D Robot Ordusu</h1><div class="small muted">100 ajan, 3 boyutlu robot olarak. Sahneyi <b>sürükleyerek döndür</b>; robotların başı imlecini izler. Üstteki holograflar 6 piyasanın <b>canlı karar</b> robotlarıdır. Hareketler görsel; sinyal tavsiye değil, sanal hesap.</div></div>
   <div class="rb-stage" id="rb-stage"><canvas id="rb-cv"></canvas><div class="rb-floor"></div><div class="rb-core"></div><div class="rb-ring" id="rb-ring"></div><span class="rb-badge sim" id="rb-badge">yükleniyor…</span><span class="rb-hint">sürükle · imleci hareket ettir</span></div>
   <div id="rb-heat"></div><div class="rb-bar" id="rb-lyr"></div><div class="rb-bar" id="rb-mkt"></div><div class="small dim" id="rb-n" style="margin-bottom:6px"></div>
   <div class="rb-grid" id="rb-grid"></div><div class="rb-det" id="rb-det"></div>

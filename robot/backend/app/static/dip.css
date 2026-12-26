@@ -15,8 +15,8 @@
 .dp-data summary{cursor:pointer}
 .dp-data textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 var(--mono)}
 .dp-bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.dp-bar{height:6px;border-radius:4px;background:#1f2937;overflow:hidden}.dp-bar i{display:block;height:100%;border-radius:4px;transition:width .4s}
-.dp-c.off{--c:#475569;opacity:.55}.dp-b{transition:box-shadow .2s}.dp-b:hover{box-shadow:0 0 0 1px var(--c)}
+.dp-bar{height:6px;border-radius:4px;background:#2f2e25;overflow:hidden}.dp-bar i{display:block;height:100%;border-radius:4px;transition:width .4s}
+.dp-c.off{--c:#605c50;opacity:.55}.dp-b{transition:box-shadow .2s}.dp-b:hover{box-shadow:0 0 0 1px var(--c)}
 .dp-sec>summary{cursor:pointer}
 
 /* Fiyat hareketi · yörüngedeki ajanlar */

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CRAZZYGORİLLA GLOBAL AI TRADING</title>
 <meta name="description" content="7/24 yapay zekâ destekli küresel piyasa analiz terminali (paper trading)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Cpath d='M5 22l7-8 5 5 10-12' fill='none' stroke='%2322c55e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="goril-mini.jpg">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0b0e11">
+<meta name="theme-color" content="#12120d">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="AI Trading">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="CrazzyGorilla">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="swarm.css">
@@ -21,17 +21,15 @@
 <link rel="stylesheet" href="fx.css">
 <link rel="stylesheet" href="robo3d.css">
 <link rel="stylesheet" href="masa3d.css">
+<link rel="stylesheet" href="kimlik.css">
 </head>
 <body>
 <div id="login" class="login hidden">
   <div class="login-bg" aria-hidden="true"></div>
   <div class="login-wrap">
     <div class="login-hero">
-      <div class="brand-xl" aria-label="CRAZZYGORİLLA">CRAZZYGORİLLA</div>
-      <div class="brand-line"></div>
-      <div class="brand-sub2">GLOBAL AI TRADING</div>
-      <p class="hero-p">24/7 küresel piyasa istihbaratı · kripto, hisse, döviz, emtia · yapay zekâ analizi ve sanal (paper) robotlar</p>
-      <div class="hero-chips"><span>₿ Kripto Robotu</span><span>◆ AMD · NVIDIA</span><span>⚡ Kritik Veri</span><span>📉 41 İndikatör</span></div>
+      <div class="brand-xl" aria-label="CRAZZYGORİLLA"><span>CRAZZY</span><span>GORİLLA</span></div>
+      <p class="hero-p">12 ajan masada çalışır. Son sözü sen söylersin.</p>
     </div>
     <div class="login-card">
       <h1 id="login-title">Giriş</h1>
@@ -50,8 +48,8 @@
 
 <div id="app" class="app hidden">
   <header class="topbar">
-    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menü">☰</button>
-    <div class="brand-sm"><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22l7-8 5 5 10-12" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg> <span class="brand-big" style="font-size:13px">CRAZZYGORİLLA</span><span class="brand-sub">GLOBAL AI TRADING</span></div>
+    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menü"><svg class="ik" viewBox="0 0 256 256" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/></svg></button>
+    <a class="brand-sm" href="#/masa3d"><img src="goril-mini.jpg" alt="" width="34" height="34"><span class="brand-big">CRAZZYGORİLLA</span></a>
     <div class="top-badges" id="top-badges"></div>
     <div class="spacer"></div>
     <div class="clock mono" id="clock"></div>
@@ -64,6 +62,7 @@
 
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card" id="modal-card"></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
+<script src="ikon.js"></script>
 <script src="app.js"></script>
 <script src="swarm.js"></script>
 <script src="viz.js"></script>

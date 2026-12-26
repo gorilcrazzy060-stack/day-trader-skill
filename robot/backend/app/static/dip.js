@@ -1,7 +1,7 @@
 /* Dip Avcısı ajanı (Borsa İstanbul): düşüşteki hisseleri 4 kriterle süzer.
    Fiyat kriteri gerçek günlük mumlardan; bilanço kriterleri yalnız girilen veriyle çalışır, veri yoksa "veri yok" denir. Yatırım tavsiyesi değildir. */
 const DP = { c: ["price", "multiples", "growth", "cash"], drop: 15, show: "aday", t: null, route: "#/dip" };
-const DP_ST = { pass: ["✓", "#22c55e", "geçti"], fail: ["✗", "#ef4444", "kaldı"], nodata: ["?", "#64748b", "veri yok"] };
+const DP_ST = { pass: ["✓", "#22c55e", "geçti"], fail: ["✗", "#ef4444", "kaldı"], nodata: ["?", "#807c6f", "veri yok"] };
 const DP_V = { gecti: ["GEÇTİ", "#22c55e"], veri_eksik: ["VERİ EKSİK", "#f59e0b"], elendi: ["ELENDİ", "#ef4444"] };
 const dpChip = (c) => { const s = DP_ST[c.state]; return `<span class="dp-c" style="--c:${s[1]}" title="${esc(c.detail)}"><b>${s[0]}</b> ${esc(c.name)}</span>`; };
 function dpRow(r) {
@@ -50,7 +50,7 @@ async function dpFilter() {
 
 /* ---------- Canlı Dip Ekibi (API anahtarı gerekmez) ---------- */
 const DP_VC = { ok: "#22c55e", wait: "#f59e0b", no: "#ef4444" };
-const DP_VT = { aday: "#22c55e", izle: "#f59e0b", bicak: "#ef4444", uzak: "#64748b" };
+const DP_VT = { aday: "#22c55e", izle: "#f59e0b", bicak: "#ef4444", uzak: "#807c6f" };
 const DP_ORDER = [["deep", "Dip"], ["rsi", "RSI"], ["vol", "Hacim"], ["turn", "Dönüş"], ["risk", "Risk"], ["fund", "Bilanço"]];
 function dpCard(b) {
   const c = DP_VT[b.verdict];
@@ -68,7 +68,7 @@ const DPO = { f: "onay", sel: null, auto: false };
 function dpoOrbit(b) {
   const c = DPO_ST[b.plan.state][1], N = DPO_AG.length;
   const dots = DPO_AG.map(([k, ch, nm], i) => {
-    const a = (i / N) * 2 * Math.PI - Math.PI / 2, x = 70 + 52 * Math.cos(a), y = 70 + 52 * Math.sin(a), v = b.votes[k], col = v ? DP_VC[v] : "#475569";
+    const a = (i / N) * 2 * Math.PI - Math.PI / 2, x = 70 + 52 * Math.cos(a), y = 70 + 52 * Math.sin(a), v = b.votes[k], col = v ? DP_VC[v] : "#605c50";
     return `<g class="dpo-dot ${v === "ok" ? "ok" : ""}" data-ag="${k}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${nm}: ${v ? DPO_VT[v] + " — " + esc(b.why[k] || "") : "bilanço verisi girilmemiş, oy vermedi"}</title><circle r="10" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="1.5"/><text class="dpo-l" y="3.5" text-anchor="middle" fill="${col}">${ch}</text></g>`;
   }).join("");
   return `<svg viewBox="0 0 140 140" class="dpo-svg"><circle cx="70" cy="70" r="52" fill="none" stroke="${c}" stroke-opacity=".3" stroke-dasharray="2 4"/><g class="dpo-spin">${dots}</g><circle cx="70" cy="70" r="30" fill="${c}" fill-opacity=".1" stroke="${c}" stroke-width="2"/><text x="70" y="74" text-anchor="middle" class="dpo-sym" fill="currentColor">${esc(b.symbol)}</text></svg>`;
@@ -105,7 +105,7 @@ function dpoRender(board) {
     let el = grid.querySelector(`[data-orb="${CSS.escape(b.symbol)}"]`);
     if (!el) {
       el = document.createElement("div"); el.className = "dp-r dpo-c"; el.dataset.orb = b.symbol;
-      el.innerHTML = `<div class="dpo-top"></div><div class="dpo-btns"><button class="btn small" data-op>📈 Grafik · teknik analiz · motor sinyali</button></div><div class="dpo-chart"></div>`;
+      el.innerHTML = `<div class="dpo-top"></div><div class="dpo-btns"><button class="btn small" data-op>Grafik · teknik analiz · motor sinyali</button></div><div class="dpo-chart"></div>`;
       el.querySelector("[data-op]").onclick = () => dpoSelect(b.symbol, true); grid.appendChild(el);
     }
     el.style.setProperty("--c", c); el.classList.toggle("go", b.plan.state === "go");
@@ -152,9 +152,9 @@ async function dpPoll() {
 }
 async function pageDip() {
   clearInterval(state.dpP); clearTimeout(DP.t); DPC.after = 0; DPC.bts = 0; DPC.board = []; DPO.auto = false; DPO.sel = null; DPO.f = "onay"; DP.route = "#/dip";
-  setMain(`<div class="page-h"><h1>🪂 Dip Avcısı · Canlı Ekip</h1><div class="small muted">Borsa İstanbul'daki düşüşteki hisseleri 9 ajan canlı tartışır: veri, BIST 100, dip, aşırı satım, hacim, dönüş, risk, bilanço, karar. Gerçek günlük mumlarla çalışır, <b>API anahtarı gerekmez</b>. Yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Dip Avcısı · Canlı Ekip</h1><div class="small muted">Borsa İstanbul'daki düşüşteki hisseleri 9 ajan canlı tartışır: veri, BIST 100, dip, aşırı satım, hacim, dönüş, risk, bilanço, karar. Gerçek günlük mumlarla çalışır, <b>API anahtarı gerekmez</b>. Yatırım tavsiyesi değildir.</div></div>
     <div id="dp-why"></div><div class="card"><div id="dp-top" class="fl-top">Bağlanıyor…</div>
-    <div class="dp-bt"><button class="btn voice-btn" id="dp-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="dp-pause">⏸ Duraklat</button></div></div>
+    <div class="dp-bt"><button class="btn voice-btn" id="dp-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="dp-pause">Duraklat</button></div></div>
     <div class="fl-wrap"><div class="card"><div class="sec" style="margin-top:0">Canlı konuşma</div><div id="dp-feed" class="fl-feed"></div></div>
     <div class="card"><div class="sec" style="margin-top:0">Ekip (konuşan yeşil yanar)</div><div id="dp-ros" class="fl-ros"></div></div></div>
     <div class="card dpo-card" style="margin-top:14px"><div class="sec" style="margin-top:0">📈 Fiyat hareketi · işlem planı <span class="small dim">· ajanlar ürünün etrafında döner; sinyal verip onaylayanların TradingView fiyat hareketi açılır</span></div>
@@ -163,7 +163,7 @@ async function pageDip() {
     <div class="card" style="margin-top:14px"><div class="sec" style="margin-top:0">Dip panosu <span class="small dim">· rozetin üstüne gel: ajanın gerekçesi</span></div><div id="dp-board" class="dp-list"></div></div>
     <details class="card dp-sec" style="margin-top:14px"><summary><b>4 kriterli süzgeç (video yöntemi)</b> <span class="small dim">· bilanço kriterleri için veri girilebilir</span></summary><div id="dp-host" style="margin-top:10px">Açmak için tıkla…</div></details>`);
   const d = await api("/agents/dip/crew?after=0").catch((e) => { toast(e.message, "bad"); return null; }); if (!d) return; DPC.st = d;
-  $("#dp-ros").innerHTML = d.agents.map((a) => `<div class="fl-ag" data-fa="${esc(a.key)}" style="border-left:3px solid ${flLayerCol[a.layer] || "#64748b"}"><div class="n">${esc(a.name)}</div><div class="r">${esc(a.role)}</div></div>`).join("");
+  $("#dp-ros").innerHTML = d.agents.map((a) => `<div class="fl-ag" data-fa="${esc(a.key)}" style="border-left:3px solid ${flLayerCol[a.layer] || "#807c6f"}"><div class="n">${esc(a.name)}</div><div class="r">${esc(a.role)}</div></div>`).join("");
   $("#dp-voice").onclick = () => VOICE.toggle();
   const pb = $("#dp-pause"); pb.onclick = async () => { const p = !(DPC.st && DPC.st.paused); await api("/agents/dip/crew/pause", { method: "POST", body: { paused: p } }); pb.textContent = p ? "▶ Sürdür" : "⏸ Duraklat"; dpPoll(); };
   let loaded = false; document.querySelector(".dp-sec").addEventListener("toggle", (e) => { if (e.target.open && !loaded) { loaded = true; $("#dp-host").textContent = "Taranıyor…"; dpFilter(); } });

@@ -3,7 +3,7 @@ body.fx-on{--fx-g:34,197,94;--fx-r:244,63,94;--fx-b:45,212,191}
 /* sabit arka plan: yavaş kayan ızgara + köşe parıltısı */
 .fx-bg{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;
   background:radial-gradient(700px 420px at 85% -5%,rgba(var(--fx-b),.10),transparent),radial-gradient(600px 380px at -5% 105%,rgba(76,154,255,.08),transparent),
-  linear-gradient(rgba(120,150,200,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(120,150,200,.05) 1px,transparent 1px) 0 0/44px 44px;
+  linear-gradient(rgba(178,168,142,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(178,168,142,.05) 1px,transparent 1px) 0 0/44px 44px;
   animation:fxgrid 40s linear infinite}
 @keyframes fxgrid{to{background-position:0 0,0 0,44px 44px,44px 44px}}
 body:not(.fx-on) .fx-bg,body:not(.fx-on) .fx-scan{display:none}
@@ -38,11 +38,11 @@ body:not(.fx-on) .fx-chip{display:none}
 @media(max-width:1300px){.fx-chip{display:none}}
 body.fx-on .clock{white-space:nowrap}
 /* açılış ekranı */
-#fx-boot{position:fixed;inset:0;z-index:999;background:#060a12;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#fx-boot{position:fixed;inset:0;z-index:999;background:#0e0e09;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
 #fx-boot.out{opacity:0;pointer-events:none}
-#fx-boot .bx{width:min(520px,88vw);font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8fa6c8}
-#fx-boot h2{margin:0 0 14px;font:700 20px system-ui,sans-serif;letter-spacing:2px;color:#e6eaf0}
+#fx-boot .bx{width:min(520px,88vw);font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#b8b19f}
+#fx-boot h2{margin:0 0 14px;font:700 20px system-ui,sans-serif;letter-spacing:2px;color:#edece9}
 #fx-boot .ln{opacity:0;animation:fxin .3s forwards}#fx-boot .ln b{color:#4ade80}
-#fx-boot .pb{height:3px;background:#16213a;border-radius:2px;margin-top:16px;overflow:hidden}#fx-boot .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2dd4bf,#3b82f6);transition:width .25s}
+#fx-boot .pb{height:3px;background:#2e2d1f;border-radius:2px;margin-top:16px;overflow:hidden}#fx-boot .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2dd4bf,#3b82f6);transition:width .25s}
 .fx-tog{font-size:15px;padding:4px 9px}.fx-tog.off{opacity:.5}
 @media(prefers-reduced-motion:reduce){.fx-bg,.fx-scan,#fx-boot{display:none!important}body.fx-on *{animation:none!important;transition:none!important}}

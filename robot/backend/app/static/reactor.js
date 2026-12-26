@@ -6,7 +6,7 @@ const RX_AG = [["taker", "TAKER", "#3b82f6", "Uygulayıcı"], ["spotter", "SPOTT
   ["edge", "EDGE", "#ec4899", "Avantaj"], ["closer", "CLOSER", "#f97316", "Çıkış"], ["prior", "PRIOR", "#d4a017", "Olasılık"]];
 const RX_V = { LONG: "AL", SHORT: "SAT", FLAT: "NÖTR", PASS: "GEÇ" };
 const rxAg = (r, id) => r && r.agents.find((a) => a.id === id);
-const rxCol = (v) => (v === "LONG" ? "#16a34a" : v === "SHORT" ? "#dc2626" : v === "FLAT" ? "#64748b" : "#94a3b8");
+const rxCol = (v) => (v === "LONG" ? "#16a34a" : v === "SHORT" ? "#dc2626" : v === "FLAT" ? "#807c6f" : "#aeaa9e");
 const rxM = () => SW_MK[SW.sel];
 
 function rxSpark(arr, col, h = 34) {
@@ -26,15 +26,15 @@ function rxReactor() {
     if (cv.clientWidth !== W || cv.clientHeight !== H) { W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; }
     const t = ts * 0.001, cx = W / 2, cy = H / 2 + 6, R = Math.min(W * 0.34, H * 0.36), r = RX.r;
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
-    const bg = x.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.6); bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#eef2fb"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    const bg = x.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.6); bg.addColorStop(0, "#ffffff"); bg.addColorStop(1, "#f8f6f1"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
     for (let k = 0; k < 70; k++) { const ph = k * 0.31; x.beginPath();
       for (let a = 0; a <= 72; a++) { const th = a / 72 * Math.PI * 2, rr = R * (0.9 + 0.28 * k / 70) + Math.sin(th * 3 + t * 1.1 + ph) * R * 0.06 + Math.cos(th * 5 - t * 0.8 + ph) * R * 0.04;
         const X = cx + Math.cos(th + k * 0.02) * rr * 1.25, Y = cy + Math.sin(th + k * 0.02) * rr * 0.78; a ? x.lineTo(X, Y) : x.moveTo(X, Y); }
       x.closePath(); x.strokeStyle = `hsla(${(k * 5 + t * 14) % 360},80%,58%,.42)`; x.lineWidth = 1; x.stroke(); }
-    const og = x.createRadialGradient(cx - R * 0.15, cy - R * 0.2, 4, cx, cy, R * 0.6); og.addColorStop(0, "#ffffff"); og.addColorStop(1, "#dfe6f5");
-    x.shadowColor = "rgba(80,110,190,.35)"; x.shadowBlur = 24; x.fillStyle = og; x.beginPath(); x.ellipse(cx, cy, R * 0.62, R * 0.5, 0, 0, 7); x.fill(); x.shadowBlur = 0;
+    const og = x.createRadialGradient(cx - R * 0.15, cy - R * 0.2, 4, cx, cy, R * 0.6); og.addColorStop(0, "#ffffff"); og.addColorStop(1, "#f0ede4");
+    x.shadowColor = "rgba(160,147,110,.35)"; x.shadowBlur = 24; x.fillStyle = og; x.beginPath(); x.ellipse(cx, cy, R * 0.62, R * 0.5, 0, 0, 7); x.fill(); x.shadowBlur = 0;
     const bl = (t % 4) > 3.85 ? 0.15 : 1, tk = r && rxAg(r, "taker"), mood = r && r.go ? 1 : 0;
-    x.fillStyle = "#111827"; [-1, 1].forEach((s) => { x.beginPath(); x.ellipse(cx + s * R * 0.17, cy - R * 0.02, R * 0.045, R * (0.1 + mood * 0.02) * bl, s * 0.08, 0, 7); x.fill(); });
+    x.fillStyle = "#201f17"; [-1, 1].forEach((s) => { x.beginPath(); x.ellipse(cx + s * R * 0.17, cy - R * 0.02, R * 0.045, R * (0.1 + mood * 0.02) * bl, s * 0.08, 0, 7); x.fill(); });
     if (r && r.go) { x.strokeStyle = rxCol(r.side); x.lineWidth = 2.2; x.beginPath(); x.arc(cx, cy + R * 0.12, R * 0.1, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); }
     RX_AG.forEach(([id, nm, col], i) => { const a = rxAg(r, id), th = t * 0.22 + i * Math.PI / 3 - Math.PI / 2, X = cx + Math.cos(th) * R * 1.32, Y = cy + Math.sin(th) * R * 0.92, on = a && a.vote !== "PASS";
       x.strokeStyle = col + "66"; x.lineWidth = 1; x.beginPath(); x.moveTo(cx, cy); x.lineTo(X, Y); x.stroke();
@@ -42,7 +42,7 @@ function rxReactor() {
       x.shadowColor = col; x.shadowBlur = on ? 18 : 6; x.fillStyle = col; x.beginPath(); x.arc(X, Y, on ? 14 : 11, 0, 7); x.fill(); x.shadowBlur = 0;
       x.fillStyle = "#fff"; x.fillRect(X - 4, Y - 4, 2.4, 8); x.fillRect(X + 1.6, Y - 4, 2.4, 8);
       const lb = `${nm} · ${a ? RX_V[a.vote] || "GEÇ" : "—"}`; x.font = "700 10px system-ui"; const tw = x.measureText(lb).width + 12, lx = Math.min(W - tw - 4, Math.max(4, X - tw / 2)), ly = Y + 20;
-      x.fillStyle = "#ffffffee"; x.strokeStyle = col; x.lineWidth = 1; x.beginPath(); x.roundRect(lx, ly, tw, 16, 6); x.fill(); x.stroke(); x.fillStyle = "#1f2937"; x.textAlign = "left"; x.fillText(lb, lx + 6, ly + 11.5); });
+      x.fillStyle = "#ffffffee"; x.strokeStyle = col; x.lineWidth = 1; x.beginPath(); x.roundRect(lx, ly, tw, 16, 6); x.fill(); x.stroke(); x.fillStyle = "#2f2e25"; x.textAlign = "left"; x.fillText(lb, lx + 6, ly + 11.5); });
     RX.raf = requestAnimationFrame(loop);
   };
   RX.raf = requestAnimationFrame(loop);
@@ -75,7 +75,7 @@ function rxTrade(r) {
   const open = RX.acc && RX.acc.open ? RX.acc.open.find((p) => p.symbol === m.s || (p.key && String(p.key).endsWith(":" + m.s))) : null;
   let body = "", head;
   if (side === "FLAT" || cl.stop == null) {
-    head = `<span class="gd-pill" style="--c:#64748b">YÖN YOK</span>`;
+    head = `<span class="gd-pill" style="--c:#807c6f">YÖN YOK</span>`;
     body = `<div class="gd-note">Aroon yukarı ve aşağı eşit olduğu için yön yok; <b>giriş, stop ve hedef</b> yön oluşunca burada ve grafikte çıkar.</div>`;
   } else {
     const sd = Math.abs(px - cl.stop), td = Math.abs(cl.target - px), sp = sd / px * 100, tp = td / px * 100, ex = (eq * 0.01) / sd, go = r.go;
@@ -106,7 +106,7 @@ function rxPaint() {
     prob = `<svg viewBox="0 0 300 100" preserveAspectRatio="none" class="gd-pr"><polyline points="${P} 300,90 0,90" fill="#f59e0b33" stroke="none"/><polyline points="${P}" fill="none" stroke="#d97706" stroke-width="1.6"/><line x1="${ed.breakeven_win * 300}" x2="${ed.breakeven_win * 300}" y1="0" y2="90" stroke="#dc2626" stroke-dasharray="4 3"/><line x1="${pr.win * 300}" x2="${pr.win * 300}" y1="0" y2="90" stroke="#16a34a"/></svg>
       <div class="gd-leg"><span style="color:#16a34a">● kazanma %${Math.round(pr.win * 100)}</span><span style="color:#dc2626">┆ başa baş %${Math.round(ed.breakeven_win * 100)}</span><span>${pr.n} benzer geçmiş durum${pr.n < 30 ? " · örnek az, güvenme" : ""}</span></div>`;
   }
-  const heat = `<div class="gd-heat"><div></div>${RX_AG.map(([, nm]) => `<small>${nm.slice(0, 3)}</small>`).join("")}${SW_MK.map((x) => { const L = SW.live[x.k]; return `<small class="hm">${esc(x.k)}</small>` + RX_AG.map(([id]) => { const g = L && L.agents && L.agents.find((q) => q.id === id); return `<i title="${esc(x.k + " · " + id)}" style="background:${g ? rxCol(g.vote) : "#e5e7eb"};opacity:${g && g.vote === "PASS" ? 0.35 : 1}"></i>`; }).join(""); }).join("")}</div>`;
+  const heat = `<div class="gd-heat"><div></div>${RX_AG.map(([, nm]) => `<small>${nm.slice(0, 3)}</small>`).join("")}${SW_MK.map((x) => { const L = SW.live[x.k]; return `<small class="hm">${esc(x.k)}</small>` + RX_AG.map(([id]) => { const g = L && L.agents && L.agents.find((q) => q.id === id); return `<i title="${esc(x.k + " · " + id)}" style="background:${g ? rxCol(g.vote) : "#e9e9e7"};opacity:${g && g.vote === "PASS" ? 0.35 : 1}"></i>`; }).join(""); }).join("")}</div>`;
   const eqc = a && a.curve && a.curve.length > 1 ? rxSpark(a.curve, "#16a34a", 54) : `<div class="gd-na">henüz kapanmış sanal işlem yok</div>`;
   const acc = a ? `<div class="gd-big">$${num(a.equity, 2)}</div><div class="gd-kvs c2"><div class="gd-kv"><span>Başlangıç</span><b>$${num(a.start, 0)}</b></div><div class="gd-kv"><span>Gerçekleşen</span><b style="color:${a.realized >= 0 ? "#16a34a" : "#dc2626"}">${num(a.realized, 2)}</b></div><div class="gd-kv"><span>Açık K/Z</span><b>${num(a.unrealized, 2)}</b></div><div class="gd-kv"><span>İşlem</span><b>${a.stats.n} · kazanma ${a.stats.win_rate == null ? "—" : Math.round(a.stats.win_rate * 100) + "%"}</b></div></div>${eqc}<div class="gd-sub">SANAL hesap · gerçek para yok${a.stats.reliable ? "" : " · 100 işlemden önce kanıt sayılmaz"}</div>` : `<div class="gd-na">Sanal hesap alınamadı.</div>`;
   host.innerHTML = `<div class="gd">
@@ -114,10 +114,10 @@ function rxPaint() {
    <div class="gd-strip">${strip}</div>
    <div class="gd-mid"><div class="gd-col"><div class="gd-t">SİNYAL ŞERİDİ</div>${[["Fiyat", s.c.slice(-60), "#2563eb"], ["Aroon yukarı", s.aroon_up.slice(-60), "#16a34a"], ["Aroon aşağı", s.aroon_down.slice(-60), "#dc2626"], ["Osilatör", osc.slice(-60), "#8b5cf6"]].map(([k, v, c]) => `<div class="gd-sc"><span>${k}</span>${rxSpark(v, c)}</div>`).join("")}</div>
     <div class="gd-rc"><canvas id="gd-rc"></canvas><div class="gd-cap">${esc(m.k)} · ${esc(m.s)} · ${price(r.price)} · ${esc(r.state)}${r.live ? " · canlı" : ""}</div></div>
-    <div class="gd-col"><div class="gd-t">KARAR</div><div class="gd-dec" style="color:${r.go ? rxCol(r.side) : "#64748b"}">${esc(tk.headline)}</div>${bars}<div class="gd-sub" style="margin-top:6px">${esc(tk.say || "")}</div></div></div>
+    <div class="gd-col"><div class="gd-t">KARAR</div><div class="gd-dec" style="color:${r.go ? rxCol(r.side) : "#807c6f"}">${esc(tk.headline)}</div>${bars}<div class="gd-sub" style="margin-top:6px">${esc(tk.say || "")}</div></div></div>
    <div class="gd-row"><div class="gd-card"><div class="gd-t">SANAL HESAP</div>${acc}</div>
     <div class="gd-card wide"><div class="gd-t">FİYAT · İŞLEM NOKTASI ${esc(m.s)}</div>${rxChart(r)}</div></div>
-   <div class="gd-row r3"><div class="gd-card trade">${rxTrade(r)}</div><div class="gd-card"><div class="gd-t">OLASILIK · KAZANMA ORANI DAĞILIMI</div>${prob}</div><div class="gd-card"><div class="gd-t">OY ISI HARİTASI · 6 PİYASA × 6 AJAN</div>${heat}<div class="gd-leg"><span style="color:#16a34a">■ AL</span><span style="color:#dc2626">■ SAT</span><span style="color:#64748b">■ NÖTR</span><span>■ GEÇ</span></div></div></div>
+   <div class="gd-row r3"><div class="gd-card trade">${rxTrade(r)}</div><div class="gd-card"><div class="gd-t">OLASILIK · KAZANMA ORANI DAĞILIMI</div>${prob}</div><div class="gd-card"><div class="gd-t">OY ISI HARİTASI · 6 PİYASA × 6 AJAN</div>${heat}<div class="gd-leg"><span style="color:#16a34a">■ AL</span><span style="color:#dc2626">■ SAT</span><span style="color:#807c6f">■ NÖTR</span><span>■ GEÇ</span></div></div></div>
    ${(r.warnings || []).map((w) => `<div class="gd-warn">⚠ ${esc(w)}</div>`).join("")}<div class="gd-sub" style="padding:6px 2px">${esc(r.note)}</div></div>`;
   host.querySelectorAll(".gd-tab").forEach((b) => (b.onclick = () => { SW.sel = +b.dataset.i; swPaintLive(); swPaintChain(); swPaintPlan(); rxLoad(); }));
   rxReactor(); rxClock();
