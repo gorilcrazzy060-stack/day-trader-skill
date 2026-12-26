@@ -30,6 +30,8 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
     terminal_api.set_monitor(_monitor)
     if (runtime.CFG.monitor_enabled if start_monitor is None else start_monitor):
         _monitor.start()
+        from app.services import keep_awake
+        keep_awake.start()
         from app.services import notifier
         if notifier.channels():
             notifier.get_notifier().start()

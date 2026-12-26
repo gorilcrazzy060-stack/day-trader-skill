@@ -166,7 +166,7 @@ function hatPaint() { const b = $("#hat-s"); if (!b) return; const [c, t] = hatS
 async function hatPing() {
   if (document.hidden || !state.token) return;
   const t0 = performance.now(), c = new AbortController(), k = setTimeout(() => c.abort(), 10000);
-  try { const r = await fetch(API + "/health", { cache: "no-store", signal: c.signal }); await r.text(); HAT.ms = r.ok ? Math.round(performance.now() - t0) : -1; } catch { HAT.ms = -1; }
+  try { const r = await fetch(API + "/health", { cache: "no-store", signal: c.signal }); const d = await r.json().catch(() => null); HAT.up = d?.awake || null; HAT.ms = r.ok ? Math.round(performance.now() - t0) : -1; } catch { HAT.ms = -1; }
   clearTimeout(k); hatPaint();
 }
 function hatOpen() {
@@ -182,9 +182,10 @@ function hatFlush() {
   const p = HAT.q; if (document.hidden || !Object.keys(p).length) return; HAT.q = {};
   Object.entries(p).forEach(([k, v]) => { lvPut(k, v[0], v[1], true); DOCK.px[k] = v; }); patchPrices(p); appTick(p); Object.entries(p).forEach(([k, v]) => chartTick(k, v[0]));
 }
+const hatUp = (s) => (s >= 172800 ? Math.floor(s / 86400) + " gündür" : s >= 7200 ? Math.floor(s / 3600) + " saattir" : Math.max(1, Math.floor(s / 60)) + " dakikadır");
 function hatSheet() {
   const [c, t] = hatSpeed();
-  sheet(`<h2>Bağlantı</h2><dl class="ap-dl"><dt>Sunucu yanıtı</dt><dd class="${c === "ok" ? "up" : c === "off" ? "down" : ""}">${t}</dd><dt>Kripto fiyatları</dt><dd>${state.live?.state === "sim" ? "Simülasyon" : hatDirect() ? "Doğrudan borsadan, her saniye" : "Sunucudan, birkaç saniyede bir"}</dd><dt>Son fiyat</dt><dd>${state.lastTick || HAT.at ? ago(Math.max(HAT.at / 1000, state.lastTick || 0)) : "bekleniyor"}</dd></dl><p class="muted">Yavaş görünüyorsa Wi-Fi ya da mobil verini kontrol et. Sunucu yeni uyandıysa bir dakika sürebilir.</p>`);
+  sheet(`<h2>Bağlantı</h2><dl class="ap-dl"><dt>Sunucu yanıtı</dt><dd class="${c === "ok" ? "up" : c === "off" ? "down" : ""}">${t}</dd>${HAT.up ? `<dt>Aralıksız çalışıyor</dt><dd>${hatUp(HAT.up.up_s)}</dd>` : ""}<dt>Kripto fiyatları</dt><dd>${state.live?.state === "sim" ? "Simülasyon" : hatDirect() ? "Doğrudan borsadan, her saniye" : "Sunucudan, birkaç saniyede bir"}</dd><dt>Son fiyat</dt><dd>${state.lastTick || HAT.at ? ago(Math.max(HAT.at / 1000, state.lastTick || 0)) : "bekleniyor"}</dd></dl><p class="muted">Yavaş görünüyorsa Wi-Fi ya da mobil verini kontrol et. Sunucu yeni uyandıysa bir dakika sürebilir.</p>`);
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { const w = HAT.ws; HAT.ws = null; w?.close(); } else { clearTimeout(HAT.t); HAT.t = null; HAT.bad = 0; hatOpen(); hatPing(); } });
 window.addEventListener("online", () => { hatPing(); hatOpen(); }); window.addEventListener("offline", hatPaint);

@@ -74,7 +74,8 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 # ------------------------------------------------------------------ public
 @route("GET", "/health", auth=False)
 def health(ctx):
-    return {"status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed()}
+    from app.services import keep_awake
+    return {"status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state()}
 
 
 def _feed() -> dict:
