@@ -58,13 +58,14 @@ function tradeSheet(id) {
 /* ---------- Bugün ---------- */
 async function pageBugun() {
   setMain(`<div class="ap ap-home"><h1 class="m3-h1">Bugün</h1>
+  <div id="yd-ban" class="yd-ban" hidden></div>
   <section class="ap-money" id="ap-money">${loading}</section>
   <a class="ap-desk" href="#/masa3d"><img src="goril-ekip.jpg" alt="" width="1000" height="848"><span><b>Çalışma Masası</b><small>12 ajan masada, 4 ekip arka ofiste. Açtığın anda kendiliğinden çalışır.</small></span></a>
   <section class="ap-a"><header><h2>Fiyatlar</h2><a href="#/piyasa">Hepsi</a></header><div class="ap-px" id="ap-px">${loading}</div></section>
   <section class="ap-b"><header><h2>Robotlar</h2><a href="#/robotlar">Yönet</a></header><div id="ap-rb">${loading}</div></section>
   <section class="ap-c"><header><h2>Açık işlemler</h2><a href="#/islemler">Hepsi</a></header><div id="ap-tr">${loading}</div></section>
   <section class="ap-d"><header><h2>Haberler</h2><a href="#/news">Hepsi</a></header><div id="ap-nw">${loading}</div></section></div>`);
-  bugunNews(); appFill();
+  yedekBanner(); bugunNews(); appFill();
 }
 async function bugunMoney() {
   try { const d = await appTrades(); if (!here("#/bugun")) return; const a = d.account, all = a.equity - a.initial, op = d.rows.filter((r) => r.status === "open");
@@ -193,7 +194,7 @@ window.addEventListener("online", () => { hatPing(); hatOpen(); }); window.addEv
 /* ---------- Ayarlar ---------- */
 function pageAyarlar() {
   const row = (ic, t, s, at) => `<${at.startsWith("href") ? "a" : 'button type="button"'} class="ap-set" ${at}>${ik(ic)}<span><b>${t}</b><small>${s}</small></span>${ik("caret-right")}</${at.startsWith("href") ? "a" : "button"}>`;
-  setMain(`<div class="ap"><div class="ap-top"><h1>Ayarlar</h1></div><div class="ap-sets">${row("device-mobile", "Telefona kur", "Ana ekrana simge ekle", 'href="#/phone"')}${row("shield-check", "Risk ve kurallar", "Zarar sınırları, acil durdurma, hesabı sıfırlama", 'href="#/risk"')}${row("bell-ringing", "Bildirimler", "Telegram ve uyarılar", 'href="#/notify"')}${row("presentation", "Günlük sunum", "Bugünün özetini dinle ve izle", 'data-a="brief"')}${row("ticker", "Canlı akış çubuğu", "Ekranın altında son fiyat ve işlemler", 'data-a="dock"')}${row("sparkle", "Görsel efektler", "Hareketleri aç ya da kapat", 'data-a="fx"')}${row("sign-out", "Çıkış yap", esc(state.user || ""), 'data-a="out"')}</div></div>`);
+  setMain(`<div class="ap"><div class="ap-top"><h1>Ayarlar</h1></div><div class="ap-sets">${row("device-mobile", "Telefona kur", "Ana ekrana simge ekle", 'href="#/phone"')}${row("clock-counter-clockwise", "Yedek", "Hesabını kaydet ya da geri yükle", 'href="#/yedek"')}${row("shield-check", "Risk ve kurallar", "Zarar sınırları, acil durdurma, hesabı sıfırlama", 'href="#/risk"')}${row("bell-ringing", "Bildirimler", "Telegram ve uyarılar", 'href="#/notify"')}${row("presentation", "Günlük sunum", "Bugünün özetini dinle ve izle", 'data-a="brief"')}${row("ticker", "Canlı akış çubuğu", "Ekranın altında son fiyat ve işlemler", 'data-a="dock"')}${row("sparkle", "Görsel efektler", "Hareketleri aç ya da kapat", 'data-a="fx"')}${row("sign-out", "Çıkış yap", esc(state.user || ""), 'data-a="out"')}</div></div>`);
   $(".ap-sets").onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return; if (a === "out") $("#logout").click(); else { document.querySelector(`#ch-menu [data-a="${a}"]`)?.click(); if (a !== "brief") toast(a === "dock" ? (document.body.classList.contains("dock-on") ? "Canlı akış açıldı" : "Canlı akış kapandı") : "Efekt ayarı değişti", "ok"); } };
 }
 $("#tb-ai").innerHTML = ik("chat"); $("#tb-set").innerHTML = ik("gear-six"); $("#tb-ai").onclick = () => chatToggle(true);

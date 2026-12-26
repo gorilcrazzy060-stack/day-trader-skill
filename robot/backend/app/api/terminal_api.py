@@ -633,6 +633,29 @@ def paper_reset(ctx):
     return {"ok": True}
 
 
+@route("GET", "/backup")
+def backup_get(ctx):
+    from app.services import backup
+    return Response(json.dumps(backup.export(T().store), ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})   # sayılar yuvarlanmaz
+
+
+@route("GET", "/backup/info")
+def backup_info(ctx):
+    from app.services import backup
+    return {**backup.summary(T().store), "hosted": bool(os.environ.get("RENDER"))}
+
+
+@route("POST", "/backup/restore")
+def backup_restore(ctx):
+    from app.services import backup
+    if ctx.body.get("confirm") != "GERI-YUKLE":
+        raise ApiError(422, "Onay için confirm='GERI-YUKLE' gönderin")
+    return backup.restore(T().store, ctx.body.get("backup"))
+
+
+backup_restore.max_body = 8_000_000
+
+
 @route("GET", "/risk/status")
 def risk_status(ctx):
     cfg = runtime.CFG
@@ -806,7 +829,7 @@ def _make_endpoint(handler, auth: bool):
                 ctx.user = user
             if request.method in ("POST", "PUT", "PATCH"):
                 raw = await request.body()
-                if len(raw) > 100_000:
+                if len(raw) > getattr(handler, "max_body", 100_000):
                     raise ApiError(413, "İstek çok büyük")
                 if raw:
                     try:
@@ -816,7 +839,7 @@ def _make_endpoint(handler, auth: bool):
                     if not isinstance(ctx.body, dict):
                         raise ApiError(400, "JSON nesnesi bekleniyor")
             data = await run_in_threadpool(handler, ctx)
-            return _json(data)
+            return data if isinstance(data, Response) else _json(data)
         except ApiError as e:
             return _json({"error": e.message}, e.status)
         except (KeyError, LookupError) as e:

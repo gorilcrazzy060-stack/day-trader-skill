@@ -61,6 +61,10 @@ class AgentTrader:
         except Exception:  # noqa: BLE001
             pass
 
+    def reload(self) -> None:      # yedekten geri yükleme sonrası
+        self.open, self.closed, self.realized, self.cool = {}, [], 0.0, {}
+        self._load()
+
     def _save(self) -> None:
         if not self.store:
             return

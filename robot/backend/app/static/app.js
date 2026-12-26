@@ -68,7 +68,7 @@ async function start() {
   window.addEventListener("hashchange", () => { state.vh = null; route(); }); window.addEventListener("popstate", () => { state.vh = location.hash || null; route(); });
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href^=\"#/\"]"); if (a) { e.preventDefault(); go(a.getAttribute("href")); } });
   route();
-  clearInterval(state.timer); state.timer = setInterval(refreshBadges, 30000); refreshBadges(); startStream(); dockInit(); briefInit(); chatInit();
+  clearInterval(state.timer); state.timer = setInterval(refreshBadges, 30000); refreshBadges(); startStream(); dockInit(); briefInit(); chatInit(); yedekInit();
 }
 function tickClock() { const n = new Date(); $("#clock").textContent = "UTC " + n.toISOString().slice(11, 19) + " · yerel " + n.toLocaleTimeString("tr-TR"); }
 async function refreshBadges() {
@@ -92,7 +92,7 @@ const NAVG = [
   ["Masa", [["#/masa3d", "desktop", "3D Masa"]]],
   ["Robotlar", [["#/robotlar", "robot", "Robotlar"]]],
   ["İşlemler", [["#/islemler", "swap", "İşlemler"], ["#/portfolio", "briefcase", "Portföy"], ["#/history", "notebook", "Geçmiş"], ["#/overview", "house-line", "Radar"]]],
-  ["Ayarlar", [["#/ayarlar", "gear-six", "Ayarlar"], ["#/phone", "device-mobile", "Telefona Kur"], ["#/risk", "shield-check", "Risk & Kurallar"], ["#/notify", "bell-ringing", "Bildirimler"]]],
+  ["Ayarlar", [["#/ayarlar", "gear-six", "Ayarlar"], ["#/phone", "device-mobile", "Telefona Kur"], ["#/yedek", "clock-counter-clockwise", "Yedek"], ["#/risk", "shield-check", "Risk & Kurallar"], ["#/notify", "bell-ringing", "Bildirimler"]]],
 ];
 const DESKG = [
   ["scanner", "Tarayıcı", [["#/markets", "chart-bar", "Piyasalar"], ["#/screener", "funnel", "Tarama Filtresi"]]],
@@ -136,7 +136,7 @@ async function route() {
   try {
     if (h.startsWith("#/co/")) return await run(() => pageCompany(h.split("/")[2]));
     if (h.startsWith("#/market/")) { const [, , mid, ...rest] = h.split("/"); return await run(() => (rest.length ? pageDetail(mid, rest.join("/")) : pageMarket(mid))); }
-    await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/ayarlar": pageAyarlar, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
+    await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/ayarlar": pageAyarlar, "#/yedek": pageYedek, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
   } catch (e) { if (nav === state.nav) main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
 const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && !/^#\/market\/[^/]+\/./.test(state.route) && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
