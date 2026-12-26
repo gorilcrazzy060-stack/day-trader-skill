@@ -120,7 +120,7 @@ const inGroup = (its, h) => its.some((i) => navHit(i[0], h));
 const deskGroup = (h) => (h.startsWith("#/market/") ? DESKG[0] : DESKG.find((d) => inGroup(d[2], h)));
 const navGroup = (h) => NAVG.find(([, its]) => inGroup(its, h)) || (deskGroup(h) ? backTo(deskGroup(h)) : undefined);
 /* bağlı sayfadan nereye dönülür: robot sayfası Robotlar'a, varlık sayfası gelinen sekmeye, gerisi Masa'ya */
-const backTo = (d) => (d[0] === "robot" ? NAVG[3] : NAVG.find((g) => g[1][0][0] === state.from) || NAVG[2]);
+const backTo = (d) => (d[0] === "robot" ? NAVG[3] : NAVG.find((g) => g[1][0][0] === state.from) || ((state.route || "").startsWith("#/market/") ? NAVG[1] : NAVG[2]));
 /* ajanın kendi sayfaları + menüde duran ilgili sayfalar */
 const deskPages = (id) => { const d = DESKG.find((x) => x[0] === id); return d ? [...d[2], ...(d[3] || []).map((r) => NAVG.flatMap((g) => g[1]).find((i) => i[0] === r))] : []; };
 function renderNav() {
@@ -139,7 +139,7 @@ async function route() {
     await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/ayarlar": pageAyarlar, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
   } catch (e) { if (nav === state.nav) main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
-const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
+const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && !/^#\/market\/[^/]+\/./.test(state.route) && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
 /* açık sekme telefonda şeridin dışında kalmasın */
 const hubBarShow = () => { const c = $("#hubbar .hb-chips"), o = c?.querySelector(".on"); if (o) c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; };
 /* Üst şerit: masaya bağlı sayfada "Masaya dön" + o ajanın sayfaları; Hesabım ve Ayarlar'da bölümün sekmeleri; masanın kendisinde boş. */
@@ -917,41 +917,33 @@ function miniScores(es) {
 }
 
 /* ---------------------------------------------------------------- detail */
-async function pageDetail(mid, symbol) {
-  const [rep, cd] = await Promise.all([api(`/analysis?market=${encodeURIComponent(mid)}&symbol=${encodeURIComponent(symbol)}`), api(`/candles?market=${encodeURIComponent(mid)}&symbol=${encodeURIComponent(symbol)}`).catch(() => null)]);
-  if (!rep.ok) { setMain(`<a href="#/market/${esc(mid)}">← ${esc(mid)}</a><div class="banner crit" style="margin-top:12px">${esc(rep.error)}</div>`); return; }
-  const d = rep.data, col = rep.action === "BUY" ? "var(--green)" : rep.action === "SELL" ? "var(--red)" : "var(--blue)";
-  const conf = Math.round(rep.confidence * 100);
-  const canAct = ["BUY", "SELL", "EXIT"].includes(rep.action);
-  setMain(`
-  <a href="#/market/${esc(mid)}" class="small">← ${esc(state.markets.find((m) => m.id === mid)?.name)}</a>
-  <div class="detail-top" style="margin-top:8px">
-    <div><h2>${esc(rep.symbol)} <span class="muted" style="font-weight:400">${esc(rep.name)}</span></h2><div class="price-big mono"><span data-px="${esc(mid)}:${esc(rep.symbol)}">${price(rep.price)}</span> <span class="small muted">${esc(rep.currency)}</span> <span class="small ${cls(rep.change_pct)}">${pct(rep.change_pct)} son gün</span></div></div>
-    <div style="margin-left:auto;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-      <div style="text-align:right">${chip(rep.action, rep.action_label)}<div class="small muted" style="margin-top:4px">Analiz eğilimi: <b>${esc(rep.bias_label)}</b> (skor ${num(rep.score)})</div></div>
-      <div class="ring" style="--p:${conf};--c:${col}" title="Güven"><span>%${conf}</span></div>
-    </div></div>
-  ${d.is_simulated ? `<div class="banner sim"><b>${esc(d.note || "SİMÜLASYON verisi")}</b> Karar mantığını denemek içindir; gerçek piyasayı yansıtmaz.</div>` : d.delayed ? `<div class="banner info">Veri kaynağı: ${esc(d.source)} (gecikmeli / resmî olmayan). Hızlı strateji için uygun değildir.</div>` : ""}
-  ${!d.fresh ? `<div class="banner crit"><b>Veri eski</b> — ${esc(d.freshness_note)}. Kural 1 gereği sinyal üretilmez.</div>` : ""}
-  ${!d.market_open ? `<div class="banner info">Piyasa kapalı: analiz son seans verisiyle yapıldı; yeni işlem sinyali verilmez.</div>` : ""}
-  <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><h3>Grafik · ${esc(rep.timeframe)} · ${esc(d.source)}</h3><div class="small muted">Rejim: <b>${esc(rep.regime.label)}</b> · ADX ${num(rep.regime.adx, 0)} · volatilite %${Math.round(rep.regime.vol_percentile * 100)}</div></div>
-    <div class="fibbar"><button type="button" id="fib-draw" class="btn sm">✎ Fibonacci çiz</button><button type="button" id="fib-clear" class="btn sm">Çizimleri sil</button>
-      <label class="small muted"><input type="checkbox" id="fib-auto"> Otomatik fib (çizim yokken)</label><label class="small muted"><input type="checkbox" id="fib-ext"> Hedef uzatmaları</label><span class="small" id="fib-hint" style="color:#fbbf24"></span><span id="fib-list"></span></div>
-    <canvas id="chart" height="360" aria-label="Mum grafiği"></canvas>
-    <div class="legend"><span><i style="background:#f59e0b"></i>EMA20</span><span><i style="background:#4c9aff"></i>EMA50</span><span><i style="background:#a78bfa"></i>EMA200</span><span><i style="background:#6e6a5f"></i>Bollinger</span><span><i style="background:#2dd4bf;opacity:.7"></i>Destek/direnç</span><span>▲▼ güçlü formasyon</span><span><i style="background:#f59e0b"></i>Fibonacci</span>${rep.plan ? `<span><i style="background:var(--red)"></i>Stop</span><span><i style="background:var(--green)"></i>Hedef</span>` : ""}</div></div>
-
-  ${cd && cd.fib ? fibCard(cd.fib, rep) : ""}
-  ${mid === "crypto" ? `<div class="card" id="of-card" style="margin-top:14px"><h3>Emir defteri & akış (Order Flow)</h3><div class="muted small">Yükleniyor…</div></div>` : ""}
-  ${councilCard(rep)}
-  <h3 style="margin-top:20px">Yapay zekâ motorları</h3>
-  <div class="grid g3">${rep.engines.map(engineCard).join("")}</div>
-
-
-  <div class="card" style="margin-top:14px"><h3>Fiyat hareketi (price action) · son 30 mum ${rep.price_action.active ? `· skor <span class="${cls(rep.price_action.score)}">${num(rep.price_action.score)}</span>` : ""}</h3>
+/* varlık sayfasının alt bölümleri: [ikon, başlık, özet, içerik]; sayfanın kendisi ve grafik grafik.js'te */
+function reportSections(rep, fib, mid) {
+  const v = rep.council?.agents || [], al = v.filter((a) => a.vote === "BUY").length, sat = v.filter((a) => a.vote === "SELL").length;
+  return [
+    ["users-three", "Ajanlar ne dedi", `${al} AL, ${sat} SAT, ${v.length - al - sat} beklemede`, `${councilCard(rep)}<div class="grid g3" style="margin-top:14px">${rep.engines.map(engineCard).join("")}</div>`],
+    ["shield-check", "Plan ve risk", rep.gate.passed ? "Risk kapısından geçti" : "Risk kapısı engelledi", `<div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>İşlem planı & maliyet</h3>${rep.plan ? `<dl class="kv"><dt>Yön</dt><dd>${rep.plan.side === "long" ? "AL (long)" : "SAT (short)"}</dd><dt>Giriş</dt><dd>${price(rep.plan.entry)}</dd><dt>Stop-loss</dt><dd class="down">${price(rep.plan.stop)}</dd><dt>Hedef</dt><dd class="up">${price(rep.plan.target)}</dd><dt>Brüt ödül/risk</dt><dd>${num(rep.plan.gross_rr)}</dd><dt>Maliyet sonrası ödül/risk</dt><dd>${num(rep.plan.net_rr)}</dd><dt>Gidiş-dönüş maliyet</dt><dd>${num(rep.plan.costs.round_trip_bps, 1)} bp</dd>
+      ${rep.sizing ? `<dt>Önerilen miktar</dt><dd>${num(rep.sizing.qty, 4)}</dd><dt>Tutar</dt><dd>${num(rep.sizing.notional, 0)}</dd><dt>Risk (özsermaye)</dt><dd>%${num(rep.sizing.risk_pct_of_equity)}</dd>` : ""}</dl>${rep.plan.note ? `<div class="small warn" style="margin-top:8px">${esc(rep.plan.note)}</div>` : ""}` : `<div class="muted">Net yön olmadığı için işlem planı üretilmedi.</div>`}
+      ${rep.scenarios.plan_odds ? `<div class="small muted" style="margin-top:10px">Tarafsız rastgele yürüyüşte hedefe önce ulaşma ${Math.round(rep.scenarios.plan_odds.p_target_first * 100)}%, stop'a önce ${Math.round(rep.scenarios.plan_odds.p_stop_first * 100)}%. ${esc(rep.scenarios.plan_odds.note)}</div>` : ""}</div>
+    <div class="card"><h3>Risk kapısı · ${rep.gate.passed ? `<span class="up">GEÇTİ</span>` : `<span class="down">ENGELLİ</span>`}</h3>
+      ${rep.gate.checks.map((c) => `<div class="chk"><span class="${c.ok ? "up" : c.blocking ? "down" : "warn"}">${c.ok ? "✔" : "✖"}</span><div>${esc(c.label)}<div class="d">${esc(c.detail)}</div></div></div>`).join("")}</div>
+  </div>
+  <div style="margin-top:14px"><div class="card"><h3>Senaryolar · ${esc(rep.scenarios.horizon_text)} ufku</h3>
+      ${rep.scenarios.scenarios.map((s) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${esc(s.label)}</span><span class="mono">${price(s.price)} <span class="${cls(s.move_pct)}">(${pct(s.move_pct, 1)})</span> · %${Math.round(s.probability * 100)}</span></div><div class="bar"><i style="left:0;width:${Math.round(s.probability * 100)}%;background:${s.id === "bull" ? "var(--green)" : s.id === "bear" ? "var(--red)" : "var(--gray)"}"></i></div></div>`).join("")}
+      <div class="small dim">${esc(rep.scenarios.method)}</div></div></div>`],
+    ["wave-sine", "Teknik ayrıntılar", `${rep.price_action.events.length} formasyon, göstergeler, Fibonacci`, `<div class="card"><h3>Fiyat hareketi (price action) · son 30 mum ${rep.price_action.active ? `· skor <span class="${cls(rep.price_action.score)}">${num(rep.price_action.score)}</span>` : ""}</h3>
     ${rep.price_action.events.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>Formasyon</th><th>Yön</th><th class="r">Güç</th><th>Durum</th><th>Ne zaman</th><th>Not</th></tr></thead><tbody>${rep.price_action.events.map((e) => `<tr><td><b>${esc(e.name)}</b><div class="small dim">${e.kind === "candle" ? "mum formasyonu" : e.kind === "structure" ? "piyasa yapısı" : "grafik formasyonu"}</div></td><td>${e.dir > 0 ? `<span class="up">▲ yükseliş</span>` : e.dir < 0 ? `<span class="down">▼ düşüş</span>` : `<span class="muted">● nötr</span>`}</td><td class="r mono">%${Math.round(e.strength * 100)}</td><td class="small">${e.status === "confirmed" ? "onaylı" : e.status === "forming" ? "oluşuyor" : "mevcut yapı"}</td><td class="small">${e.bars_ago === 0 ? "son mum" : e.bars_ago + " mum önce"}</td><td class="small">${esc(e.note)}${e.target ? ` · ölçülen hedef ${price(e.target)}` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">Son 30 mumda belirgin formasyon yok.</div>`}
     <div class="small dim" style="margin-top:8px">${esc(rep.price_action.note)}</div></div>
-
+  ${fib ? fibCard(fib, rep) : ""}
   <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Teknik göstergeler</h3><dl class="kv">${Object.entries(rep.indicators).map(([k, v]) => `<dt>${esc(k.toUpperCase())}</dt><dd>${v == null ? "—" : price(v)}</dd>`).join("")}</dl></div>
+    <div class="card"><h3>Likidite · Manipülasyon · Korelasyon</h3>
+      <div class="small">Spread tahmini <b class="mono">${num(rep.liquidity.spread_bps, 1)} bp</b> · ${esc(rep.liquidity.note)}</div>
+      <div style="margin-top:8px"><span class="tag ${rep.manipulation.level === "high" ? "block" : rep.manipulation.level === "watch" ? "warn" : "ok"}">${rep.manipulation.level === "high" ? "ALARM" : rep.manipulation.level === "watch" ? "İZLEME" : "TEMİZ"}</span> ${rep.manipulation.findings.map((f) => `<div class="small" style="margin-top:4px">${esc(f.text)}</div>`).join("")}<div class="small dim" style="margin-top:4px">${esc(rep.manipulation.note)}</div></div>
+      ${rep.cross_market.length ? `<table class="tbl" style="margin-top:10px"><thead><tr><th>Referans</th><th class="r">60g</th><th class="r">Uzun</th></tr></thead><tbody>${rep.cross_market.map((c) => `<tr><td>${esc(c.label)} ${c.regime_change ? `<span class="tag warn">DEĞİŞTİ</span>` : ""}</td><td class="r mono">${num(c.corr60)}</td><td class="r mono">${num(c.corr_long)}</td></tr>`).join("")}</tbody></table>` : ""}</div>
+  </div>`],
+    ["article", "Denetçi ve gerekçe", rep.audit.verdict === "block" ? "Denetçi engelledi" : rep.audit.verdict === "caution" ? "Denetçi dikkat diyor" : "Denetçi sorun bulmadı", `<div class="grid g2" style="margin-top:14px">
     <div class="card"><h3>AI 7 · Bağımsız Denetçi — <span class="${rep.audit.verdict === "block" ? "down" : rep.audit.verdict === "caution" ? "warn" : "up"}">${rep.audit.verdict === "block" ? "ENGEL" : rep.audit.verdict === "caution" ? "DİKKAT" : "TEMİZ"}</span></h3>
       <div class="small muted" style="margin-bottom:8px">Bağımsız kanıt sayısı: <b>${rep.audit.independent_clusters}</b> (${esc((rep.audit.evidence_lineages || []).join(", ") || "—")}) · güven üst sınırı %${Math.round(rep.audit.confidence_cap * 100)}</div>
       ${rep.audit.findings.map((f) => `<div class="find"><span class="tag ${f.level}">${f.level === "block" ? "ENGEL" : f.level === "warn" ? "UYARI" : "BİLGİ"}</span><div>${esc(f.text)}</div></div>`).join("") || `<div class="muted">Bulgu yok.</div>`}</div>
@@ -961,36 +953,11 @@ async function pageDetail(mid, symbol) {
       ${rep.devil.invalidation ? `<div class="banner info" style="margin:10px 0 0">${esc(rep.devil.invalidation.text)}</div>` : ""}
       ${rep.devil.watch?.length ? `<details style="margin-top:8px"><summary>İzlenecekler</summary><ul class="ev">${rep.devil.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>` : ""}</div>
   </div>
-
-  <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>İşlem planı & maliyet</h3>${rep.plan ? `<dl class="kv"><dt>Yön</dt><dd>${rep.plan.side === "long" ? "AL (long)" : "SAT (short)"}</dd><dt>Giriş</dt><dd>${price(rep.plan.entry)}</dd><dt>Stop-loss</dt><dd class="down">${price(rep.plan.stop)}</dd><dt>Hedef</dt><dd class="up">${price(rep.plan.target)}</dd><dt>Brüt ödül/risk</dt><dd>${num(rep.plan.gross_rr)}</dd><dt>Maliyet sonrası ödül/risk</dt><dd>${num(rep.plan.net_rr)}</dd><dt>Gidiş-dönüş maliyet</dt><dd>${num(rep.plan.costs.round_trip_bps, 1)} bp</dd>
-      ${rep.sizing ? `<dt>Önerilen miktar</dt><dd>${num(rep.sizing.qty, 4)}</dd><dt>Tutar</dt><dd>${num(rep.sizing.notional, 0)}</dd><dt>Risk (özsermaye)</dt><dd>%${num(rep.sizing.risk_pct_of_equity)}</dd>` : ""}</dl>${rep.plan.note ? `<div class="small warn" style="margin-top:8px">${esc(rep.plan.note)}</div>` : ""}` : `<div class="muted">Net yön olmadığı için işlem planı üretilmedi.</div>`}
-      ${rep.scenarios.plan_odds ? `<div class="small muted" style="margin-top:10px">Tarafsız rastgele yürüyüşte hedefe önce ulaşma ${Math.round(rep.scenarios.plan_odds.p_target_first * 100)}%, stop'a önce ${Math.round(rep.scenarios.plan_odds.p_stop_first * 100)}%. ${esc(rep.scenarios.plan_odds.note)}</div>` : ""}</div>
-    <div class="card"><h3>Risk kapısı · ${rep.gate.passed ? `<span class="up">GEÇTİ</span>` : `<span class="down">ENGELLİ</span>`}</h3>
-      ${rep.gate.checks.map((c) => `<div class="chk"><span class="${c.ok ? "up" : c.blocking ? "down" : "warn"}">${c.ok ? "✔" : "✖"}</span><div>${esc(c.label)}<div class="d">${esc(c.detail)}</div></div></div>`).join("")}</div>
-  </div>
-
-  <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Senaryolar · ${esc(rep.scenarios.horizon_text)} ufku</h3>
-      ${rep.scenarios.scenarios.map((s) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${esc(s.label)}</span><span class="mono">${price(s.price)} <span class="${cls(s.move_pct)}">(${pct(s.move_pct, 1)})</span> · %${Math.round(s.probability * 100)}</span></div><div class="bar"><i style="left:0;width:${Math.round(s.probability * 100)}%;background:${s.id === "bull" ? "var(--green)" : s.id === "bear" ? "var(--red)" : "var(--gray)"}"></i></div></div>`).join("")}
-      <div class="small dim">${esc(rep.scenarios.method)}</div></div>
-    <div class="card"><h3>Karar gerekçesi & kayıt</h3><ul class="ev" style="margin:0">${rep.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+  <div style="margin-top:14px"><div class="card"><h3>Karar gerekçesi & kayıt</h3><ul class="ev" style="margin:0">${rep.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       ${rep.blockers.length ? `<div class="small" style="margin-top:10px"><b class="warn">İşlem neden yok:</b><ul class="ev">${rep.blockers.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></div>` : ""}
-      <div class="small dim" style="margin-top:10px">Karar #${rep.id} saklandı: motor çıktıları, kullanılan veri ve limitler kayıt altında (Kural 8).</div>
-      ${canAct ? `<button class="btn primary wide" style="margin-top:12px" id="approve-btn">${rep.action === "EXIT" ? "Paper pozisyonu kapat" : "Paper işlemi onayla"} (kararı sen verirsin)</button>` : ""}</div>
-  </div>
-
-  <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Teknik göstergeler</h3><dl class="kv">${Object.entries(rep.indicators).map(([k, v]) => `<dt>${esc(k.toUpperCase())}</dt><dd>${v == null ? "—" : price(v)}</dd>`).join("")}</dl></div>
-    <div class="card"><h3>Likidite · Manipülasyon · Korelasyon</h3>
-      <div class="small">Spread tahmini <b class="mono">${num(rep.liquidity.spread_bps, 1)} bp</b> · ${esc(rep.liquidity.note)}</div>
-      <div style="margin-top:8px"><span class="tag ${rep.manipulation.level === "high" ? "block" : rep.manipulation.level === "watch" ? "warn" : "ok"}">${rep.manipulation.level === "high" ? "ALARM" : rep.manipulation.level === "watch" ? "İZLEME" : "TEMİZ"}</span> ${rep.manipulation.findings.map((f) => `<div class="small" style="margin-top:4px">${esc(f.text)}</div>`).join("")}<div class="small dim" style="margin-top:4px">${esc(rep.manipulation.note)}</div></div>
-      ${rep.cross_market.length ? `<table class="tbl" style="margin-top:10px"><thead><tr><th>Referans</th><th class="r">60g</th><th class="r">Uzun</th></tr></thead><tbody>${rep.cross_market.map((c) => `<tr><td>${esc(c.label)} ${c.regime_change ? `<span class="tag warn">DEĞİŞTİ</span>` : ""}</td><td class="r mono">${num(c.corr60)}</td><td class="r mono">${num(c.corr_long)}</td></tr>`).join("")}</tbody></table>` : ""}</div>
-  </div>`);
-  if (mid === "crypto") loadOrderflow(symbol);
-  if (cd) { chartInit(mid, symbol, cd, rep.plan); state.pageTimer = setTimeout(function loop() { chartRefresh(); state.pageTimer = setTimeout(loop, 15000); }, 15000); }
-  window.onresize = () => { const c = $("#chart"); if (cd && c) { fitCanvas(c); chartRedraw(); } };
-  const ab = $("#approve-btn"); if (ab) ab.onclick = () => confirmApprove(rep);
+      <div class="small dim" style="margin-top:10px">Karar #${rep.id} saklandı: motor çıktıları, kullanılan veri ve limitler kayıt altında (Kural 8).</div></div></div>`],
+    ...(mid === "crypto" ? [["swap", "Emir akışı", "Büyük emirler ve son işlemler", `<div class="card" id="of-card"><div class="muted small">Yükleniyor…</div></div>`]] : []),
+  ];
 }
 function fibCard(f, rep) {
   const up = f.direction === "up", rows = f.levels.filter((l) => l.kind === "retr" && l.ratio !== 0.65), ex = f.levels.filter((l) => l.kind === "ext");
@@ -1041,109 +1008,6 @@ async function loadOrderflow(symbol) {
     <dl class="kv"><dt>Emir defteri dengesi (±%1)</dt><dd class="${cls(o.order_book_imbalance)}">${num(o.order_book_imbalance * 100, 1)}% (+ alıcı ağırlıklı)</dd><dt>60 dk momentum</dt><dd class="${cls(o.momentum)}">${pct(o.momentum * 100)}</dd><dt>Hacim / ortalama</dt><dd>${num(o.volume_ratio)}×</dd><dt>Spread</dt><dd>${num(o.spread_bps)} baz puan</dd>
     <dt>En büyük alış duvarı</dt><dd class="up">${price(o.bid_wall[0])} (${num(o.bid_wall[1], 2)})</dd><dt>En büyük satış duvarı</dt><dd class="down">${price(o.ask_wall[0])} (${num(o.ask_wall[1], 2)})</dd><dt>Veri gecikmesi / hesap</dt><dd>${o.request_ms} ms / ${num(o.processing_ms, 3)} ms</dd></dl><div class="small dim">${esc(o.note)}</div>`;
   } catch (e) { el.innerHTML = `<h3>Emir defteri & akış</h3><div class="muted">${esc(e.message || "alınamadı")}</div>`; }
-}
-/* ------------------------------------------------------------ grafik motoru: canlı mum + Fibonacci çizim aracı */
-const FIB_R = [0, 0.236, 0.382, 0.5, 0.618, 0.705, 0.786, 1], FIB_E = [1.272, 1.414, 1.618, 2, 2.618];
-const FIB_COL = { 0: "#aeaa9e", 0.236: "#38bdf8", 0.382: "#22d3ee", 0.5: "#fbbf24", 0.618: "#f59e0b", 0.705: "#fb923c", 0.786: "#fb7185", 1: "#aeaa9e" };
-const fibKey = () => "gat_fib:" + (state.chart ? state.chart.mid + ":" + state.chart.symbol : "");
-function fibLoad() { try { return JSON.parse(localStorage.getItem(fibKey()) || "[]"); } catch { return []; } }
-function fibSave(l) { try { localStorage.setItem(fibKey(), JSON.stringify(l)); } catch { /* depolama yok */ } }
-function autoSwing(cs) { // sunucudaki fibonacci.compute ile aynı yöntem; canlı mumla birlikte anında güncellenir
-  if (cs.length < 20) return null; let hi = 0, lo = 0; cs.forEach((k, i) => { if (k[2] > cs[hi][2]) hi = i; if (k[3] < cs[lo][3]) lo = i; });
-  const H = cs[hi][2], L = cs[lo][3]; if (!(H > L) || (H - L) / L < 0.01) return null;
-  return lo < hi ? { ta: cs[lo][0], a: L, tb: cs[hi][0], b: H, auto: true } : { ta: cs[hi][0], a: H, tb: cs[lo][0], b: L, auto: true };
-}
-function fibLevels(f, ext) { // A→B hareketi; seviye = B − (B−A)·r (geri çekilme), uzatma = A + (B−A)·e
-  const d = f.b - f.a, out = FIB_R.map((r) => ({ r, p: f.b - d * r, ext: false }));
-  if (ext) FIB_E.forEach((e) => out.push({ r: e, p: f.a + d * e, ext: true }));
-  return out;
-}
-const idxOf = (cs, ts) => { let bi = 0, bd = Infinity; cs.forEach((k, i) => { const dd = Math.abs(k[0] - ts); if (dd < bd) { bd = dd; bi = i; } }); return bi; };
-function chartRedraw() { const C = state.chart; if (!C) return; const c = $("#chart"); if (c) drawCandles(c, C.cd, C.plan); }
-function chartTick(key, px) { // canlı fiyat → son mumu güncelle / yeni mum aç
-  const C = state.chart; if (!C || C.mid + ":" + C.symbol !== key || !C.cd || C.cd.simulated) return; const cs = C.cd.candles; if (!cs.length) return;
-  const last = cs[cs.length - 1], step = cs.length > 2 ? Math.max(1, cs[cs.length - 1][0] - cs[cs.length - 2][0]) : 3600, now = Date.now() / 1000;
-  if (now >= last[0] + step) { const t = last[0] + Math.floor((now - last[0]) / step) * step; cs.push([t, px, px, px, px, 0]); if (cs.length > 400) cs.shift(); }
-  else { last[4] = px; if (px > last[2]) last[2] = px; if (px < last[3]) last[3] = px; }
-  if (!C.raf) C.raf = requestAnimationFrame(() => { C.raf = 0; chartRedraw(); });
-}
-function drawCandles(c, cd, plan) {
-  const { x, w, h } = sizeCanvas(c); const cs = cd.candles, n = cs.length; if (!n) return;
-  const padR = w < 500 ? 62 : 72, padB = 22, volH = Math.round(h * 0.14), top = 8, ph = h - padB - volH - top, pw = w - padR;
-  const ov = cd.overlays || {}; let lo = Infinity, hi = -Infinity;
-  cs.forEach((k) => { lo = Math.min(lo, k[3]); hi = Math.max(hi, k[2]); });
-  [plan?.stop, plan?.target].forEach((v) => { if (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
-  const C = state.chart || {}, ext = C.ext !== false;
-  const drawn = fibLoad().map((f) => ({ ...f, auto: false })), auto = C.auto !== false && !fibLoad().length ? autoSwing(cs) : null, fibs = [...(auto ? [auto] : []), ...drawn];
-  fibs.forEach((f) => { [f.a, f.b].forEach((v) => { lo = Math.min(lo, v); hi = Math.max(hi, v); }); if (ext && !f.auto) fibLevels(f, true).filter((l) => l.ext && l.r <= 1.618).forEach((l) => { lo = Math.min(lo, l.p); hi = Math.max(hi, l.p); }); });
-  const span = hi - lo || 1; lo -= span * 0.05; hi += span * 0.05;
-  const X = (i) => (i + 0.5) * (pw / n), Y = (v) => top + (hi - v) / (hi - lo) * ph, bw = Math.max(1, pw / n * 0.64), tfont = (w < 500 ? "9.5px" : "11px") + " ui-monospace,monospace";
-  c._geo = { pw, n, top, ph, hi, lo, h, padB };
-  x.clearRect(0, 0, w, h); x.font = tfont; x.textBaseline = "middle"; x.textAlign = "left";
-  for (let g = 0; g <= 5; g++) { const v = lo + (hi - lo) * g / 5, y = Y(v); x.strokeStyle = "#28281f"; x.beginPath(); x.moveTo(0, y); x.lineTo(pw, y); x.stroke(); x.fillStyle = "#848075"; x.fillText(price(v), pw + 6, y); }
-  const maxV = Math.max(...cs.map((k) => k[5]), 1);
-  // --- Fibonacci (altlarında: mumların arkasında)
-  const tags = [];
-  fibs.forEach((f) => {
-    const ia = idxOf(cs, f.ta), x0 = Math.max(0, X(ia) - 4), lev = fibLevels(f, f.auto ? true : ext), up = f.b > f.a;
-    const g1 = f.b - (f.b - f.a) * 0.618, g2 = f.b - (f.b - f.a) * 0.65; x.fillStyle = f.auto ? "rgba(245,158,11,.10)" : "rgba(245,158,11,.18)"; x.fillRect(x0, Math.min(Y(g1), Y(g2)), pw - x0, Math.max(3, Math.abs(Y(g1) - Y(g2))));
-    lev.forEach((l) => { if (l.p < lo || l.p > hi) return; const y = Y(l.p), col = l.ext ? "#a78bfa" : FIB_COL[l.r], key = l.r === 0.5 || l.r === 0.618; 
-      x.strokeStyle = col; x.globalAlpha = f.auto ? 0.55 : 0.95; x.lineWidth = key ? 2 : 1.2; x.setLineDash(l.ext ? [2, 4] : f.auto ? [7, 4] : []); x.beginPath(); x.moveTo(x0, y); x.lineTo(pw, y); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.globalAlpha = 1;
-      x.fillStyle = col; x.font = "bold " + tfont; x.textAlign = "left"; x.fillText(((l.r * 100) % 1 ? (l.r * 100).toFixed(1) : (l.r * 100).toFixed(0)) + "%" + (l.ext ? " hedef" : "") + (f.auto ? " ·oto" : ""), x0 + 4, y - 8);
-      x.textAlign = "right"; x.fillText(price(l.p), pw - 4, y - 8); x.textAlign = "left"; x.font = tfont; tags.push({ y, col, p: l.p }); });
-    x.strokeStyle = f.auto ? "rgba(251,191,36,.6)" : "#fbbf24"; x.lineWidth = f.auto ? 1 : 1.8; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X(ia), Y(f.a)); x.lineTo(X(idxOf(cs, f.tb)), Y(f.b)); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
-    [[ia, f.a], [idxOf(cs, f.tb), f.b]].forEach(([i, v]) => { x.fillStyle = "#fbbf24"; x.beginPath(); x.arc(X(i), Y(v), f.auto ? 3 : 4.5, 0, 7); x.fill(); });
-  });
-  (cd.levels || []).forEach((v) => { if (v > lo && v < hi) { x.strokeStyle = "rgba(45,212,191,.35)"; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(0, Y(v)); x.lineTo(pw, Y(v)); x.stroke(); x.setLineDash([]); } });
-  cs.forEach((k, i) => { const up = k[4] >= k[1], col = up ? "#22c55e" : "#ef4444"; x.fillStyle = col; x.strokeStyle = col; const cx = X(i);
-    x.beginPath(); x.moveTo(cx, Y(k[2])); x.lineTo(cx, Y(k[3])); x.stroke(); const y1 = Y(Math.max(k[1], k[4])), y2 = Y(Math.min(k[1], k[4])); x.fillRect(cx - bw / 2, y1, bw, Math.max(1, y2 - y1));
-    if (maxV > 1) { x.globalAlpha = 0.28; x.fillRect(cx - bw / 2, h - padB - (k[5] / maxV) * volH, bw, (k[5] / maxV) * volH); x.globalAlpha = 1; } });
-  const line = (arr, col, dash) => { if (!arr) return; x.strokeStyle = col; x.lineWidth = 1.3; if (dash) x.setLineDash(dash); x.beginPath(); let st = false; arr.slice(-n).forEach((v, i) => { if (v == null) return; const px = X(i), py = Y(v); st ? x.lineTo(px, py) : (x.moveTo(px, py), st = true); }); x.stroke(); x.setLineDash([]); x.lineWidth = 1; };
-  line(ov.bb_up, "#6e6a5f", [3, 3]); line(ov.bb_lo, "#6e6a5f", [3, 3]); line(ov.ema200, "#a78bfa"); line(ov.ema50, "#4c9aff"); line(ov.ema20, "#f59e0b");
-  [[plan?.stop, "#ef4444", "STOP"], [plan?.target, "#22c55e", "HEDEF"]].forEach(([v, col, t]) => { if (!v) return; x.strokeStyle = col; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(0, Y(v)); x.lineTo(pw, Y(v)); x.stroke(); x.setLineDash([]); x.fillStyle = col; x.fillText(t, 4, Y(v) - 6); });
-  (cd.markers || []).forEach((m) => { const k = cs[m.i]; if (!k || m.i >= n) return; const cx = X(m.i); x.fillStyle = m.dir > 0 ? "#22c55e" : "#ef4444"; x.beginPath();
-    if (m.dir > 0) { const y = Y(k[3]) + 10; x.moveTo(cx, y - 7); x.lineTo(cx - 4, y); x.lineTo(cx + 4, y); } else { const y = Y(k[2]) - 10; x.moveTo(cx, y + 7); x.lineTo(cx - 4, y); x.lineTo(cx + 4, y); } x.fill(); });
-  // sağ eksen fiyat etiketleri (fib seviyeleri: renkli kutu)
-  tags.forEach((t) => { x.fillStyle = t.col; x.fillRect(pw, t.y - 7, padR - 2, 14); x.fillStyle = "#11110d"; x.fillText(price(t.p), pw + 4, t.y); });
-  const last = cs[n - 1], ly = Y(last[4]); x.strokeStyle = last[4] >= last[1] ? "#22c55e" : "#ef4444"; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(0, ly); x.lineTo(pw, ly); x.stroke(); x.setLineDash([]);
-  x.fillStyle = last[4] >= last[1] ? "#22c55e" : "#ef4444"; x.fillRect(pw, ly - 8, padR - 2, 16); x.fillStyle = "#06100a"; x.fillText(price(last[4]), pw + 4, ly);
-  x.fillStyle = "#848075"; [0, Math.floor(n / 2), n - 1].forEach((i) => { x.textAlign = i === 0 ? "left" : i === n - 1 ? "right" : "center"; x.fillText(dt(cs[i][0]), i === n - 1 ? pw : X(i), h - 8); }); x.textAlign = "left";
-  // çizim modu: bekleyen nokta + önizleme
-  const hv = c._hv; if (C.tool === "fib" && C.pending) { const ia = idxOf(cs, C.pending.t); x.fillStyle = "#fbbf24"; x.beginPath(); x.arc(X(ia), Y(C.pending.p), 5, 0, 7); x.fill(); if (hv) { x.strokeStyle = "#fbbf24"; x.setLineDash([4, 3]); x.beginPath(); x.moveTo(X(ia), Y(C.pending.p)); x.lineTo(hv.x, hv.y); x.stroke(); x.setLineDash([]); } }
-  if (hv && hv.x < pw) { const i = Math.max(0, Math.min(n - 1, Math.floor(hv.x / (pw / n)))), k = cs[i], cx = X(i), vv = hi - (hv.y - top) / ph * (hi - lo);
-    x.strokeStyle = "#9d9a90"; x.setLineDash([2, 3]); x.beginPath(); x.moveTo(cx, 0); x.lineTo(cx, h - padB); x.moveTo(0, hv.y); x.lineTo(pw, hv.y); x.stroke(); x.setLineDash([]);
-    x.fillStyle = "#49483b"; x.fillRect(pw, hv.y - 8, padR - 2, 16); x.fillStyle = "#eceae6"; x.fillText(price(vv), pw + 4, hv.y);
-    x.fillStyle = "rgba(17,16,13,.92)"; x.fillRect(8, 8, 330, 20); x.fillStyle = "#dbd8d1"; x.fillText(`${dt(k[0])}  A ${price(k[1])}  Y ${price(k[2])}  D ${price(k[3])}  K ${price(k[4])}`, 14, 18); }
-  c.style.cursor = C.tool === "fib" ? "crosshair" : "default";
-}
-function chartPoint(c, e) { const r = c.getBoundingClientRect(), g = c._geo, cs = state.chart.cd.candles; if (!g) return null; const mx = e.clientX - r.left, my = e.clientY - r.top;
-  const i = Math.max(0, Math.min(g.n - 1, Math.floor(mx / (g.pw / g.n)))), k = cs[i]; let p = g.hi - (my - g.top) / g.ph * (g.hi - g.lo);
-  const yH = g.top + (g.hi - k[2]) / (g.hi - g.lo) * g.ph, yL = g.top + (g.hi - k[3]) / (g.hi - g.lo) * g.ph; // mum tepe/dibine yapış (14 px içinde)
-  if (Math.abs(my - yH) < 14 && Math.abs(my - yH) <= Math.abs(my - yL)) p = k[2]; else if (Math.abs(my - yL) < 14) p = k[3];
-  return { x: mx, y: my, t: k[0], p }; }
-function chartInit(mid, symbol, cd, plan) {
-  state.chart = { mid, symbol, cd, plan, tool: null, pending: null, auto: store.get("gat_fib_auto") !== "0", ext: store.get("gat_fib_ext") !== "0" };
-  const c = $("#chart"); if (!c) return; const C = state.chart;
-  const draw = () => drawCandles(c, C.cd, C.plan);
-  c.onmousemove = (e) => { c._hv = { x: e.clientX - c.getBoundingClientRect().left, y: e.clientY - c.getBoundingClientRect().top }; draw(); };
-  c.onmouseleave = () => { c._hv = null; draw(); };
-  c.onclick = (e) => { if (C.tool !== "fib") return; const pt = chartPoint(c, e); if (!pt) return;
-    if (!C.pending) { C.pending = { t: pt.t, p: pt.p }; setHint("Şimdi hareketin BİTİŞ noktasına tıkla."); }
-    else { const l = fibLoad(); l.push({ ta: C.pending.t, a: C.pending.p, tb: pt.t, b: pt.p }); fibSave(l.slice(-8)); C.pending = null; C.tool = null; setHint(""); fibUi(); }
-    draw(); };
-  document.onkeydown = (e) => { if (e.key === "Escape" && C.tool) { C.tool = null; C.pending = null; setHint(""); fibUi(); draw(); } };
-  const setHint = (t) => { const el = $("#fib-hint"); if (el) el.textContent = t; };
-  const fibUi = () => { const l = fibLoad(), box = $("#fib-list"); if (!box) return; $("#fib-draw").classList.toggle("on", C.tool === "fib");
-    box.innerHTML = l.map((f, i) => `<span class="chipx">Fib ${i + 1}: ${price(f.a)} → ${price(f.b)} <a href="#" data-del="${i}" title="Sil">✕</a></span>`).join(""); box.querySelectorAll("[data-del]").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const q = fibLoad(); q.splice(+a.dataset.del, 1); fibSave(q); fibUi(); draw(); })); };
-  $("#fib-draw").onclick = () => { C.tool = C.tool === "fib" ? null : "fib"; C.pending = null; setHint(C.tool ? "Hareketin BAŞLANGIÇ noktasına tıkla (dip ya da tepe; mum ucuna yapışır). Çıkmak için Esc." : ""); fibUi(); draw(); };
-  $("#fib-clear").onclick = () => { fibSave([]); fibUi(); draw(); };
-  $("#fib-auto").checked = C.auto; $("#fib-auto").onchange = (e) => { C.auto = e.target.checked; store.set("gat_fib_auto", C.auto ? "1" : "0"); draw(); };
-  $("#fib-ext").checked = C.ext; $("#fib-ext").onchange = (e) => { C.ext = e.target.checked; store.set("gat_fib_ext", C.ext ? "1" : "0"); draw(); };
-  fibUi(); draw();
-}
-async function chartRefresh() { // her 15 sn gerçek mumları yeniden çek (yeni kapanışlar, güncel formasyon işaretleri)
-  const C = state.chart; if (!C || state.route !== "#/market/" + C.mid + "/" + encodeURIComponent(C.symbol) && !state.route.endsWith("/" + C.symbol)) return;
-  try { const nd = await api(`/candles?market=${encodeURIComponent(C.mid)}&symbol=${encodeURIComponent(C.symbol)}`); if (state.chart === C && nd && nd.candles) { C.cd = nd; chartRedraw(); } } catch { /* bir sonraki turda */ }
 }
 function drawLine(c, series, opts = {}) {
   const { x, w, h } = sizeCanvas(c); const pts = series; if (pts.length < 2) return; const padR = 70, padB = 20, pw = w - padR;

@@ -7,7 +7,8 @@ const here = (r) => state.route === r;
 function spark(a, w = 74, h = 28) {
   if (!a || a.length < 3) return `<span class="sp0"></span>`;
   const lo = Math.min(...a), hi = Math.max(...a), k = hi - lo || 1, up = a[a.length - 1] >= a[0];
-  return `<svg class="spk ${up ? "up" : "down"}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${a.map((v, i) => `${((i / (a.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - lo) / k) * (h - 4)).toFixed(1)}`).join(" ")}"/></svg>`;
+  const p = a.map((v, i) => `${((i / (a.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - lo) / k) * (h - 4)).toFixed(1)}`).join(" ");
+  return `<svg class="spk ${up ? "up" : "down"}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polygon points="0,${h} ${p} ${w},${h}"/><polyline points="${p}"/></svg>`;
 }
 /* alttan açılan panel */
 function sheet(html, onclose) {
@@ -179,7 +180,7 @@ function hatOpen() {
 }
 function hatFlush() {
   const p = HAT.q; if (document.hidden || !Object.keys(p).length) return; HAT.q = {};
-  Object.entries(p).forEach(([k, v]) => { lvPut(k, v[0], v[1], true); DOCK.px[k] = v; }); patchPrices(p); appTick(p);
+  Object.entries(p).forEach(([k, v]) => { lvPut(k, v[0], v[1], true); DOCK.px[k] = v; }); patchPrices(p); appTick(p); Object.entries(p).forEach(([k, v]) => chartTick(k, v[0]));
 }
 function hatSheet() {
   const [c, t] = hatSpeed();
