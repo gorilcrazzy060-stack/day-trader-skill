@@ -400,6 +400,12 @@ def parse_anket(t: str) -> dict | None:
     return out if all(-5 < x < 20 for x in out["m"]) and 0 < out["son"] < 150 else None
 
 
+def _anket_link(page: str) -> str | None:
+    """Rapor dosyasının adresi; sayfada tam ya da kısa (/wps/...) yazılmış olabilir."""
+    m = re.search(r"""(?:https?://www\.tcmb\.gov\.tr)?(/wps/wcm/connect/[^"'<>\s]*PKA_Rapor\.pdf[^"'<>\s]*)""", page)
+    return TCMB + html.unescape(m.group(1)) if m else None
+
+
 def _anket(gs: list[dict], now: float) -> list[str]:
     if now - _pk["at"] < 6 * 3600:
         return []
@@ -407,11 +413,20 @@ def _anket(gs: list[dict], now: float) -> list[str]:
     from io import BytesIO
 
     from pypdf import PdfReader
-    u = re.search(r'href="(https://www\.tcmb\.gov\.tr/[^"]*/PKA_Rapor\.pdf[^"]*)"', _get(ANKET))
-    d = parse_anket("\n".join(p.extract_text() for p in PdfReader(BytesIO(_get(html.unescape(u.group(1)), raw=True))).pages)) if u else None
-    if d and d["ay"] >= _pk["ay"]:
+    try:
+        u = _anket_link(_get(ANKET))
+        if not u:
+            raise ValueError("bağlantı")
+        d = parse_anket("\n".join(p.extract_text() for p in PdfReader(BytesIO(_get(u, raw=True))).pages))
+        if not d:
+            raise ValueError("tablo")
+    except Exception as e:  # noqa: BLE001 (son okunan beklentiler durur, bir saat sonra yeniden)
+        _pk["at"] = now - 5 * 3600
+        src["anket"] = _hata(e) + (f" {e}" if type(e) is ValueError else "")
+        return []
+    if d["ay"] >= _pk["ay"]:
         _pk.update(d)
-    src["anket"] = "ok" if d else "okunamadı"
+    src["anket"] = "ok"
     return []
 
 

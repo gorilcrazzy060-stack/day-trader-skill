@@ -281,3 +281,13 @@ def test_gorilla_view_uses_real_prices_only(monkeypatch):
         A.yon_tick(T + i * 91); A.yon_tick(T + i * 91 + 5)
     y = A.yonler({"TRY"}, T + 1000)
     assert y == ["🟢 BUY yönü: BIST 100", "🔴 SELL yönü: AKBNK, EKGYO, Dolar/TL"] and len(A._yon) == 10 and A.yonler({"TRY"}, T + 9 * 3600) == []
+
+
+@pytest.mark.parametrize("h", ['<a href="/wps/wcm/connect/08/PKA_Rapor.pdf?MOD=AJPERES&amp;C=1">', "<a href='https://www.tcmb.gov.tr/wps/wcm/connect/08/PKA_Rapor.pdf?MOD=AJPERES&amp;C=1'>"])
+def test_survey_link_forms(h):
+    assert A._anket_link(h) == A.TCMB + "/wps/wcm/connect/08/PKA_Rapor.pdf?MOD=AJPERES&C=1" and A._anket_link("<a href='/x/PKA-Metaveri.pdf'>") is None
+
+
+def test_survey_failure_keeps_last_expectation(monkeypatch):
+    monkeypatch.setattr(A, "_pk", {**A._pk, "at": 0.0}); monkeypatch.setattr(A, "_get", lambda *a, **k: "")
+    A._anket([], T); assert A.src["anket"] == "ValueError bağlantı" and A._pk["m"][0] == .79
