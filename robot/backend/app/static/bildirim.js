@@ -10,23 +10,44 @@ function bdGoril(g) {
   if (g.busy) BD.g = setTimeout(async () => { try { const r = await api("/notify"); bdGoril(r.goril); } catch { bdGoril(g); } }, 8000);
   b.onclick = async () => { b.disabled = true; try { await api("/notify/telegram/video", { method: "POST", body: {} }); bdGoril({ busy: true, last: l }); } catch (e) { b.disabled = false; s.textContent = e.message; } };
 }
+/* ikinci, herkese açık kanal: yalnız ders ve fiyat gider */
+const bdPub = (body) => api("/notify/telegram/public", { method: "POST", body });
+function bdPubHtml(r) {
+  const g = r.telegram; if (g.env) return "";
+  if (!g.pub) return `<h2>Ders kanalı</h2><p class="muted">İkinci bir kanal bağla. Oraya yalnız dersler ve fiyatlar gider, BUY ve SELL gitmez.</p><button type="button" class="btn primary yd-w" id="bd-p0">Ders kanalı bağla</button>`;
+  return `<h2>Ders kanalı: ${esc(g.pub_title)}</h2><p class="muted">Her pazar 19:00'da bir ders; her gün 09:00, 15:00 ve 21:00'de fiyatlar. BUY ve SELL bu kanala gitmez.</p>
+  <form id="bd-pf"><label for="bd-pn">Öğrenciler kime yazsın?</label><input id="bd-pn" value="${g.contact ? "@" + esc(g.contact) : ""}" placeholder="@kullaniciadin" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn yd-w">Kaydet</button></form>
+  <p class="muted">Sıradaki ders: ${esc(r.ders.next)}</p><button type="button" class="btn primary yd-w" id="bd-pd">Dersi şimdi paylaş</button><button type="button" class="btn yd-w" id="bd-ps">İki kanalın yerini değiştir</button><button type="button" class="bd-re" id="bd-px">Ders kanalını ayır</button>`;
+}
+function bdPubOn(r) {
+  const again = async () => bdPaint(await api("/notify")), run = (id, body, msg) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { const o = await bdPub(body); toast(msg(o), "ok"); await again(); } catch (e) { toast(e.message, "bad"); b.disabled = false; } }; };
+  run("#bd-pd", { act: "ders" }, () => "Ders kanala gitti"); run("#bd-px", { act: "ayir" }, () => "Ders kanalı ayrıldı");
+  if ($("#bd-ps")) $("#bd-ps").onclick = () => { const g = r.telegram, s = sheet(`<h2>Yerleri değişsin mi?</h2><p>BUY ve SELL: <b>${esc(g.pub_title)}</b><br>Dersler ve fiyatlar: <b>${esc(g.title)}</b></p><button type="button" class="btn primary yd-w" id="bd-ps2">Değiştir</button><button type="button" class="btn yd-w" data-x>Vazgeç</button>`); $("#bd-ps2").onclick = async () => { try { await bdPub({ act: "degistir" }); s.close(); await again(); toast("Kanallar yer değiştirdi", "ok"); } catch (e) { toast(e.message, "bad"); } }; };
+  if ($("#bd-pf")) $("#bd-pf").onsubmit = async (e) => { e.preventDefault(); try { await bdPub({ act: "iletisim", name: $("#bd-pn").value }); toast("Kaydedildi", "ok"); await again(); } catch (er) { toast(er.message, "bad"); } };
+  if ($("#bd-p0")) $("#bd-p0").onclick = (e) => {
+    const g = r.telegram; BD.pub = r; BD.chats = null;
+    e.currentTarget.outerHTML = `<p>1. Telegram'da yeni bir kanal aç, türünü <b>Herkese açık</b> seç.<br>2. <b>@${esc(g.bot)}</b> botunu o kanala yönetici olarak ekle.</p><a class="btn primary yd-w" href="https://t.me/${encodeURIComponent(g.bot)}?startchannel&admin=post_messages" target="_blank" rel="noopener">Botu kanala ekle</a><div id="bd-ch" role="status"><p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p></div>`;
+    bdFind(); BD.t = setInterval(bdFind, 4000);
+  };
+}
 async function pageNotify() {
-  clearInterval(BD.t); BD.chats = null;
+  clearInterval(BD.t); BD.chats = null; BD.pub = null;
   setMain(`<div class="ap bd"><div class="ap-top"><h1>Bildirimler</h1></div><div id="bd">${loading}</div></div>`);
   bdPaint(await api("/notify"));
 }
 function bdPaint(r) {
-  const h = $("#bd"), g = r.telegram; if (!h) return; clearInterval(BD.t);
+  const h = $("#bd"), g = r.telegram; if (!h) return; clearInterval(BD.t); BD.pub = null;
   const other = r.channels.filter((c) => c !== "telegram").length ? `<p class="muted">WhatsApp da bağlı.</p>` : "";
   if (r.channels.includes("telegram")) {
     const errs = r.status.errors;
     h.innerHTML = `<section class="yd-now"><b>${g.title ? esc(g.title) : "Telegram bağlı"}</b><span>Robotlar buraya yazıyor. Sunucu açıldığından beri ${r.status.sent} mesaj gitti.</span></section>
     ${errs.length ? `<div class="banner crit">${esc(errs[errs.length - 1].replace(/^telegram: /, ""))}</div>` : ""}
-    <h2>Goril spiker</h2><p class="muted">Goril piyasayı anlatır, video kanala kendiliğinden gider: her gün 09:00, 15:00 ve 21:00'de, bir de yeni işlem açılınca.</p><button type="button" class="btn primary yd-w" id="bd-gor">Goril şimdi anlatsın</button><p class="muted" id="bd-gs" role="status"></p><h2>İşlem aç</h2><p class="muted">Açtığın, kapanan ve kâra geçen her işlem bu Telegram'a yazılır.</p><div id="lt">${loading}</div><h2>Telegram</h2><button type="button" class="btn yd-w" id="bd-test">Şimdi özet gönder</button><p class="muted" id="bd-res" role="status"></p>
+    ${g.main_open ? `<div class="banner crit">Bu kanal herkese açık ve BUY, SELL mesajları buraya gidiyor. ${g.pub ? "Kanalın türünü Telegram'dan gizli yap." : "Aşağıdan ders kanalı bağla, BUY ve SELL gizli kanalda kalsın."}</div>` : ""}
+    ${bdPubHtml(r)}<h2>Goril spiker</h2><p class="muted">Goril piyasayı anlatır, video kanala kendiliğinden gider: her gün 09:00, 15:00 ve 21:00'de, bir de yeni işlem açılınca.</p><button type="button" class="btn primary yd-w" id="bd-gor">Goril şimdi anlatsın</button><p class="muted" id="bd-gs" role="status"></p><h2>İşlem aç</h2><p class="muted">Açtığın, kapanan ve kâra geçen her işlem bu Telegram'a yazılır.</p><div id="lt">${loading}</div><h2>Telegram</h2><button type="button" class="btn yd-w" id="bd-test">Şimdi özet gönder</button><p class="muted" id="bd-res" role="status"></p>
     <h2>Ne gönderilsin?</h2>${bdRow("piyasa", "Canlı piyasa", "Saatte bir fiyatlar; sert yükseliş ya da düşüşte hemen haber", r.piyasa)}${bdRow("trades", "İşlemler", "Açılan, kâra geçen ve kapanan her sanal işlem", r.trades)}${bdRow("agents", "Ajan Masası", "Ajanların açtığı her BUY ve SELL, resmiyle; kapanınca sonucu", r.agents)}${bdRow("econ", "Faiz kararları ve önemli veriler", "Fed, Türkiye faizi, enflasyon ve öbür veriler: 1 saat önce haber, açıklanınca sonuç", r.econ)}${bdRow("summary", "Günlük özet", "09:00, 15:00 ve 21:00'de hesap durumu", r.summary)}${bdRow("video", "Goril videoları", "Günde 3 bülten ve yeni işlem haberleri", r.video)}${bdRow("signals", "Sinyaller ve uyarılar", "Giriş bölgesi, hedef, stop ve acil durdurma", r.signals)}
     ${r.recent.length ? `<h2>Son gönderilenler</h2>${r.recent.slice().reverse().slice(0, 5).map((m) => `<div class="bd-m"><small>${dt(m.ts)}</small>${esc(m.text)}</div>`).join("")}` : ""}
     ${other}${g.env ? `<p class="muted">Telegram, sunucu ayarlarından bağlı.</p>` : `<button type="button" class="btn yd-w" id="bd-off">Telegram bağlantısını kaldır</button>`}`;
-    lotMount(); bdGoril(r.goril);
+    lotMount(); bdGoril(r.goril); bdPubOn(r);
     $("#bd-test").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const v = Object.values((await api("/notify/test", { method: "POST", body: {} })).result); $("#bd-res").textContent = v.every((x) => x === "ok") ? "Gönderildi, Telegram'a bak." : v.filter((x) => x !== "ok").join(" "); } catch (er) { $("#bd-res").textContent = er.message; } b.disabled = false; };
     h.querySelectorAll(".ap-sw").forEach((b) => (b.onclick = async () => { const on = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(on)); try { await api("/notify/telegram/want", { method: "POST", body: { [b.dataset.k]: on } }); } catch (er) { b.setAttribute("aria-checked", String(!on)); toast(er.message, "bad"); } }));
     if ($("#bd-off")) $("#bd-off").onclick = () => { const s = sheet(`<h2>Bağlantı kaldırılsın mı?</h2><p class="muted">Robotlar çalışmaya devam eder, yalnız Telegram'a yazmaz.</p><button type="button" class="btn primary yd-w" id="bd-off2">Kaldır</button><button type="button" class="btn yd-w" data-x>Vazgeç</button>`); $("#bd-off2").onclick = async () => { try { await api("/notify/telegram/unlink", { method: "POST", body: {} }); s.close(); pageNotify(); } catch (er) { toast(er.message, "bad"); } }; };
@@ -41,9 +62,9 @@ function bdPaint(r) {
 }
 async function bdFind() {
   if (!$("#bd-ch")) return clearInterval(BD.t); if (document.hidden || BD.busy) return; BD.busy = true;
-  try { const { chats } = await api("/notify/telegram/chats"), k = JSON.stringify(chats), h = $("#bd-ch"); if (!h || k === BD.chats) return; BD.chats = k;
-    h.innerHTML = chats.length ? `<p>Hangisine yazsın?</p>${chats.map((c) => `<button type="button" class="ap-set" data-id="${esc(c.id)}"><span><b>${esc(c.title)}</b><small>${c.type === "channel" ? (c.public ? "Herkese açık kanal" : "Gizli kanal") : c.type === "private" ? "Özel sohbet" : "Grup"}</small></span>${ik("caret-right")}</button>`).join("")}` : `<p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p>`;
+  try { const { chats: all } = await api("/notify/telegram/chats"), chats = BD.pub ? all.filter((c) => c.type !== "private" && c.id !== BD.pub.telegram.chat_id) : all, k = JSON.stringify(chats), h = $("#bd-ch"); if (!h || k === BD.chats) return; BD.chats = k;
+    h.innerHTML = chats.length ? `<p>${BD.pub ? "Dersler hangisine gitsin?" : "Hangisine yazsın?"}</p>${chats.map((c) => `<button type="button" class="ap-set" data-id="${esc(c.id)}"><span><b>${esc(c.title)}</b><small>${c.type === "channel" ? (c.public ? "Herkese açık kanal" : "Gizli kanal") : c.type === "private" ? "Özel sohbet" : "Grup"}</small></span>${ik("caret-right")}</button>`).join("")}` : `<p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p>`;
     if (chats.length) h.scrollIntoView({ block: "center", behavior: "smooth" });
-    h.onclick = async (e) => { const b = e.target.closest("[data-id]"); if (!b) return; b.disabled = true; try { await api("/notify/telegram/choose", { method: "POST", body: { id: b.dataset.id } }); toast("Bağlandı, Telegram'a bak", "ok"); bdPaint(await api("/notify")); } catch (er) { b.disabled = false; toast(er.message, "bad"); } };
+    h.onclick = async (e) => { const b = e.target.closest("[data-id]"); if (!b) return; b.disabled = true; try { BD.pub ? await bdPub({ act: "sec", id: b.dataset.id }) : await api("/notify/telegram/choose", { method: "POST", body: { id: b.dataset.id } }); toast("Bağlandı, Telegram'a bak", "ok"); bdPaint(await api("/notify")); } catch (er) { b.disabled = false; toast(er.message, "bad"); } };
   } catch (e) { const h = $("#bd-ch"); if (h) { BD.chats = null; h.innerHTML = `<p class="muted">${esc(e.message)}</p>`; } } finally { BD.busy = false; }
 }

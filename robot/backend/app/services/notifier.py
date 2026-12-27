@@ -128,6 +128,8 @@ class Notifier:
         self._hour: list[float] = []
         from app.services.market_pulse import Pulse
         self._pulse = Pulse()
+        from app.services.public_channel import PublicDesk
+        self._public = PublicDesk()
         self._seen: set[str] = set()
         self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
 
@@ -267,6 +269,20 @@ class Notifier:
         if slot:
             telegram_link.mark(piyasa=slot)
 
+    def _maybe_public(self) -> None:
+        """Herkese açık kanal: haftalık ders ve günde üç kez fiyat; yön bilgisi içermez."""
+        if not ready():
+            return
+        from app.services.ticker import get_ticker
+        now = time.time()
+        try:
+            got = self._public.tick(lambda: self._pulse.live(get_ticker().ticks, now), now, _env("REPORT_TZ") or "Europe/Istanbul")
+        except telegram_link.TgError as e:
+            self.status["errors"] = (self.status["errors"] + [f"telegram: Herkese açık kanal: {e}"])[-5:]
+            return
+        self.status["sent"] += len(got)
+        self.sent = (self.sent + [{"ts": now, "text": t[:200], "result": {"telegram": "ok"}} for t in got])[-30:]
+
     def _maybe_summary(self) -> None:
         if not channels() or not self.settings()["summary"] or runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
             return
@@ -332,6 +348,7 @@ class Notifier:
         seq = self._seq
         try:
             self._catch_up()
+            telegram_link.check_main()
         except Exception as e:
             self.status["errors"] = (self.status["errors"] + [f"başlangıç: {type(e).__name__}"])[-5:]
         while not self._stop.is_set():
@@ -339,6 +356,7 @@ class Notifier:
                 self._maybe_report()
                 self._maybe_summary()
                 self._maybe_pulse()
+                self._maybe_public()
                 self._flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
@@ -351,8 +369,8 @@ class Notifier:
             self._stop.wait(1.0)
 
     def snapshot(self) -> dict:
-        from app.services import goril_spiker
-        return {**self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
+        from app.services import goril_spiker, public_channel
+        return {"ders": public_channel.view(), **self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
 
 
 _N: Notifier | None = None

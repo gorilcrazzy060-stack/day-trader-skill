@@ -253,6 +253,18 @@ def notify_tg_unlink(ctx):
     return _tg(lambda L: L.unlink())
 
 
+@route("POST", "/notify/telegram/public")
+def notify_tg_public(ctx):
+    """Herkese açık ders kanalı: seç (id), yer değiştir, ayır, iletişim adı, dersi şimdi paylaş."""
+    from app.services import public_channel
+    b = ctx.body
+    acts = {"sec": lambda L: L.choose_public(str(b.get("id", ""))), "degistir": lambda L: L.swap(), "ayir": lambda L: L.drop_public(),
+            "iletisim": lambda L: L.set_contact(str(b.get("name", ""))[:80]), "ders": lambda L: public_channel.send_lesson()}
+    if b.get("act") not in acts:
+        raise ApiError(400, "Bilinmeyen istek")
+    return _tg(acts[b["act"]])
+
+
 @route("POST", "/notify/telegram/video")
 def notify_tg_video(ctx):
     """Goril spiker şimdi bir bülten hazırlayıp kanala göndersin."""

@@ -5,3 +5,4 @@
 .bd-m{white-space:pre-line;font-size:14px;line-height:1.5;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.bd-m small{display:block;color:var(--muted)}
 /* akış çubuğu alt menüdeki Masa düğmesinin üstüne binmesin */
 @media(max-width:860px){.hdock{bottom:calc(92px + env(safe-area-inset-bottom))}.hd-bar{display:none}}
+.bd .yd-now+.banner{margin-top:12px}

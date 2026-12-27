@@ -31,6 +31,8 @@ def tg(monkeypatch):
                 d["result"] = {"username": "goril_bot"}
             elif m == "getUpdates":
                 d["result"] = s["updates"]
+            elif m == "getChat":
+                d["result"] = {"id": int(q["chat_id"]), "type": "channel", **({"username": "acik"} if q["chat_id"] in s.get("open", ()) else {})}
             elif s["fail"]:
                 code, d = s["fail"]
             else:

@@ -1,0 +1,120 @@
+"""Herkese açık Telegram kanalı: haftada bir ders, günde üç kez canlı fiyatlar. BUY / SELL buraya HİÇ gitmez.
+
+İşlem mesajlarının tamamı telegram_link.creds() ile özel kanala gider; bu dosya yalnız kendi metinlerini gönderir ve
+yön söyleyen metni göndermeyi reddeder (send)."""
+from __future__ import annotations
+
+import re
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.services import telegram_link as tl
+
+LESSON_DAY, LESSON_HOUR = 6, 19             # pazar 19:00
+PRICE_HOURS = {9: "Günaydın", 15: "Öğleden sonra", 21: "İyi akşamlar"}
+RETRY = 300
+DIRECTION = re.compile(r"(?<!kâr )\b(buy|sell|long|short|al|sat|alış|satış|sinyal\w*)\b", re.I)
+
+LESSONS = (
+    ("Risk nedir?", "Risk, bir işlem ters giderse kaybedeceğin paradır. İşe kazancı değil, kaybı hesaplayarak başla.",
+     "Hesap 10.000 ₺ ve işlem başına risk %1 ise, ters giden bir işlemde kayıp 100 ₺ olur.", "Bir işlemde en çok ne kadar kaybetmeye razı olduğunu kâğıda yaz."),
+    ("Zarar durdur (stop) ne işe yarar?", "Stop, fiyat ters gittiğinde işlemi kapatan emirdir. Zararı sınırlamaya yarar. Sert boşluklarda fiyat, yazdığın yerden daha kötü gerçekleşebilir.",
+     "Giriş 100, stop 95 ise planlanan kayıp birim başına 5'tir.", "Stop yerini işlemden önce belirle, sonradan uzağa taşıma."),
+    ("Kâr al seviyesi nasıl düşünülür?", "Kâr al, hedef fiyata gelince işlemi kapatan emirdir. Hedefi önceden yazmak, kararı heyecanla vermeni önler.",
+     "Giriş 100, stop 95, hedef 110 ise 5 riske karşı 10 hedeflenir. Buna 1'e 2 oranı denir.", "Bir örnek için giriş, stop ve hedef yaz, oranı hesapla."),
+    ("Lot nedir?", "Lot, işlemin büyüklüğüdür. Lot büyüdükçe aynı fiyat hareketi daha çok kazandırır ya da daha çok kaybettirir.",
+     "Altında 1 lot genelde 100 ons sayılır. 0,10 lotta 1 dolarlık hareket yaklaşık 10 dolar eder.", "Önce riskini seç, lotu ona göre hesapla. Tersini yapma."),
+    ("Kaldıraç neden tehlikeli?", "Kaldıraç, az parayla büyük işlem açtırır. Kazancı büyüttüğü kadar kaybı da büyütür.",
+     "10 kat kaldıraçta fiyatın %5 ters gitmesi, yatırdığın teminatın yarısını götürür.", "Kaldıraçsız ve kaldıraçlı kaybı yan yana hesapla."),
+    ("Trend nedir?", "Trend, fiyatın genel gidişidir. Tepeler ve dipler yükseliyorsa yukarı, alçalıyorsa aşağı trend denir.",
+     "Günlük grafikte yukarı giden fiyat, 15 dakikalık grafikte düşüyor olabilir.", "Aynı grafiğe önce günlük, sonra saatlik bak. Farkı yaz."),
+    ("Destek ve direnç", "Destek, fiyatın daha önce düşerken durduğu bölgedir. Direnç, yükselirken zorlandığı bölgedir. İkisi de kesin duvar değildir, kırılabilir.",
+     "Fiyat üç kez 100 civarından döndüyse 100 bir destek bölgesidir.", "Bir grafikte fiyatın en az iki kez döndüğü yeri işaretle."),
+    ("Faiz kararı piyasayı neden oynatır?", "Faiz, paranın maliyetidir. Beklenmeyen bir karar dövizi, altını ve borsayı dakikalar içinde sert oynatabilir.",
+     "Herkesin beklediği bir karar çoğu zaman az oynatır. Asıl hareketi sürpriz yapar.", "Bu haftanın takviminde önemli bir veri var mı, bak."),
+    ("Enflasyon verisi nasıl okunur?", "Enflasyon, fiyatların ne kadar arttığını gösterir. Açıklanan sayı tek başına yetmez, beklentiyle karşılaştırılır.",
+     "Beklenti %3, gelen %3,4 ise veri beklenenden yüksektir.", "Son açıklanan enflasyonu ve beklentiyi yan yana yaz."),
+    ("İşlem masrafları", "Her işlemin masrafı vardır: iki fiyat arasındaki fark (makas), komisyon ve gecelik taşıma. Çok sık işlem, masrafı büyütür.",
+     "İşlem başına 5 ₺ masrafla günde 10 işlem, ayda 20 günde 1.000 ₺ eder.", "Bir ay boyunca ödenecek masrafı hesapla."),
+    ("İşlem günlüğü tut", "Günlük, neyi neden yaptığını gösterir. Hatalar yazılınca görünür, yazılmayınca tekrar eder.",
+     "Tarih, neden girdim, stop, hedef, sonuç ve ne öğrendim. Altı satır yeter.", "Sanal hesaptaki son üç işlemini bu altı satırla yaz."),
+    ("Duyguyla işlem", "Kaybı hemen geri almaya çalışmak en sık yapılan hatalardandır. Kızgınken ya da heyecanlıyken plan bozulur.",
+     "Kendine kural koy: iki zarardan sonra o gün ekran kapanır.", "Kendi mola kuralını tek cümleyle yaz."),
+)
+
+
+def _foot() -> list[str]:
+    who = tl.contact()
+    return ["", *([f"Eğitim için yaz: @{who}"] if who else []), tl.NOTE]
+
+
+def lesson_text(i: int) -> str:
+    title, what, ex, todo = LESSONS[i % len(LESSONS)]
+    return "\n".join([f"📚 Haftanın dersi: {title}", "", what, "", f"Örnek: {ex}", "", f"Ödev: {todo}", *_foot()])
+
+
+def price_text(rows: list[tuple], hour: int) -> str:
+    from app.services.market_pulse import _px
+    from app.services.trade_messages import pct
+    out = [f"📊 {PRICE_HOURS.get(hour, 'Piyasalar')}, canlı fiyatlar", ""]
+    for name, px, ch, _, cur in rows:
+        icon = "⚪" if ch is None or abs(ch) < .005 else "🟢" if ch > 0 else "🔴"
+        out.append(f"{icon} {name}: {_px(name, px, cur)}" + (f" ({pct(ch)})" if ch is not None else ""))
+    return "\n".join([*out, "", "Yüzde, günlük değişimdir.", *_foot()])
+
+
+def send(text: str) -> None:
+    chat = tl.public()
+    if not chat:
+        raise tl.TgError("Önce herkese açık kanalı bağla")
+    who = tl.contact()
+    if DIRECTION.search(text.replace(f"@{who}", "") if who else text):
+        raise tl.TgError("Yön söyleyen mesaj herkese açık kanala gönderilmez")
+    tl.call("sendMessage", chat_id=chat, text=text, disable_web_page_preview="true")
+
+
+def _next() -> int:
+    return int(tl.marks().get("ders_no") or 0)
+
+
+def send_lesson() -> dict:
+    """Sıradaki dersi şimdi paylaşır."""
+    if time.time() - (tl.marks().get("ders_ts") or 0) < 10:
+        return {"ok": True, "again": True}
+    i = _next()
+    send(lesson_text(i))
+    tl.mark(ders_no=i + 1, ders_ts=time.time())
+    return {"ok": True, "title": LESSONS[i % len(LESSONS)][0]}
+
+
+class PublicDesk:
+    """Bildirim döngüsünden çağrılır; gönderilemeyen mesaj beş dakika sonra yeniden denenir."""
+
+    def __init__(self) -> None:
+        self._at = 0.0
+
+    def tick(self, live, now: float, tz: str) -> list[str]:
+        if now < self._at or not tl.public():
+            return []
+        self._at = now + 20
+        d, m, done = datetime.fromtimestamp(now, ZoneInfo(tz)), tl.marks(), []
+        week, slot = f"{d:%G-%V}", f"{d:%Y-%m-%d}/{d.hour}"
+        try:
+            if d.weekday() == LESSON_DAY and d.hour >= LESSON_HOUR and m.get("ders") != week:
+                i = _next()
+                send(t := lesson_text(i))
+                tl.mark(ders=week, ders_no=i + 1, ders_ts=now)
+                done.append(t)
+            if d.hour in PRICE_HOURS and m.get("acik_fiyat") != slot and (rows := live()):
+                send(t := price_text(rows, d.hour))
+                tl.mark(acik_fiyat=slot)
+                done.append(t)
+        except tl.TgError as e:
+            self._at = now + max(RETRY, e.wait)
+            raise
+        return done
+
+
+def view() -> dict:
+    return {"next": LESSONS[_next() % len(LESSONS)][0], "count": len(LESSONS)}

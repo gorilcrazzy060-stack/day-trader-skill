@@ -113,7 +113,7 @@ def connect(text: str) -> dict:
         raise TgError("Bot anahtarı bulunamadı. BotFather'ın verdiği, 123456789:AA… diye giden satırı yapıştır.")
     me = call("getMe", m.group(0))
     same = _L.get("token") == m.group(0)
-    _save(token=m.group(0), bot=me.get("username", ""), chat=_L.get("chat") if same else None, title=_L.get("title") if same else None)
+    _save(token=m.group(0), bot=me.get("username", ""), chat=_L.get("chat") if same else None, title=_L.get("title") if same else None, pub=_L.get("pub") if same else None, pub_title=_L.get("pub_title") if same else None)
     return view()
 
 
@@ -140,7 +140,66 @@ def choose(chat_id: str) -> dict:
     if not c:
         raise TgError("Bu sohbet artık listede yok, yeniden ara")
     call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA bağlandı.\nRobotların açtığı ve kapattığı işlemler, günlük özetler ve canlı piyasa bilgisi buraya gelecek.\nGoril sinyali · Tüm işlemler sanal parayla.")
-    _save(chat=c["id"], title=c["title"])
+    _save(chat=c["id"], title=c["title"], main_open=c["public"], **({"pub": None, "pub_title": None} if public() == c["id"] else {}))
+    return view()
+
+
+# ---- ikinci, herkese açık kanal: yalnız ders ve fiyat (public_channel). BUY / SELL hep creds() kanalına gider.
+def public() -> str:
+    return "" if from_env() or not _L.get("chat") else str(_L.get("pub") or "")
+
+
+def contact() -> str:
+    return _L.get("contact") or ""
+
+
+def _is_open(chat_id: str) -> bool:
+    c = call("getChat", _L["token"], chat_id=chat_id) or {}
+    return bool(c.get("username")) and c.get("type") != "private"
+
+
+def check_main() -> None:
+    """BUY / SELL kanalı herkese açık mı? Sunucu her açıldığında bir kez bakılır (kanal türü sonradan değişebilir)."""
+    if not from_env() and _L.get("token") and _L.get("chat"):
+        now = _is_open(str(_L["chat"]))
+        if now != _L.get("main_open"):
+            _save(main_open=now)
+
+
+def choose_public(chat_id: str) -> dict:
+    if from_env() or not _L.get("chat"):
+        raise TgError("Önce BUY / SELL kanalını bağla")
+    c = next((x for x in chats() if x["id"] == str(chat_id)), None)
+    if not c or c["type"] == "private":
+        raise TgError("Bu kanal artık listede yok, yeniden ara")
+    if c["id"] == str(_L["chat"]):
+        raise TgError("Bu kanala BUY / SELL gidiyor. Dersler için başka bir kanal seç.")
+    main_open = _is_open(str(_L["chat"]))
+    call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA eğitim kanalı\nHer pazar bir ders, her gün üç kez canlı fiyatlar.\n" + NOTE)
+    _save(pub=c["id"], pub_title=c["title"], main_open=main_open)
+    return view()
+
+
+def swap() -> dict:
+    """İki kanalın görevini değiştirir: dersler öbürüne, BUY / SELL bu kanala."""
+    if not public():
+        raise TgError("Önce ikinci kanalı bağla")
+    a, b = str(_L["chat"]), str(_L["pub"])
+    is_open = _is_open(b)
+    _save(chat=b, title=_L.get("pub_title"), pub=a, pub_title=_L.get("title"), main_open=is_open)
+    return view()
+
+
+def drop_public() -> dict:
+    _save(pub=None, pub_title=None)
+    return view()
+
+
+def set_contact(name: str) -> dict:
+    n = re.sub(r"^(https?://)?t\.me/|^@", "", (name or "").strip())
+    if n and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", n):
+        raise TgError("Kullanıcı adı en az 5 harf olmalı ve yalnız İngilizce harf, rakam ya da alt çizgi içermeli. Örnek: @gorilhoca")
+    _save(contact=n)
     return view()
 
 
@@ -152,9 +211,9 @@ def set_want(d: dict) -> dict:
 def unlink() -> dict:
     if _store is None:
         raise TgError("Sunucu henüz hazır değil, birazdan tekrar dene")
-    keep = _L.get("want")
+    keep = {k: _L[k] for k in ("want", "contact") if _L.get(k)}
     _L.clear()
-    _save(**({"want": keep} if keep else {}))
+    _save(**keep)
     return view()
 
 
@@ -170,4 +229,5 @@ def marks() -> dict:
 
 def view() -> dict:
     env = from_env()
-    return {"env": env, "bot": "" if env else _L.get("bot", ""), "has_token": env or bool(_L.get("token")), "chat": env or bool(_L.get("chat")), "title": "" if env else _L.get("title") or "", "want": want()}
+    return {"env": env, "bot": "" if env else _L.get("bot", ""), "has_token": env or bool(_L.get("token")), "chat": env or bool(_L.get("chat")), "title": "" if env else _L.get("title") or "", "want": want(),
+            "chat_id": "" if env else str(_L.get("chat") or ""), "pub": bool(public()), "pub_title": (_L.get("pub_title") or "") if public() else "", "contact": contact(), "main_open": not env and bool(_L.get("main_open"))}
