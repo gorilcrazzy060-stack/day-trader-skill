@@ -69,9 +69,8 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
             if heavy:
                 from app.services import dip_crew
                 dip_crew.maybe_start()
-            if os.environ.get("STUDIO_AUTO", "1") != "0":   # Yayın Ekibi sunucu açılır açılmaz çalışsın (sayfa açık olmasa da)
-                from app.services import studio_crew
-                studio_crew.get_crew().start()
+            from app.services import studio_crew        # goril bültenleri bu döngüde yapılır: STUDIO_AUTO=0 yalnız diğer otomatik videoları kapatır
+            studio_crew.get_crew().start()
         if os.environ.get("NEWS_ENABLED", "1") != "0":
             from app.services import news_feed
             news_feed.get_feed().start()

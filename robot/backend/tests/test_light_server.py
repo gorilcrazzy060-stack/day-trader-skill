@@ -37,3 +37,15 @@ def test_scanner_uses_one_worker_and_rests(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setenv("LIGHT", "0")
     assert runtime.workers(12) == 12
+
+
+def test_bulletin_loop_runs_without_anyone_opening_the_page():
+    """STUDIO_AUTO=0 (ücretsiz sunucu) goril bültenlerini durdurmamalı; 27 Aralık 09:00 bülteni bu yüzden kaçmıştı."""
+    import os
+    import subprocess
+    import sys
+    code = ("import threading, os; from app.services import bootstrap, studio_crew as s; bootstrap.startup(start_monitor=True); "
+            "print('LOOP', any(t.name == 'studio-crew' and t.is_alive() for t in threading.enumerate()), s.get_crew().auto, flush=True); os._exit(0)")
+    env = {**os.environ, "DATA_MODE": "simulated", "STUDIO_AUTO": "0", "LIGHT": "1", "DOCSTORE": "memory", "NEWS_ENABLED": "0", "HORIZON_ENABLED": "0", "COMMENTARY_ENABLED": "0"}
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+    assert "LOOP True False" in out.stdout, out.stderr[-500:]
