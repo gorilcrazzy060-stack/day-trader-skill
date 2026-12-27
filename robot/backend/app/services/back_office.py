@@ -129,5 +129,5 @@ def summary(r: dict, f_=str) -> dict:
         txt.append(f"Plan: giriş {f_(p['entry'])}, stop {f_(p['stop'])}, hedef {f_(p['target'])} {r['currency']}")
     if r["sim"]:
         txt.append("SİMÜLASYON verisi: gerçek piyasa sonucu değildir.")
-    txt.append("Sanal hesap. Yatırım tavsiyesi değildir.")
+    txt.append("Sanal hesap. Genel bilgidir, yatırım danışmanlığı değildir.")
     return _row("b-yayin", "ok", "Özet hazır, paylaşabilirsin", txt[:-1], share="\n".join(txt))

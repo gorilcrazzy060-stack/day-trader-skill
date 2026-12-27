@@ -100,7 +100,7 @@ def analyze(f, horizon: int = 1, market_price: float = 0.5) -> dict:
                              "se": None if se is None else round(se, 4), "brier": round(brier, 5), "brier_base": round(brier_base, 5), "buckets": buckets},
             "series": {"c": [float(x) for x in c[-k:]], "t": [float(x) for x in f.t[-k:]]}, "source": f.source, "simulated": bool(f.is_simulated), "delayed": bool(f.delayed),
             "warnings": (["Veri SİMÜLASYON: gerçek piyasa sonucu değildir."] if f.is_simulated else []) + ([f"Bu durumda yalnız {int(tot)} örnek var (< {MIN_STATE_N})."] if tot < MIN_STATE_N else []),
-            "note": "Olasılık geçmiş sıklıklardan gelir; geleceği garanti etmez. Piyasa fiyatını siz girersiniz (Polymarket'e bağlı değil). Yatırım tavsiyesi değildir."}
+            "note": "Olasılık geçmiş sıklıklardan gelir; geleceği garanti etmez. Piyasa fiyatını siz girersiniz (Polymarket'e bağlı değil). Eğitim amaçlıdır."}
 
 
 def run(market: str, symbol: str, tf: str = "1h", horizon: int = 1, market_price: float = 0.5) -> dict:

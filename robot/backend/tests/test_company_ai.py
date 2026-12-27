@@ -273,7 +273,7 @@ def test_report_text_and_auto_robot(client, auth):
     r = co.get_hub(terminal_api.T()).robots["nvda"]
     assert client.post("/co/nvda/report/build", json={}, headers=auth).status_code == 200
     tx = client.get("/co/nvda/report/text", headers=auth).json()["text"]
-    assert "NVIDIA" in tx and "1) PİYASA" in tx and "9) KAYNAKLAR" in tx and "yatırım tavsiyesi değildir" in tx
+    assert "NVIDIA" in tx and "1) PİYASA" in tx and "9) KAYNAKLAR" in tx and "eğitim amaçlı" in tx
     both = client.get("/co/report/text", headers=auth).json()["text"]
     assert "NVIDIA" in both
     a = client.get("/co/nvda/auto", headers=auth).json()

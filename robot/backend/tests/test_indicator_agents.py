@@ -20,7 +20,7 @@ def test_41_agents_with_lines_and_votes():
 
 def test_talk_has_debate_and_council():
     r = ia.snapshot(_frame(), "crypto", "BTC/USDT"); t = r["talk"]
-    assert t[-1]["agent"] == "KURUL" and "yatırım tavsiyesi değildir" in t[-1]["text"]
+    assert t[-1]["agent"] == "KURUL" and "eğitim amaçlıdır" in t[-1]["text"]
     assert any(m["vote"] == "AL" for m in t) and any(m["vote"] == "SAT" for m in t)
 
 

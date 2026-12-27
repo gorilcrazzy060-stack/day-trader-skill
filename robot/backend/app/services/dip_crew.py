@@ -262,7 +262,7 @@ class DipCrew:
             out.append(("risk", f"{lead}: giriş {_px(pl['entry'])} ₺, stop {_px(pl['stop'])} ₺ (%{pl['stop_pct']:.1f} aşağı), hedef {_px(pl['target'])} ₺ (%{pl['target_pct']:.1f} yukarı), R/R {pl['rr']:.1f}. {pl['signals']}/{pl['voters']} ajan sinyal verdi, durum: {pl['label']}. Bu bir öneri değil, sanal plandır.", "say"))
         n = b["n"]
         out.append(("chair", f"Karar: {b['label']}, dip skoru {b['score'] * 100:.0f}/100 · oylar: {n['ok']} olumlu, {n['wait']} kararsız, {n['no']} olumsuz. "
-                             + {"aday": "Dip adayı olarak izleme listesine alındı. Yatırım tavsiyesi değil.", "izle": "Henüz teyit yok, izlemeye devam. Yatırım tavsiyesi değil.",
+                             + {"aday": "Dip adayı olarak izleme listesine alındı. Eğitim amaçlı, sanal hesap.", "izle": "Henüz teyit yok, izlemeye devam. Eğitim amaçlı, sanal hesap.",
                                 "bicak": "Düşüş sürüyor; dip olduğu doğrulanmadı.", "uzak": "Dip koşulları oluşmadı."}[b["verdict"]], "decision"))
         return out
 

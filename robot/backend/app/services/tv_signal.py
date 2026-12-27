@@ -66,4 +66,4 @@ def signal(terminal, tv: str, tf: str = "1h") -> dict:
             "action": rep.get("action_label") or rep.get("action"), "blockers": (rep.get("blockers") or [])[:4], "reasons": (rep.get("reasons") or [])[:5],
             "plan": {k: plan.get(k) for k in ("entry", "stop", "target", "net_rr")} if plan else None, "verify": ver,
             "simulated": bool((rep.get("data") or {}).get("is_simulated")),
-            "note": "Yön ve güç uygulamanın kendi motorundan gelir, TradingView göstergesinden bağımsızdır. Yatırım tavsiyesi değildir; yalnız sanal işlem."}
+            "note": "Yön ve güç uygulamanın kendi motorundan gelir, TradingView göstergesinden bağımsızdır. Eğitim amaçlıdır; yalnız sanal işlem."}

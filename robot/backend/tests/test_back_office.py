@@ -27,7 +27,7 @@ def test_run_carries_back_office(term):
     assert t["total"] == 41 == t["buy"] + t["sell"] + t["hold"]
     assert 0 <= b["b-ordu"]["on"] <= b["b-ordu"]["total"] and b["b-ordu"]["total"] >= 16
     assert b["b-ara"]["status"] == "off"                       # simülasyonda dışarı bağlanılmaz
-    assert "SİMÜLASYON" in b["b-yayin"]["share"] and "tavsiyesi değildir" in b["b-yayin"]["share"]
+    assert "SİMÜLASYON" in b["b-yayin"]["share"] and "danışmanlığı değildir" in b["b-yayin"]["share"]
     council = next(s for s in r["stations"] if s["id"] == "council")
     assert any(x.startswith("İndikatör Ekibi") for x in council["lines"])
 

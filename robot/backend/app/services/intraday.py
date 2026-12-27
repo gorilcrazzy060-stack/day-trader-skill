@@ -108,4 +108,4 @@ def timing(market: str, symbol: str, tf: str = "15m") -> dict:
             "vwap": {"value": float(vwap[-1]), "upper": float(vwap[-1] + sd[-1]), "lower": float(vwap[-1] - sd[-1]), "side": side, "volume_based": has_vol, "dist_pct": round((px / vwap[-1] - 1) * 100, 2)},
             "bars": {"t": [float(x) for x in st], "o": ser(so), "h": ser(sh), "l": ser(sl_), "c": ser(sc), "vwap": ser(vwap), "up": ser(vwap + sd), "dn": ser(vwap - sd), "n": n},
             "source": f.source, "simulated": bool(f.is_simulated), "delayed": bool(f.delayed),
-            "note": "Zamanlama bağlamıdır, tek başına sinyal değildir. Ana analiz kararıyla birlikte değerlendirin. Yatırım tavsiyesi değildir."}
+            "note": "Zamanlama bağlamıdır, tek başına sinyal değildir. Ana analiz kararıyla birlikte değerlendirin. Eğitim amaçlıdır."}

@@ -306,7 +306,7 @@ def time_machine(market: str, symbol: str, p: dict, or_bars: int = 2, entry_bar:
     return {"market": market, "symbol": symbol, "source": f.source, "sim": bool(f.is_simulated), "tf": TF,
             "past_sessions": len(past), "mc": mc, "history": hist, "verdict": _verdict(mc), "notes": notes,
             "warn": ("Veri SİMÜLASYON: sonuçlar yalnızca mekanik denemedir." if f.is_simulated else ""),
-            "disclaimer": "Geçmiş mumlardan türetilen olasılıktır; gelecek için garanti değildir. Yatırım tavsiyesi değildir."}
+            "disclaimer": "Geçmiş mumlardan türetilen olasılıktır; gelecek için garanti değildir. Eğitim amaçlıdır."}
 
 
 # ------------------------------------------------------------------ tek çağrıda uçtan uca

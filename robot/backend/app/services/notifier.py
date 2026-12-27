@@ -65,7 +65,7 @@ def send_telegram_video(path: str, caption: str = "") -> None:
             _os.remove(tmp); raise ValueError("video küçültülse de 50 MB'tan büyük")
     base = _env("TELEGRAM_API_BASE") or "https://api.telegram.org"; b = uuid.uuid4().hex
     def part(n, v): return (f'--{b}\r\nContent-Disposition: form-data; name="{n}"\r\n\r\n{v}\r\n').encode()
-    body = part("chat_id", telegram_link.creds()[1]) + part("caption", caption[:900]) + part("supports_streaming", "true")
+    body = part("chat_id", telegram_link.creds()[1]) + part("caption", telegram_link.noted(caption[:900], 1024)) + part("supports_streaming", "true")
     body += (f'--{b}\r\nContent-Disposition: form-data; name="video"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode() + open(path, "rb").read() + f"\r\n--{b}--\r\n".encode()
     r = urllib.request.Request(f"{base}/bot{telegram_link.creds()[0]}/sendVideo", data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}", "User-Agent": "GlobalAITrading"})
     try:
@@ -200,7 +200,7 @@ class Notifier:
             return p and {"open": trade_messages.agent_opened, "close": trade_messages.agent_closed}[d["what"]](p)
         if d.get("lot"):
             p = store.get("lot", str(d["id"]))
-            if not p or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
+            if not p or p.get("lesson") or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
                 return None
             return {"open": trade_messages.lot_opened, "step": trade_messages.lot_step, "close": trade_messages.lot_closed}[d["what"]](p)
         p = store.get("position", str(d["id"]))

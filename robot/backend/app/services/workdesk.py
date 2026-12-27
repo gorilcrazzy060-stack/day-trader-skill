@@ -57,7 +57,7 @@ AGENTS = [
 
 def roster() -> dict:
     return {"teams": TEAMS, "back": back_office.roster(), "agents": [{"id": a, "name": n, "role": r, "skill": s, "team": t} for a, n, r, s, t in AGENTS],
-            "limits": dt.LIMITS, "note": "Kural tabanlı ajanlar, sanal hesap. Gerçek emir göndermez; yatırım tavsiyesi değildir."}
+            "limits": dt.LIMITS, "note": "Kural tabanlı ajanlar, sanal hesap. Gerçek emir göndermez; eğitim amaçlıdır."}
 
 
 def _f(v: float) -> str:
@@ -420,7 +420,7 @@ def run(terminal, user: str, market: str, symbol: str = "", account: float = 500
            "phase": phase, "verdict": {"code": verdict[0], "text": verdict[1]}, "can_approve": can, "stations": D.rows(), "plan": p, "size": size, "ticket": ticket,
            "or": {"high": st.get("or_high"), "low": st.get("or_low"), "bars": or_bars}, "entry_bar": k if p else None,
            "bars": [[dt._clock(b["t"], S["tz"]), b["o"], b["h"], b["l"], b["c"]] for b in bars], "created_ts": time.time(), "expires_ts": time.time() + RUN_TTL, "flat_by": ses["flat_by"],
-           "disclaimer": "Kural tabanlı senaryo, sanal hesap. Yatırım tavsiyesi değildir." + (" Veri SİMÜLASYON: gerçek piyasa sonucu değildir." if sim else "")}
+           "disclaimer": "Kural tabanlı senaryo, eğitim amaçlı, sanal hesap." + (" Veri SİMÜLASYON: gerçek piyasa sonucu değildir." if sim else "")}
     back["b-yayin"] = back_office.summary(out, _f)
     out["back"] = [back[t[0]] for t in back_office.TEAMS]
     if can:

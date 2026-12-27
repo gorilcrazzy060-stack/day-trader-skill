@@ -150,7 +150,7 @@ def snapshot(f, market: str, symbol: str, n: int = 60) -> dict:
     c = np.asarray(f2.c, float)
     return {"market": market, "symbol": symbol, "tf": f2.timeframe, "source": f2.source, "simulated": bool(f2.is_simulated), "delayed": bool(f2.delayed), "live_px": live_px, "price": float(c[-1]), "price_line": [round(float(x), 6) for x in c[-n:]],
             "agents": rows, "tally": {"buy": buy, "sell": sell, "hold": hold, "total": len(rows), "score": round(score, 3), "verdict": verdict}, "talk": talk(rows, verdict, buy, sell, hold), "ts": time.time(),
-            "note": "Ajanlar kural tabanlıdır (LLM değil); çizgiler fiyattan hesaplanır. Yatırım tavsiyesi değildir."}
+            "note": "Ajanlar kural tabanlıdır (LLM değil); çizgiler fiyattan hesaplanır. Eğitim amaçlıdır."}
 
 
 def talk(rows: list[dict], verdict: str, buy: int, sell: int, hold: int, now: float | None = None) -> list[dict]:
@@ -168,7 +168,7 @@ def talk(rows: list[dict], verdict: str, buy: int, sell: int, hold: int, now: fl
         x = (b or s)[k % min(3, len(b or s))]; out.append({"agent": x["name"], "vote": x["vote"], "text": f"Karşı çıkan yok: {x['say']}."})
     for r in [r for r in rows if r["v"] == 0][:1]:
         out.append({"agent": r["name"], "vote": "BEKLE", "text": f"Ben tarafsızım. {r['say']}."})
-    out.append({"agent": "KURUL", "vote": verdict, "text": f"{len(rows)} ajandan {buy} AL, {sell} SAT, {hold} BEKLE. Kurul okuması: {verdict}. Kural tabanlı okuma, yatırım tavsiyesi değildir."})
+    out.append({"agent": "KURUL", "vote": verdict, "text": f"{len(rows)} ajandan {buy} AL, {sell} SAT, {hold} BEKLE. Kurul okuması: {verdict}. Kural tabanlı okuma, eğitim amaçlıdır."})
     return out
 
 

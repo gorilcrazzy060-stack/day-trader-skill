@@ -201,7 +201,7 @@ class Floor:
             out.append((f"{g}.risk", f"Plan üretilemedi; işlem başına sanal risk %{risk:g}. Plan gelmeden büyütme yok.", "say", f"{g}.fuser"))
         out.append(("global.auditor", f"Bağımsız denetim: bu tartışmadaki rakamlar terminal masasından; şimdiye kadar {self.stats['vetoes']} cümle uyum filtresine takıldı.", "say", f"{g}.risk"))
         ok = r["c"] >= MIN_CONF and r.get("lv") and not r.get("sim")
-        out.append((f"{g}.decide", (f"Karar: {act}, güven %{r['c'] * 100:.0f}. Sanal hesapta uygulanabilir. Yatırım tavsiyesi değil." if ok else
+        out.append((f"{g}.decide", (f"Karar: {act}, güven %{r['c'] * 100:.0f}. Sanal hesapta uygulanabilir. Eğitim amaçlı, sanal hesap." if ok else
                                     f"Karar: BEKLE. Güven %{r['c'] * 100:.0f}" + ("" if r["c"] < MIN_CONF else ", fakat veri canlı/gerçek değil") + f"{self._tag(r)}. Uygulamıyorum."), "decision", f"{g}.fuser"))
         return out
 
@@ -310,7 +310,7 @@ class Floor:
         mvt = f" En çok yükselen {mv[-1]['s']} %{mv[-1]['chg']:+.2f}, en çok düşen {mv[0]['s']} %{mv[0]['chg']:+.2f}." if len(mv) >= 2 else ""
         return [("global.main", f"Piyasa nabzı: {len(v)} enstrümanın {live_n} tanesi canlı. {b} AL, {s} SAT, {h} BEKLE. En güçlü: {t}.", "wrap"),
                 ("global.macro", f"Küresel bağlam:{mvt or ' canlı fiyatlı yeterli enstrüman yok.'} Veri sağlığı: tepki gecikmesi ortalama {self.stats['react_ms_avg'] if self.stats['react_ms_avg'] is not None else 'ölçülmedi'} ms, {self.stats['msgs']} mesaj.", "data", "global.main"),
-                ("global.auditor", f"Bağımsız denetim: {sim_n} simülasyon ve {off_n} canlı olmayan satır etiketli konuşuldu; {self.stats['vetoes']} cümle uyum filtresine takıldı. Yatırım tavsiyesi değildir.", "say", "global.macro"),
+                ("global.auditor", f"Bağımsız denetim: {sim_n} simülasyon ve {off_n} canlı olmayan satır etiketli konuşuldu; {self.stats['vetoes']} cümle uyum filtresine takıldı. Eğitim amaçlıdır.", "say", "global.macro"),
                 ("global.tuner", f"Ayarlayıcı: güven eşiği %{MIN_CONF * 100:.0f} sabit, bu turda ayar değişmedi.", "say", "global.auditor")]
 
     def _release(self, now: float) -> None:
@@ -346,7 +346,7 @@ class Floor:
                   [{"key": k, "num": a["num"], "speaking": bool((ls := self.last_said.get(k)) and now - ls["t"] < ls.get("dur", 4)), "last": self.last_said[k]["text"]} for k, a in self.roster.items() if self.last_said.get(k)]
             return {"running": bool(self._th and self._th.is_alive()) and not self.paused, "paused": self.paused, "stats": {**self.stats, "pending": len(self.pending)},
                     "agents": ag, "messages": msgs, "markets": {k: v for k, v in GLABEL.items() if k != "global"},
-                    "note": "Ajanlar kural tabanlıdır (LLM değil). Cümleler şablon, rakamlar gerçek terminal verisidir; canlı olmayan veri etiketlenir. Gerçek emir yok, yatırım tavsiyesi değildir."}
+                    "note": "Ajanlar kural tabanlıdır (LLM değil). Cümleler şablon, rakamlar gerçek terminal verisidir; canlı olmayan veri etiketlenir. Gerçek emir yok, eğitim amaçlıdır."}
 
     def journal(self, limit: int = 1000) -> list[dict]:
         if self.store:

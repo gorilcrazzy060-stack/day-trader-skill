@@ -152,7 +152,7 @@ async function dpPoll() {
 }
 async function pageDip() {
   clearInterval(state.dpP); clearTimeout(DP.t); DPC.after = 0; DPC.bts = 0; DPC.board = []; DPO.auto = false; DPO.sel = null; DPO.f = "onay"; DP.route = "#/dip";
-  setMain(`<div class="page-h"><h1>Dip Avcısı · Canlı Ekip</h1><div class="small muted">Borsa İstanbul'daki düşüşteki hisseleri 9 ajan canlı tartışır: veri, BIST 100, dip, aşırı satım, hacim, dönüş, risk, bilanço, karar. Gerçek günlük mumlarla çalışır, <b>API anahtarı gerekmez</b>. Yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Dip Avcısı · Canlı Ekip</h1><div class="small muted">Borsa İstanbul'daki düşüşteki hisseleri 9 ajan canlı tartışır: veri, BIST 100, dip, aşırı satım, hacim, dönüş, risk, bilanço, karar. Gerçek günlük mumlarla çalışır, <b>API anahtarı gerekmez</b>. Eğitim amaçlı, sanal hesap.</div></div>
     <div id="dp-why"></div><div class="card"><div id="dp-top" class="fl-top">Bağlanıyor…</div>
     <div class="dp-bt"><button class="btn voice-btn" id="dp-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="dp-pause">Duraklat</button></div></div>
     <div class="fl-wrap"><div class="card"><div class="sec" style="margin-top:0">Canlı konuşma</div><div id="dp-feed" class="fl-feed"></div></div>

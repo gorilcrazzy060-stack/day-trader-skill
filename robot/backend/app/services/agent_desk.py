@@ -191,7 +191,7 @@ def analyze(f, equity: float = 10000.0) -> dict:
     return {"price": px, "side": "LONG" if side > 0 else "SHORT" if side < 0 else "FLAT", "go": bool(go), "agents": agents, "trace": trace, "series": ser,
             "state": BUCKET_NAME[state], "source": f.source, "simulated": bool(f.is_simulated), "delayed": bool(f.delayed), "bars": int(len(c)),
             "warnings": ([f"Benzer durum örneği {hs['n']} < {MIN_SAMPLES}: istatistik güvenilmez."] if side and not reliable else []) + (["Veri SİMÜLASYON: gerçek piyasa sonucu değildir."] if f.is_simulated else []),
-            "note": "Geçmiş sonuçlar geleceği garanti etmez. Yatırım tavsiyesi değildir; yalnız sanal hesap için tasarlanmıştır."}
+            "note": "Geçmiş sonuçlar geleceği garanti etmez. Eğitim amaçlıdır; yalnız sanal hesap için tasarlanmıştır."}
 
 
 def _with_live_price(f, market: str, symbol: str):

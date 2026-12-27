@@ -121,4 +121,4 @@ def build(terminal) -> dict:
                      "3) Gerçek paraya geçerseniz: yalnız kaybetmeyi göze alabileceğiniz küçük tutarla (örn. toplam sermayenin %1-2'si), işlem başına en fazla %0.25-0.5 risk, günlük zarar limiti ve kill-switch ile başlayın.",
                      "4) Borsada API anahtarına YALNIZ 'işlem' yetkisi verin, 'para çekme' yetkisini ASLA vermeyin; IP kısıtlaması ekleyin.",
                      "5) Hiçbir yazılım kâr garantisi vermez; kripto/hisse işlemlerinde tüm sermaye kaybedilebilir."],
-            "note": "Bu uygulama gerçek emir göndermez ve gerçek hesaba bağlanmaz. Karne yatırım tavsiyesi değildir.", "ts": time.time()}
+            "note": "Bu uygulama gerçek emir göndermez ve gerçek hesaba bağlanmaz. Karne eğitim amaçlıdır.", "ts": time.time()}

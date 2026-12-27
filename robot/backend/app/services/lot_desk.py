@@ -131,7 +131,7 @@ def _need_live(item: str, q: dict) -> None:
         raise ValueError(f"{ITEMS[item]['name']} için canlı fiyat şu an gelmiyor, birazdan tekrar dene")
 
 
-def open_trade(terminal, ticks: dict, item: str, side: str, lot, sl, tp, ref: str = "") -> dict:
+def open_trade(terminal, ticks: dict, item: str, side: str, lot, sl, tp, ref: str = "", lesson: str = "") -> dict:
     if item not in ITEMS:
         raise ValueError("Bu üründe lotlu işlem yok")
     if side not in ("buy", "sell"):
@@ -161,6 +161,8 @@ def open_trade(terminal, ticks: dict, item: str, side: str, lot, sl, tp, ref: st
         now, pid = time.time(), store.next_id("lot")
         p = {"id": pid, "item": item, "name": it["name"], "symbol": it["code"], "side": "long" if long else "short", "lot": lot, "qty": qty, "entry": entry, "stop": sl, "target": tp,
              "margin": margin, "mark": now_exit, "opened_ts": now, "status": "open", "step": 0, "ref": ref, "currency": "USD"}
+        if lesson:
+            p["lesson"] = str(lesson)[:20]          # ders işlemi: Telegram kanalına gitmez
         if store.get("lot_acc", "main") is None:
             store.put("lot_acc", "main", _acc(store))
         store.put("lot", str(pid), p)

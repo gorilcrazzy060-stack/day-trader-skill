@@ -87,7 +87,7 @@ async function refreshBadges() {
 /* ---------------------------------------------------------------- nav + router */
 /* Uygulama sekmeleri: Bugün, Piyasa, Masa, Robotlar, İşlemler + Ayarlar. Diğer her sayfa masadaki bir ajana, arka ofisteki bir ekibe ya da bir robota bağlıdır: [ajan kimliği, ajan adı, sayfaları]. */
 const NAVG = [
-  ["Bugün", [["#/bugun", "sun", "Bugün"]]],
+  ["Bugün", [["#/bugun", "sun", "Bugün"], ["#/egitim", "graduation-cap", "Eğitim"]]],
   ["Piyasa", [["#/piyasa", "chart-bar", "Piyasa"]]],
   ["Masa", [["#/masa3d", "desktop", "3D Masa"]]],
   ["Robotlar", [["#/robotlar", "robot", "Robotlar"]]],
@@ -136,7 +136,7 @@ async function route() {
   try {
     if (h.startsWith("#/co/")) return await run(() => pageCompany(h.split("/")[2]));
     if (h.startsWith("#/market/")) { const [, , mid, ...rest] = h.split("/"); return await run(() => (rest.length ? pageDetail(mid, rest.join("/")) : pageMarket(mid))); }
-    await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/alsat": pageAlsat, "#/ayarlar": pageAyarlar, "#/yedek": pageYedek, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
+    await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/alsat": pageAlsat, "#/egitim": pageEgitim, "#/ayarlar": pageAyarlar, "#/yedek": pageYedek, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
   } catch (e) { if (nav === state.nav) main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
 const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && !/^#\/market\/[^/]+\/./.test(state.route) && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
@@ -217,7 +217,7 @@ async function indView(host, market, symbol, tf) {
   ${IND_GROUPS.map(([g, n]) => { const its = r.items.filter((i) => i.group === g); return its.length ? `<div class="sec">${n}</div><div class="card" style="padding:0"><table class="tbl"><tbody>${its.map((i) => `<tr><td style="width:34%"><b>${esc(i.name)}</b></td><td class="mono r" style="width:18%">${fv(i.value)}</td><td style="width:14%">${sigPill(i.label)}</td><td class="small muted">${esc(i.note || "")}</td></tr>`).join("")}</tbody></table></div>` : ""; }).join("")}
   ${Object.keys(pv).length ? `<div class="sec">Pivot seviyeleri (klasik)</div><div class="card"><div class="grid g4">${["S3", "S2", "S1", "P", "R1", "R2", "R3"].map((k) => `<div><div class="muted small">${k}</div><div class="mono ${k[0] === "S" ? "down" : k[0] === "R" ? "up" : ""}">${price(pv[k])}</div></div>`).join("")}</div></div>` : ""}
   ${lv.fib && lv.fib.levels ? `<div class="sec">Fibonacci (${esc(lv.fib.direction === "up" ? "yükseliş" : "düşüş")} dalgası)</div><div class="card"><div class="grid g4">${Object.entries(lv.fib.levels).map(([k, v]) => `<div><div class="muted small">${esc(k)}</div><div class="mono">${price(v)}</div></div>`).join("")}</div></div>` : ""}
-  <div class="small muted" style="margin-top:10px">Sinyaller geçmiş fiyattan türetilen matematiksel kurallardır; yatırım tavsiyesi değildir.</div>`;
+  <div class="small muted" style="margin-top:10px">Sinyaller geçmiş fiyattan türetilen matematiksel kurallardır; eğitim amaçlı, sanal hesap.</div>`;
 }
 
 
@@ -542,7 +542,7 @@ async function radarOpen(x) {
       ${d.scenarios ? `<h4>Senaryolar · ${esc(d.horizon_text || "")}</h4><div class="rm-chips">${d.scenarios.map((s) => `<span class="rm-chip ${s.move_pct > 0 ? "up" : s.move_pct < 0 ? "down" : ""}">${esc(s.label)} %${Math.round(s.probability * 100)} (${pct(s.move_pct, 1)})</span>`).join("")}</div>` : ""}
       <h4>Karşı tez (şeytanın avukatı)</h4>${(d.devil.args || []).map((t) => `<div class="rm-li">• ${esc(t)}</div>`).join("") || `<div class="muted small">Güçlü karşı argüman bulunamadı.</div>`}${d.devil.invalidation ? `<div class="rm-li warn">⚠ ${esc(d.devil.invalidation)}</div>` : ""}
       ${(d.blockers || []).length ? `<h4>Engeller</h4>${d.blockers.map((b) => `<div class="rm-li warn">• ${esc(b)}</div>`).join("")}` : ""}
-      <div class="small dim" style="margin-top:10px">Bilgi amaçlı sanal analizdir; gerçek emir göndermez, yatırım tavsiyesi değildir.</div>
+      <div class="small dim" style="margin-top:10px">Bilgi amaçlı sanal analizdir; gerçek emir göndermez, eğitim amaçlı, sanal hesap.</div>
       <div class="rm-act"><a class="btn primary" href="#/market/${esc(x.market)}/${encodeURIComponent(x.symbol)}" onclick="closeModal()">Tam analiz ve grafik ›</a></div></div>`);
   } catch (e) { modal(`<div class="rm">${head}<div class="banner crit">Alt analiz alınamadı: ${esc(e.message)}</div></div>`); }
 }
@@ -883,7 +883,7 @@ async function lvSnap(first) {
         return `<tr class="row" onclick="go('#/market/${esc(r.market)}/${encodeURIComponent(r.symbol)}')"><td><b>${esc(r.symbol)}</b><div class="small dim">${esc(r.market_name)}${r.open ? "" : " · seans kapalı"}</div></td><td class="r mono"><b data-px="${esc(k)}">${a.px == null ? "—" : price(a.px)}</b></td><td class="r mono ${cls(a.chg)}" data-ch="${esc(k)}">${a.chg == null ? "" : pct(a.chg)}</td><td data-inst="${esc(k)}">${a.html || lvBadge(a.inst)}</td><td>${hzCell(r.h["15m"])}</td><td>${hzCell(r.h["1h"])}</td><td>${hzCell(r.h["1d"])}</td><td>${hzPlan(r)}</td><td>${lvSpark(a.hist)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="muted">Tarama ilk turunu tamamlıyor…</div>`}</div>
       <div class="sec">Sinyal olayları · bir sinyal değiştiği anda düşer</div>
       <div class="card" id="lv-feed" style="max-height:340px;overflow:auto"></div>
-      <div class="small dim" style="margin-top:10px">Anlık sinyal 1 sn örnekten (EMA, RSI, momentum) üretilir; kısa/orta/uzun vade sunucunun kapanmış mumlarla yaptığı sürekli taramadır. Bilgi amaçlıdır, yatırım tavsiyesi değildir. Kill switch aktifken yeni pozisyon açılmaz.</div>`;
+      <div class="small dim" style="margin-top:10px">Anlık sinyal 1 sn örnekten (EMA, RSI, momentum) üretilir; kısa/orta/uzun vade sunucunun kapanmış mumlarla yaptığı sürekli taramadır. Eğitim amaçlı, sanal hesap. Kill switch aktifken yeni pozisyon açılmaz.</div>`;
     lvPaintStrip(); lvPaintFeed();
     box.querySelectorAll("[data-f]").forEach((b) => { b.onclick = () => { LV.filter = b.dataset.f; lvSnap(); }; });
     $("#lv-conf").onclick = () => { LV.tier = LV.tier === "confirmed" ? "" : "confirmed"; lvSnap(); };
@@ -1064,7 +1064,7 @@ async function pageSignals() {
     <td><b class="${buy ? "up" : "down"}">${buy ? "AL" : "SAT"}</b></td><td class="r mono" data-px="${esc(k)}">${price(s.price)}</td><td class="r mono">${price(v.lo)} – ${price(v.hi)}</td><td class="r mono down">${price(s.plan.stop)}</td><td class="r mono up">${price(s.plan.target)}</td>
     <td class="r mono">${num(s.plan.net_rr)}</td><td class="small" data-st="${esc(k)}"><span class="${STCLS[st] || ""}">${esc(STATE_TXT[st] || "—")}</span></td><td class="r mono">%${Math.round((s.confidence || 0) * 100)}</td><td class="small muted">${s.created_ts ? dt(s.created_ts) : ""}${s.live ? ' · <span class="up">canlı</span>' : ""}</td></tr>`; }).join("")}
   </tbody></table></div>` : `<div class="card muted">Şu an kurallardan geçen AL/SAT sinyali yok. Bu normaldir: robot çoğu zaman BEKLE der; sinyal oluşunca burada ve bildirimlerde görünür.</div>`}
-  <div class="small dim" style="margin-top:10px">Bu bir yatırım tavsiyesi değildir; seviyeler ATR ve destek/direnç ile hesaplanan simülasyon planıdır. Gecikmeli (Yahoo) verilerde giriş bölgesi geçmiş olabilir.</div>`);
+  <div class="small dim" style="margin-top:10px">Eğitim amaçlı, sanal hesap; seviyeler ATR ve destek/direnç ile hesaplanan simülasyon planıdır. Gecikmeli (Yahoo) verilerde giriş bölgesi geçmiş olabilir.</div>`);
   state.pageTimer = setTimeout(() => state.route === "#/signals" && pageSignals(), 60000);
 }
 function patchSigStates(prices) {
@@ -1094,11 +1094,11 @@ function renderInsight(r) {
   <div class="card"><h3>Pozisyon büyüklüğü</h3>${sz && sz.ok ? `<dl class="kv"><dt>miktar</dt><dd>${num(sz.qty, 4)}</dd><dt>tutar</dt><dd>${num(sz.notional, 0)}</dd><dt>riske edilen</dt><dd>${num(sz.risk_amount, 0)} (%${num(sz.risk_pct, 2)})</dd><dt>stop mesafesi</dt><dd>%${num(sz.stop_distance_pct, 2)}</dd></dl>${sz.capped_by_max_position ? `<div class="small warn">Azami pozisyon sınırıyla kısıldı.</div>` : ""}` : `<div class="muted">Aktif işlem planı yok.</div>`}</div>
   <div class="card"><h3>Dinamik stop</h3>${ds ? `<dl class="kv"><dt>stop</dt><dd>${price(ds.stop)}</dd><dt>ATR</dt><dd>${price(ds.atr)}</dd></dl><div class="small dim" style="margin-top:6px">${esc(ds.method)}</div>` : `<div class="muted">Yön yok.</div>`}</div>
   <div class="card"><h3>Portföy riski</h3>${ex ? `<dl class="kv"><dt>açık pozisyon</dt><dd>${ex.open} / ${ex.limit}</dd></dl>${(ex.warnings || []).map((w) => `<div class="small warn" style="margin-top:6px">⚠ ${esc(w)}</div>`).join("")}` : ""}${em ? `<div class="small ${em.halt ? "down" : "up"}" style="margin-top:8px">${esc(em.text)}</div>` : ""}</div></div>
-  <div class="small dim" style="margin-top:12px">Bu analiz yatırım tavsiyesi değildir. Karar kuralı değişmez; kurul yalnızca nedenini ve kimin karşı çıktığını gösterir.</div>`;
+  <div class="small dim" style="margin-top:12px">Eğitim amaçlı, sanal hesap. Karar kuralı değişmez; kurul yalnızca nedenini ve kimin karşı çıktığını gösterir.</div>`;
 }
 async function pageAI() {
   const tabs = [["sum", "Özet"], ["council", "Analiz kurulu"], ["opp", "Fırsat tarayıcı"], ["corr", "Piyasa korelasyonu"], ["port", "Portföy optimizasyonu"], ["pred", "Tahmin geçmişi & liderlik"], ["rep", "Günlük rapor"]];
-  setMain(`<div class="page-head"><div><h2>Yapay Zekâ Merkezi</h2><div class="muted">Tüm piyasaları tarayan çok ajanlı kurul, boğa/ayı tartışması, akıllı para, risk yönetimi, fırsat tarayıcı ve kendi tahmin karnesi · hepsi paper ve bilgi amaçlıdır, yatırım tavsiyesi değildir.</div></div></div>
+  setMain(`<div class="page-head"><div><h2>Yapay Zekâ Merkezi</h2><div class="muted">Tüm piyasaları tarayan çok ajanlı kurul, boğa/ayı tartışması, akıllı para, risk yönetimi, fırsat tarayıcı ve kendi tahmin karnesi · hepsi paper ve eğitim amaçlıdır.</div></div></div>
   <div class="tabs">${tabs.map(([k, n]) => `<a class="tab ${state.aiTab === k ? "active" : ""}" href="#" data-t="${k}" style="text-decoration:none">${n}</a>`).join("")}</div><div id="ai-body"><div class="muted">Yükleniyor…</div></div>`);
   document.querySelectorAll("[data-t]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); state.aiTab = a.dataset.t; pageAI(); }));
   const body = $("#ai-body"), go2 = (m, s) => `onclick="go('#/market/${esc(m)}/${encodeURIComponent(s)}')"`;
@@ -1529,7 +1529,7 @@ async function pageReplay() {
 /* ---- Geniş tarayıcı ---- */
 async function pageScreener() {
   const st = (state.scSel = state.scSel || { preset: "breakout", market: "" });
-  setMain(`<div class="page-h"><h1>Tarayıcı</h1><div class="small muted">Tüm piyasalardaki enstrümanları günlük mumlarla tarar: kırılım, hacim patlaması, aşırı satım, güçlü trend, gap, volatilite. Yatırım tavsiyesi değildir.</div></div><div class="card" id="sc-host">Taranıyor… (ilk tarama 10-25 sn sürebilir)</div>`);
+  setMain(`<div class="page-h"><h1>Tarayıcı</h1><div class="small muted">Tüm piyasalardaki enstrümanları günlük mumlarla tarar: kırılım, hacim patlaması, aşırı satım, güçlü trend, gap, volatilite. Eğitim amaçlı, sanal hesap.</div></div><div class="card" id="sc-host">Taranıyor… (ilk tarama 10-25 sn sürebilir)</div>`);
   const host = $("#sc-host");
   try {
     const d = await api(`/screener?preset=${st.preset}&market=${encodeURIComponent(st.market)}`); if (!host.isConnected) return;
@@ -1574,7 +1574,7 @@ async function tgSend(b, body, path = "market") {
 }
 async function pageDayTrader() {
   const st = (state.dtSel = state.dtSel || { market: "us_equities", symbol: "AAPL", or_bars: 2, account: 5000, max_loss: 50, target_r: 1, stop_rule: "or_mid" });
-  setMain(`<div class="page-h"><h1>Day Trader — ORB + Time Machine</h1><div class="small muted">Açılış aralığı kırılımını tarar, <b>stop / hedefi</b> çıkarır, adet ve riski hesaplar, geçmiş mumlardan <b>10.000 senaryo</b> oynatır. <b>Sanal hesap; emir göndermez.</b> Yatırım tavsiyesi değildir. Yöntem: <span class="dim">github.com/Jakeschincariol/day-trader-skill (MIT)</span></div></div><div class="card" id="dt-host">Yükleniyor…</div>`);
+  setMain(`<div class="page-h"><h1>Day Trader — ORB + Time Machine</h1><div class="small muted">Açılış aralığı kırılımını tarar, <b>stop / hedefi</b> çıkarır, adet ve riski hesaplar, geçmiş mumlardan <b>10.000 senaryo</b> oynatır. <b>Sanal hesap; emir göndermez.</b> Eğitim amaçlı, sanal hesap. Yöntem: <span class="dim">github.com/Jakeschincariol/day-trader-skill (MIT)</span></div></div><div class="card" id="dt-host">Yükleniyor…</div>`);
   const host = $("#dt-host");
   const insList = await api("/markets").then((x) => (x.markets || x).find((m) => m.id === st.market)?.instruments || []).catch(() => []);
   if (!insList.some((i) => i.symbol === st.symbol) && insList[0]) st.symbol = insList[0].symbol;
@@ -1627,7 +1627,7 @@ async function pageDayTrader() {
 
 async function pageIntraday() {
   const st = (state.idSel = state.idSel || { market: "us_equities", symbol: "AAPL", tf: "15m" });
-  setMain(`<div class="page-h"><h1>Gün İçi Zamanlama</h1><div class="small muted">Seans penceresi, açılış aralığı (ilk 30 dk) kırılımı ve VWAP. Bu bir <b>zamanlama bağlamıdır</b>, tek başına al/sat sinyali değildir. Yatırım tavsiyesi değildir.</div></div><div class="card" id="id-host">Yükleniyor…</div>`);
+  setMain(`<div class="page-h"><h1>Gün İçi Zamanlama</h1><div class="small muted">Seans penceresi, açılış aralığı (ilk 30 dk) kırılımı ve VWAP. Bu bir <b>zamanlama bağlamıdır</b>, tek başına al/sat sinyali değildir. Eğitim amaçlı, sanal hesap.</div></div><div class="card" id="id-host">Yükleniyor…</div>`);
   const host = $("#id-host");
   try {
     const insList = await api("/markets").then((x) => (x.markets || x).find((m) => m.id === st.market)?.instruments || []).catch(() => []);
@@ -1748,7 +1748,7 @@ async function pageDesk() {
   <div class="dk-p dk-b1"><div class="dk-ph"><span class="tag">IMAP</span> PİYASA HARİTASI · günlük değişim</div><div id="dk-map" class="dk-map">Taranıyor…</div></div>
   <div class="dk-p dk-b2"><div class="dk-ph"><span class="tag">TOP</span> HABERLER</div><div id="dk-news" class="dk-box">Yükleniyor…</div></div>
   <div class="dk-p dk-b3"><div class="dk-ph"><span class="tag">FND</span> KRİPTO FONLAMA (vadeli)</div><div id="dk-fund" class="dk-box">Yükleniyor…</div></div></div>
-  <div class="small dim" style="margin-top:8px">Bu ekran bilgi amaçlıdır; sinyaller kural/analiz tabanlıdır, yatırım tavsiyesi değildir. İşlemler yalnız sanal hesapta yapılır.</div></div>`);
+  <div class="small dim" style="margin-top:8px">Bu ekran bilgi amaçlıdır; sinyaller kural/analiz tabanlıdır, eğitim amaçlı, sanal hesap. İşlemler yalnız sanal hesapta yapılır.</div></div>`);
   DESK.seeded = false; DESK.after = 0; DESK.polls = 0;
   $("#dk-mk").onchange = (e) => { DESK.market = e.target.value; DESK.key = null; DESK.order = []; DESK.polls = 0; pageDesk(); };
   $("#dk-ac").onchange = (e) => { DESK.act = e.target.value; DESK.order = []; DESK.polls = 0; pageDesk(); };
@@ -2065,7 +2065,7 @@ async function nrCal() {
 }
 async function pageNewsroom() {
   NR.after = 0; NR.vids = ""; cancelAnimationFrame(NR.raf);
-  setMain(`<div class="page-h"><h1>Yayın Odası — 7/24 canlı</h1><div class="small muted">12 YouTube ve 12 TikTok ajanı canlı çalışır: konu bulur, fikirleri tartışır, kuralları uygular, videoyu üretir ve her mesajı kayda geçirir. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; sohbet şablonlarla yürür, <b>rakamlar ve kontroller gerçektir</b>. Otomatik yükleme yok, sanal hesap, yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Yayın Odası — 7/24 canlı</h1><div class="small muted">12 YouTube ve 12 TikTok ajanı canlı çalışır: konu bulur, fikirleri tartışır, kuralları uygular, videoyu üretir ve her mesajı kayda geçirir. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; sohbet şablonlarla yürür, <b>rakamlar ve kontroller gerçektir</b>. Otomatik yükleme yok, eğitim amaçlı, sanal hesap.</div></div>
   <div class="card"><div id="nr-top" class="small">Bağlanıyor…</div><div id="nr-tools" class="small dim" style="margin-top:4px"></div><canvas id="nr-cv" class="nr-cv"></canvas></div>
   <div class="card" id="nr-cal"><div class="sec" style="margin-top:0">📅 Ekonomik takvim — beklenti ve sonuç videoları</div><div class="small dim">Ajanlar takvimi izler: açıklamadan <b>8 saat önce</b> «beklenti» videosu, açıklandıktan sonra «sonuç» videosu üretir (iki turdan biri). Rakamlar ForexFactory takviminden gelir; yorum kural tabanlıdır, tahmin değildir. İsterseniz bir olay için elle de üretebilirsiniz.</div><div id="nr-cal-b" class="small" style="margin-top:8px">Takvim yükleniyor…</div></div>
   <div class="ag-top"><div class="card"><div class="sec" style="margin-top:0">Canlı konuşma ve tartışma</div><div id="nr-feed" class="nr-feed"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="nr-pause">Duraklat</button><button class="btn voice-btn" id="nr-voice">Sesi aç</button><button class="btn" id="nr-js">Kaydı indir (JSON)</button><button class="btn" id="nr-csv">Kaydı indir (CSV)</button></div></div>
@@ -2085,7 +2085,7 @@ async function pageNewsroom() {
 /* ---- Yön Olasılığı: "yukarı mı aşağı mı?" (walk-forward ile ölçülmüş olasılık) ---- */
 async function pageUpDown() {
   const st = (state.udSel = state.udSel || { market: "crypto", symbol: "BTC/USDT", tf: "1h", h: 1, price: 50 });
-  setMain(`<div class="page-h"><h1>Yön Olasılığı</h1><div class="small muted">Seçtiğiniz vadede fiyatın <b>yukarı mı aşağı mı</b> kapanacağını geçmiş benzer durumlardan tahmin eder ve tahminin gerçekten işe yarayıp yaramadığını <b>geçmişe bakmadan (walk-forward)</b> ölçer. "Piyasa fiyatı" alanına bir tahmin piyasasındaki (ör. Polymarket) YUKARI fiyatını girerseniz avantajı hesaplar. Hiçbir piyasaya bağlı değildir, gerçek emir göndermez. Yatırım tavsiyesi değildir.</div></div><div class="card" id="ud-host">Yükleniyor…</div>`);
+  setMain(`<div class="page-h"><h1>Yön Olasılığı</h1><div class="small muted">Seçtiğiniz vadede fiyatın <b>yukarı mı aşağı mı</b> kapanacağını geçmiş benzer durumlardan tahmin eder ve tahminin gerçekten işe yarayıp yaramadığını <b>geçmişe bakmadan (walk-forward)</b> ölçer. "Piyasa fiyatı" alanına bir tahmin piyasasındaki (ör. Polymarket) YUKARI fiyatını girerseniz avantajı hesaplar. Hiçbir piyasaya bağlı değildir, gerçek emir göndermez. Eğitim amaçlı, sanal hesap.</div></div><div class="card" id="ud-host">Yükleniyor…</div>`);
   const host = $("#ud-host");
   try {
     const insList = await api("/markets").then((x) => (x.markets || x).find((m) => m.id === st.market)?.instruments || []).catch(() => []);
@@ -2160,7 +2160,7 @@ async function pageAI() {
   clearTimeout(state.pageTimer);
   const [st, mk] = await Promise.all([api("/ai/status").catch(() => ({ enabled: false })), api("/markets").then((x) => x.markets || x).catch(() => [])]);
   const insts = (m) => ((mk.find((x) => x.id === m) || {}).instruments || []).map((i) => i.symbol);
-  setMain(`<div class="page-h"><h1>AI Analist <span class="small dim">gerçek yapay zekâ (LLM)</span></h1><div class="small muted">Motorun skorlarını, göstergeleri, risk kapısını ve haber başlıklarını okuyup Türkçe yorum üretir; motorla çelişirse söyler. <b>Yalnız danışmandır</b>: emir açmaz, risk kapısını aşamaz. Yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>AI Analist <span class="small dim">gerçek yapay zekâ (LLM)</span></h1><div class="small muted">Motorun skorlarını, göstergeleri, risk kapısını ve haber başlıklarını okuyup Türkçe yorum üretir; motorla çelişirse söyler. <b>Yalnız danışmandır</b>: emir açmaz, risk kapısını aşamaz. Eğitim amaçlı, sanal hesap.</div></div>
   ${st.enabled ? `<div class="small dim">Model: <b>${esc(st.model)}</b> · bugün ${st.used_today}/${st.daily_limit} çağrı · <button class="btn small" id="ai-ping">Bağlantıyı test et</button> <span id="ai-pr"></span></div>` : `<div class="card warn"><b>AI analist kapalı.</b> ${esc(st.hint || "ANTHROPIC_API_KEY tanımlı değil.")}</div>`}
   <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><select id="ai-m" class="inp">${mk.map((m) => `<option value="${esc(m.id)}" ${m.id === AI.market ? "selected" : ""}>${esc(m.name || m.id)}</option>`).join("")}</select><select id="ai-s" class="inp"></select><button class="btn primary" id="ai-go" ${st.enabled ? "" : "disabled"}>AI analiz et</button><span class="small dim" id="ai-st"></span></div>
   <div id="ai-out"></div>
@@ -2194,7 +2194,7 @@ function aiPaint(r) {
 const TV_TABS = [["grafik", "📈 Grafik"], ["tarama", "🔎 Tarayıcı & Haritalar"], ["haber", "📰 Haber & Temel"], ["pine", "🌲 Pine Script"], ["urun", "🧰 TradingView ürünleri"]];
 const PINE = `//@version=5
 indicator("CRAZZYGORİLLA · EMA/RSI/MACD AL-SAT", overlay=true)
-// Uygulamanın sinyal mantığının sadeleştirilmiş hali. Eğitim amaçlıdır, yatırım tavsiyesi değildir.
+// Uygulamanın sinyal mantığının sadeleştirilmiş hali. Eğitim amaçlı, sanal hesap.
 emaF = ta.ema(close, 20), emaS = ta.ema(close, 50)
 rsi  = ta.rsi(close, 14)
 [m, s, h] = ta.macd(close, 12, 26, 9)
@@ -2243,7 +2243,7 @@ async function pageTV() {
   <div class="small muted" style="margin:8px 0">ℹ️ Grafikteki gösterge listesi TradingView'a aittir; bazıları ve gösterge sayısı sınırı TradingView hesap planına bağlıdır, uygulama bunu değiştiremez. Aynı klasik göstergelerin <b>95+'ı uygulamada ücretsiz ve sınırsız</b>: <a href="#/ind">İndikatörler (tümü)</a> — her piyasa için AL/SAT/NÖTR sinyaliyle.</div>
   <div id="tv-eco"></div>
   <div class="tabs" style="margin-top:10px">${TV_TABS.map(([k, n]) => `<a class="tab ${tab === k ? "active" : ""}" href="#" data-tt="${k}" style="text-decoration:none">${n}</a>`).join("")}</div><div id="tv-body" style="margin-top:12px"></div>
-  <div class="small dim" style="margin-top:10px">Widget'lar tarayıcınızdan doğrudan tradingview.com'a bağlanır. Yatırım tavsiyesi değildir.</div>`);
+  <div class="small dim" style="margin-top:10px">Widget'lar tarayıcınızdan doğrudan tradingview.com'a bağlanır. Eğitim amaçlı, sanal hesap.</div>`);
   document.querySelectorAll("[data-tt]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); state.tvTab = a.dataset.tt; pageTV(); }));
   tvEcon();
   tvWidget($("#tv-tape"), "ticker-tape", { symbols: TV.list.slice(0, 10).map(([n, s]) => ({ proName: s, title: n })), showSymbolLogo: true, displayMode: "adaptive" }, 76);
@@ -2322,7 +2322,7 @@ async function pageGlobal() {
    <div class="card"><h3>Fiyat alarmları</h3><div class="small dim">Eşik KESİLDİĞİNDE bir kez uyarır (Uyarılar'a düşer). Gerçek emir göndermez.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><select id="pr-sym">${syms.map((x) => `<option>${x}</option>`).join("")}</select><select id="pr-kind"><option value="PRICE_ABOVE">üstüne çıkarsa</option><option value="PRICE_BELOW">altına inerse</option></select><input id="pr-th" type="number" step="any" placeholder="eşik fiyat" style="width:110px"><button class="btn" id="pr-add">Alarm ekle</button></div>
     <table class="tbl"><tbody>${(rl.rules || []).map((r) => `<tr><td><b>${esc(r.symbol)}</b> ${r.kind === "PRICE_ABOVE" ? "üstüne çıkarsa" : "altına inerse"} <b>${num(r.threshold, 2)}</b></td><td class="small dim">tetiklenme ${r.fired || 0}</td><td class="r"><a href="#" data-rd="${r.id}">sil</a></td></tr>`).join("") || `<tr><td class="dim">Alarm yok.</td></tr>`}</tbody></table></div>
-   <div class="card"><h3>5 günlük yön modeli · SMA 20/50 testi</h3><div class="small dim">Deneysel; yatırım tavsiyesi değildir. Simüle veride model çalıştırılmaz.</div>
+   <div class="card"><h3>5 günlük yön modeli · SMA 20/50 testi</h3><div class="small dim">Deneysel; eğitim amaçlı, sanal hesap. Simüle veride model çalıştırılmaz.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><select id="ml-sym">${syms.map((x) => `<option>${x}</option>`).join("")}</select><button class="btn" id="ml-run">Modeli çalıştır</button><button class="btn" id="bt-run">Geriye dönük test</button></div><div id="ml-out" class="small dim">Bir hisse seçin.</div></div></div>
   <div class="sec">Küresel haberler</div><div class="card scroll-x"><table class="tbl"><tbody>
    ${(n.news || []).map((x) => `<tr><td class="small">${dt(x.ts)}</td><td><b>${esc(x.symbol)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a><div class="small dim">${esc(x.publisher)} · ${esc(x.verification)}</div></td><td class="small">${esc(x.sentiment_label)}</td></tr>`).join("") || `<tr><td class="dim">${esc(n.note || "Haber yok")}</td></tr>`}</tbody></table></div>`);
@@ -2466,7 +2466,7 @@ async function pageStrategies() {
       <div class="small muted" style="margin:6px 0">${esc(symbol)} · ${esc(r.source)} · ${r.bars} mum (eğitim ${r.train_bars} / test ${r.test_bars}) · Al-tut (test): <b class="${cls(bh.return_pct)}">${pct(bh.return_pct)}</b>, maks. düşüş ${num(bh.max_dd_pct)}%</div>
       <div class="card"><div class="scroll-x"><table class="tbl"><thead><tr><th>#</th><th>Strateji</th><th>Seçilen parametre</th><th class="r">Test getiri</th><th class="r">Test Sharpe</th><th class="r">Maks. düşüş</th><th class="r">İşlem</th><th class="r">Kazanma</th><th>Eğri</th><th>Şimdi</th><th>Not</th></tr></thead><tbody>
       ${r.strategies.map((x) => { const t = x.test; return `<tr><td>${x.rank}</td><td><b>${esc(x.name)}</b><div class="small dim">${esc(x.category)} · ${esc(x.desc)}</div></td><td class="small mono">${Object.entries(x.params).map(([k, v]) => `${k}=${v}`).join(" ")}</td><td class="r mono ${cls(t.return_pct)}">${pct(t.return_pct)}</td><td class="r mono">${num(t.sharpe)}</td><td class="r mono">${num(t.max_dd_pct)}%</td><td class="r mono">${t.trades ?? 0}</td><td class="r mono">${t.win_rate_pct == null ? "—" : num(t.win_rate_pct, 0) + "%"}</td><td>${spark(x.curve)}</td><td><span class="tag ${x.now === "AL" ? "ok" : "info"}">${x.now}</span></td><td class="small">${x.beats_buy_hold ? `<span class="up">al-tutu geçti</span>` : `<span class="dim">al-tutun altında</span>`}${x.reliable ? "" : ` <span class="warn">az işlem</span>`}${x.overfit ? ` <span class="warn">aşırı uyum şüphesi</span>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>
-      <div class="small dim" style="margin-top:8px">“Şimdi” sütunu stratejinin son mumdaki durumudur; bu bir yatırım tavsiyesi değil, sanal analizdir. Az işlemli veya eğitimde iyi/testte kötü stratejilere güvenmeyin.</div>`;
+      <div class="small dim" style="margin-top:8px">“Şimdi” sütunu stratejinin son mumdaki durumudur; eğitim amaçlı, sanal analizdir. Az işlemli veya eğitimde iyi/testte kötü stratejilere güvenmeyin.</div>`;
     } catch (e) { $("#st-out").innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; } finally { $("#st-run").disabled = false; }
   };
 }
@@ -2590,7 +2590,7 @@ function cmSrcLine() {
   return e.map(([k, v]) => `<span class="${v && v.ok ? "up" : "down"}">${v && v.ok ? "●" : "○"} ${esc(k)}${v && v.ok ? "" : " (erişilemiyor)"}</span>`).join(" · ");
 }
 function cmFeedHTML() {
-  return `<div class="cm-wrap"><h4>Canlı yorum akışı <span class="dim small">· her ${CM.every || 60} sn'de bir yeni yorum</span></h4><div id="cm-feed" class="cm-feed">${CM.items.length ? CM.items.map(cmHTML).join("") : `<div class="small dim">Yorum akışı başlıyor… ilk yorum birkaç saniye içinde gelir.</div>`}</div><div class="small dim cm-src" id="cm-src">${cmSrcLine()}</div><div class="small dim">YATIRIMCI/UZMAN yorumları kaynaktan olduğu gibi alıntılanır (makine çevirisiyle Türkçe; özgün metin imleçle görünür) ve yorumlanmaz; SİSTEM yorumları kural tabanlı sinyal özetidir. Yatırım tavsiyesi değildir.</div></div>`;
+  return `<div class="cm-wrap"><h4>Canlı yorum akışı <span class="dim small">· her ${CM.every || 60} sn'de bir yeni yorum</span></h4><div id="cm-feed" class="cm-feed">${CM.items.length ? CM.items.map(cmHTML).join("") : `<div class="small dim">Yorum akışı başlıyor… ilk yorum birkaç saniye içinde gelir.</div>`}</div><div class="small dim cm-src" id="cm-src">${cmSrcLine()}</div><div class="small dim">YATIRIMCI/UZMAN yorumları kaynaktan olduğu gibi alıntılanır (makine çevirisiyle Türkçe; özgün metin imleçle görünür) ve yorumlanmaz; SİSTEM yorumları kural tabanlı sinyal özetidir. Eğitim amaçlı, sanal hesap.</div></div>`;
 }
 function cmAdd(d) {
   if (!d || CM.items.some((x) => x.id === d.id)) return;
@@ -2668,5 +2668,5 @@ async function idOptions(host, st) {
   const box = $("#id-opt"); let d; try { d = await api(`/agents/options?market=${encodeURIComponent(st.market)}&symbol=${encodeURIComponent(st.symbol)}`); } catch (e) { box.innerHTML += `<div class="warn small">${esc(e.message)}</div>`; return; } if (!box.isConnected) return;
   const lab = { BUY: ["AL", "#22c55e"], SELL: ["SAT", "#ef4444"], HOLD: ["BEKLE", "#aeaa9e"] };
   const cell = (c) => c ? `<td style="text-align:center"><span style="color:${lab[c.action][1]};font-weight:700" title="${esc(c.say)}">${lab[c.action][0]}</span><div class="small dim">${c.score != null ? "%" + Math.round(c.score * 100) : ""}</div></td>` : `<td class="dim" style="text-align:center">–</td>`;
-  box.innerHTML = `<div class="sec" style="margin-top:0">🤖 Ajanların seçenekleri · ${esc(st.symbol)} ${d.simulated ? "· SİMÜLASYON" : ""}</div><div class="scroll-x"><table class="tbl"><thead><tr><th>Ajan</th>${d.tfs.map((t) => `<th style="text-align:center">${esc(t)}</th>`).join("")}</tr></thead><tbody>${d.agents.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="small dim">${esc(a.role)}</div></td>${d.tfs.map((t) => cell(a.by_tf[t])).join("")}</tr>`).join("")}<tr><td><b>Ortak karar</b><div class="small dim">sanal hesapta</div></td>${d.tfs.map((t) => { const x = d.final[t]; return x ? `<td style="text-align:center"><b style="color:${lab[x.action][1]}">${lab[x.action][0]}</b><div class="small dim">${x.go ? "işlem uygun" : "işlem yok"}</div></td>` : `<td class="dim" style="text-align:center">–</td>`; }).join("")}</tr></tbody></table></div><div class="small dim" style="margin-top:6px">Her ajanın oyu kural tabanlıdır (LLM değil); hücreye gelince gerekçe görünür. AL = yukarı yön oyu, SAT = aşağı yön oyu. Yatırım tavsiyesi değildir.</div>`;
+  box.innerHTML = `<div class="sec" style="margin-top:0">🤖 Ajanların seçenekleri · ${esc(st.symbol)} ${d.simulated ? "· SİMÜLASYON" : ""}</div><div class="scroll-x"><table class="tbl"><thead><tr><th>Ajan</th>${d.tfs.map((t) => `<th style="text-align:center">${esc(t)}</th>`).join("")}</tr></thead><tbody>${d.agents.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="small dim">${esc(a.role)}</div></td>${d.tfs.map((t) => cell(a.by_tf[t])).join("")}</tr>`).join("")}<tr><td><b>Ortak karar</b><div class="small dim">sanal hesapta</div></td>${d.tfs.map((t) => { const x = d.final[t]; return x ? `<td style="text-align:center"><b style="color:${lab[x.action][1]}">${lab[x.action][0]}</b><div class="small dim">${x.go ? "işlem uygun" : "işlem yok"}</div></td>` : `<td class="dim" style="text-align:center">–</td>`; }).join("")}</tr></tbody></table></div><div class="small dim" style="margin-top:6px">Her ajanın oyu kural tabanlıdır (LLM değil); hücreye gelince gerekçe görünür. AL = yukarı yön oyu, SAT = aşağı yön oyu. Eğitim amaçlı, sanal hesap.</div>`;
 }

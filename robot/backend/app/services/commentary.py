@@ -240,7 +240,7 @@ class Commentary:
         with self._lock:
             items = list(self.items)[:n]
         return {"items": items, "sources": self.sources, "every_s": EMIT_EVERY,
-                "note": "Yatırımcı ve uzman paylaşımları kaynağından alıntıdır (makine çevirisiyle Türkçe, bağlantılı); 'Sistem' satırları uygulamanın kural tabanlı yorumudur. Yatırım tavsiyesi değildir."}
+                "note": "Yatırımcı ve uzman paylaşımları kaynağından alıntıdır (makine çevirisiyle Türkçe, bağlantılı); 'Sistem' satırları uygulamanın kural tabanlı yorumudur. Eğitim amaçlıdır."}
 
     def start(self):
         if self._th:

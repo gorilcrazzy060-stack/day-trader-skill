@@ -64,7 +64,7 @@ async function flPoll() {
 }
 async function pageFloor() {
   clearInterval(state.flP); FL.after = 0; FL.mk = ""; FL.route = "#/floor";
-  setMain(`<div class="page-h"><h1>Canlı Borsa Katı</h1><div class="small muted">Piyasa ajanları gerçek veriye <b>tepki vererek</b> konuşur: sinyal değişince tam tartışma (veri → uzman → boğa → ayı → risk → karar), ani harekette kısa tepki, sessizlikte nöbet okuması. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; cümleler şablon, rakamlar gerçek terminal verisidir. Canlı olmayan veri her cümlede etiketlenir. Gerçek emir yok, yatırım tavsiyesi değildir.</div></div>
+  setMain(`<div class="page-h"><h1>Canlı Borsa Katı</h1><div class="small muted">Piyasa ajanları gerçek veriye <b>tepki vererek</b> konuşur: sinyal değişince tam tartışma (veri → uzman → boğa → ayı → risk → karar), ani harekette kısa tepki, sessizlikte nöbet okuması. Ajanlar <b>kural tabanlıdır (LLM değil)</b>; cümleler şablon, rakamlar gerçek terminal verisidir. Canlı olmayan veri her cümlede etiketlenir. Gerçek emir yok, eğitim amaçlı, sanal hesap.</div></div>
   <div id="fl-why"></div><div class="card"><div id="fl-top" class="fl-top">Bağlanıyor…</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn voice-btn" id="fl-voice">${VOICE.on ? "🔇 Sesi kapat" : "🔊 Sesi aç"}</button><button class="btn" id="fl-pause">Duraklat</button><select class="inp" id="fl-mk"><option value="">Tüm piyasalar</option></select><button class="btn" id="fl-js">Kaydı indir</button></div></div>
   <div class="fl-wrap"><div class="card"><div class="sec" style="margin-top:0">Canlı konuşma</div><div id="fl-feed" class="fl-feed"></div></div>

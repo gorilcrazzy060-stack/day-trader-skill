@@ -174,7 +174,7 @@ def analyze(terminal, user: str, market: str, symbol: str, tf: str = "1h") -> di
     eng = ctx["motor"]["yön"]
     out.update({"market": market, "symbol": symbol, "tf": tf, "model": model(), "ts": time.time(), "engine_side": eng, "engine_gate": ctx["motor"]["aksiyon"], "price": ctx["fiyat"],
                 "simulated": ctx["veri"]["simülasyon"], "news_used": len(news), "cached": False,
-                "note": "AI yalnız danışmandır: emir açmaz, risk kapısını aşamaz. Yatırım tavsiyesi değildir; işlemler sanal."})
+                "note": "AI yalnız danışmandır: emir açmaz, risk kapısını aşamaz. Eğitim amaçlıdır; işlemler sanal."})
     _CACHE[key] = (time.time(), out)
     return out
 

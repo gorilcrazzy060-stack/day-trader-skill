@@ -112,4 +112,4 @@ def build(terminal) -> dict:
     return {"regime": snap.get("regime_label"), "risk": risk, "macro_ok": snap.get("sources_ok"), "macro_total": snap.get("sources_total"),
             "missing": snap.get("missing", {}), "data_source": snap.get("data_source"), "markets": rows, "fear_greed": fg, "signals": sigs,
             "news": news, "news_tilt": {"bull": bull, "bear": bear, "sources": sorted(src)}, "picks": picks[:12], "ts": time.time(),
-            "note": "Kural tabanlı küresel yön özeti; yatırım tavsiyesi değildir. Veri alınamayan kaynaklar 'missing' altında listelenir."}
+            "note": "Kural tabanlı küresel yön özeti; eğitim amaçlıdır. Veri alınamayan kaynaklar 'missing' altında listelenir."}

@@ -8,7 +8,7 @@ def test_bulletin(tmp_path):
     assert len(list(tmp_path.glob("*_gunluk-bulten.*"))) >= 3
     assert list(tmp_path.glob("*slayt.html")) and d["crew"]["agents"] and d["crew"]["system"]
     sl = b.to_slides(d); assert sl.count("class='s") >= 6 and "Bülten Ajanları" in sl and "Çalışan Sistem" in sl
-    assert "tavsiyesi değildir" in b.to_md(d)
+    assert "eğitim amaçlıdır" in b.to_md(d)
     assert b.load(d["date"])["md"].startswith("# Günlük")
 
 

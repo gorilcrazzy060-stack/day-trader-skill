@@ -247,7 +247,7 @@ def build(terminal, now: datetime | None = None) -> dict:
     # 7 riskler
     rb = [{"text": f"{e['day']} {e['time']} {e['ctry']} · {e['title']}", "why": e["why"] or "Yüksek etkili olay."} for e in high[:5]]
     rb.append({"text": "Açıklama saatlerinde spread genişler, fiyat boşluk bırakabilir.", "why": "Robotlar ve sinyaller bu pencerelerde daha yanıltıcı olabilir; paper hesapta bile pozisyon boyutunu küçük tutun."})
-    rb.append({"text": "Bu sunum kural tabanlıdır: eşik ve anahtar kelimelerle üretilir.", "why": "Uzman/AI yorumu değildir; yatırım tavsiyesi değildir. Tüm işlemler sanal (paper)."})
+    rb.append({"text": "Bu sunum kural tabanlıdır: eşik ve anahtar kelimelerle üretilir.", "why": "Uzman/AI yorumu değildir; eğitim amaçlıdır. Tüm işlemler sanal (paper)."})
     slides.append({"id": "risk", "icon": "🛡", "title": "Riskler & İzlenecekler", "headline": "Bugün dikkat", "bullets": rb, "src": "takvim"})
 
     sim = any(m_.get("sim") for m_ in m.values()) or msrc == "simulated"

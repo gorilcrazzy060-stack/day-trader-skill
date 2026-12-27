@@ -130,4 +130,4 @@ def query(preset: str = "", market: str = "", force: bool = False, wait_s: float
     return {"rows": rows[:200], "counts": counts, "presets": {k: {"name": v[0], "desc": v[1]} for k, v in PRESETS.items()}, "scanned": len(allrows), "total": prog["total"],
             "scanning": prog["scanning"], "done": prog["done"], "failed": [{"fail": k, "err": v} for k, v in list(failed.items())[:30]], "failed_n": len(failed),
             "age_s": round(time.time() - prog["ts"]) if prog["ts"] else None, "simulated": any(r["simulated"] for r in allrows),
-            "note": "Günlük mumlarla tarama; hacim verisi olmayan piyasalarda hacim filtreleri boş kalır. Evren: backend/universe/*.txt dosyaları. Yatırım tavsiyesi değildir."}
+            "note": "Günlük mumlarla tarama; hacim verisi olmayan piyasalarda hacim filtreleri boş kalır. Evren: backend/universe/*.txt dosyaları. Eğitim amaçlıdır."}

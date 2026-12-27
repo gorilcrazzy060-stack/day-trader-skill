@@ -72,8 +72,22 @@ def _form(params: dict, file: tuple[str, str, str, bytes]) -> tuple[bytes, str]:
     return head.encode() + data + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}"
 
 
+NOTE = "Genel bilgidir, yatırım danışmanlığı değildir."
+_YON = re.compile(r"\b(BUY|SELL|AL|SAT|ALIŞ|SATIŞ)\b")
+
+
+def noted(text: str, limit: int) -> str:
+    """Yön söyleyen her paylaşımın altına kısa uyarı notu ekler; uzun metin nota yer kalacak kadar kısalır."""
+    if NOTE in text or not _YON.search(text):
+        return text
+    return text[:limit - len(NOTE) - 1].rstrip() + "\n" + NOTE
+
+
 def call(method: str, token: str | None = None, timeout: int = 12, file: tuple | None = None, **params):
     base = os.environ.get("TELEGRAM_API_BASE", "").strip() or "https://api.telegram.org"
+    for k, lim in (("text", 4096), ("caption", 1024)):
+        if method.startswith("send") and params.get(k):
+            params[k] = noted(str(params[k]), lim)
     body, kind = _form(params, file) if file else (urllib.parse.urlencode(params).encode(), "application/x-www-form-urlencoded")
     req = urllib.request.Request(f"{base}/bot{token or creds()[0]}/{method}", data=body, headers={"User-Agent": "GlobalAITrading", "Content-Type": kind})
     try:

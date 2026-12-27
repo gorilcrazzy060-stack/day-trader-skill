@@ -267,4 +267,4 @@ def run(enabled: list[str] | None = None, drop: float = DEFAULT_DROP, show: str 
             "drop": drop, "show": show, "rows": keep[:100], "counts": counts, "universe": len(syms), "scanned": scan.get("scanned"), "scanning": bool(scan.get("scanning")), "index": index,
             "fundamentals": {"loaded": len(fund), "matched": n_fund, "needed": bool(need), "path": "backend/universe/bist_fundamentals.csv", "columns": COLS},
             "simulated": any(r["simulated"] for r in res), "ts": time.time(),
-            "note": "Fiyat kriteri gerçek günlük mumlardan hesaplanır. Bilanço kriterleri yalnız girdiğin veriyle çalışır; veri yoksa 'veri yok' denir, uydurulmaz. Yatırım tavsiyesi değildir; gerçek emir gönderilmez."}
+            "note": "Fiyat kriteri gerçek günlük mumlardan hesaplanır. Bilanço kriterleri yalnız girdiğin veriyle çalışır; veri yoksa 'veri yok' denir, uydurulmaz. Eğitim amaçlıdır; gerçek emir gönderilmez."}

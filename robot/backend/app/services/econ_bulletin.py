@@ -16,7 +16,7 @@ from app.services import econ_video as ev_
 
 DIR = Path(os.environ.get("BULLETIN_DIR") or Path(__file__).resolve().parents[2] / "bulletins")
 ENABLED = os.environ.get("BULLETIN", "1") != "0"
-NOTE = "Bu bülten kural tabanlı bir senaryo özetidir; tahmin ve yatırım tavsiyesi değildir. Hesap sanaldır. Rakamlar ekonomik takvimden alınır, yönler 'beklenti üstü/altı gelirse' senaryosudur."
+NOTE = "Bu bülten kural tabanlı bir senaryo özetidir; tahmin değildir, eğitim amaçlıdır. Hesap sanaldır. Rakamlar ekonomik takvimden alınır, yönler 'beklenti üstü/altı gelirse' senaryosudur."
 REFRESH = float(os.environ.get("BULLETIN_REFRESH", "300"))   # takvimi kaç sn'de bir zorla yenile (sunucuyu yormamak için alt sınır 120)
 EVERY = float(os.environ.get("BULLETIN_EVERY", "30"))        # döngü aralığı (sn)
 LIVE: deque = deque(maxlen=200); _SEQ = [0]

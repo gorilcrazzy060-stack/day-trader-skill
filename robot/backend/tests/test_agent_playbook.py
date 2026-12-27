@@ -77,4 +77,4 @@ def test_army_on_simulated_data_is_consistent():
         assert r["playbook"]["agree"] == r["agree"]
         risk += r["risk_pct"]
     assert abs(risk - s["total_risk_pct"]) < 1e-3
-    assert a["steps"] and "yatırım tavsiyesi değildir" in a["note"].lower()
+    assert a["steps"] and "eğitim amaçlıdır" in a["note"].lower()

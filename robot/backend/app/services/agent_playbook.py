@@ -27,7 +27,7 @@ ARMY = [
     ("Endeksler", "indices", "^GSPC"), ("Emtia", "commodities", "GC=F"), ("Vadeli", "commodities", "CL=F"),
 ]
 
-NOTE = "Sanal hesap için seçenek ve adım önerisidir; gerçek emir gönderilmez. Geçmiş sonuçlar geleceği garanti etmez. Yatırım tavsiyesi değildir."
+NOTE = "Sanal hesap için seçenek ve adım önerisidir; gerçek emir gönderilmez. Geçmiş sonuçlar geleceği garanti etmez. Eğitim amaçlıdır."
 
 
 def _fmt(v, nd: int = 6) -> str:

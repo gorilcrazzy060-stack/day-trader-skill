@@ -720,6 +720,47 @@ def lot_open(ctx):
     return _lot(lambda L, ticks: L.open_trade(T(), ticks, b.get("item"), b.get("side"), b.get("lot"), b.get("sl"), b.get("tp"), b.get("ref")))
 
 
+def _egitim(fn):
+    from app.services import academy
+    try:
+        fn(academy, T().store)
+        return academy.view(T().store)
+    except ValueError as exc:
+        raise ApiError(409, str(exc)) from exc
+
+
+@route("GET", "/egitim")
+def egitim_view(ctx):
+    return _egitim(lambda A, st: None)
+
+
+@route("POST", "/egitim/ogrenci")
+def egitim_add(ctx):
+    return _egitim(lambda A, st: A.add(st, ctx.body.get("name"), ctx.body.get("package"), ctx.body.get("fee")))
+
+
+@route("POST", "/egitim/ogrenci/{id}/{is}")
+def egitim_do(ctx):
+    sid, b = ctx.path["id"], ctx.body
+    do = {"odeme": lambda A, st: A.pay(st, sid, b.get("amount")), "odeme-geri": lambda A, st: A.unpay(st, sid),
+          "ders": lambda A, st: A.lesson(st, sid, b.get("lesson")), "sil": lambda A, st: A.remove(st, sid)}.get(ctx.path["is"])
+    if not do:
+        raise ApiError(404, "Böyle bir işlem yok")
+    return _egitim(do)
+
+
+@route("POST", "/egitim/islem")
+def egitim_trade(ctx):
+    """Adım adım derste açılan sanal işlem: her adım onaylanmadan sunucu da kabul etmez."""
+    from app.services import academy
+    b, who = ctx.body, str(ctx.body.get("student") or "")
+    if b.get("approved") != ["urun", "yon", "lot", "sl", "tp", "son"]:
+        raise ApiError(422, "Bütün adımlar onaylanmadan işlem açılmaz")
+    if who and not academy.exists(T().store, who):
+        raise ApiError(409, "Bu öğrenci kayıtlı değil")
+    return _lot(lambda L, ticks: L.open_trade(T(), ticks, b.get("item"), b.get("side"), b.get("lot"), b.get("sl"), b.get("tp"), b.get("ref"), lesson=who or "kendim"))
+
+
 @route("POST", "/lot/close/{id}")
 def lot_close(ctx):
     return _lot(lambda L, ticks: L.close_trade(T(), ticks, int(ctx.path["id"])))

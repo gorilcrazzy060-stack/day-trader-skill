@@ -53,7 +53,7 @@ def arena(terminal, symbol: str, tf: str = "1h") -> dict:
             "power": round(power, 3), "verdict": verdict, "kind": vk, "bull": bull_txt, "bear": bear_txt, "devil": deb["devil_args"],
             "winner": deb["winner"], "action": rep.get("action_label") or rep.get("action"), "confidence": rep.get("confidence"),
             "fear_greed": fng, "breadth": breadth, "al": al, "sat": sat, "commentary": say, "ts": time.time(),
-            "note": "Kural tabanlı özet; yatırım tavsiyesi değildir. İşlemler yalnız sanal (paper) hesapta."}
+            "note": "Kural tabanlı özet; eğitim amaçlıdır. İşlemler yalnız sanal (paper) hesapta."}
 
 
 def _plan(rep: dict, px: float) -> dict:

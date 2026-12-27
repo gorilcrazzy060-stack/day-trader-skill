@@ -407,7 +407,7 @@ def report_to_text(rep: dict) -> str:
     pf = S.get("8_performance", {})
     L += ["8) TAHMİN PERFORMANSI", f"Sonuçlanan {pf.get('resolved', pf.get('n', 0))} · yön isabeti {f(pf.get('direction_accuracy_pct'), 1)}%", ""]
     L += ["9) KAYNAKLAR"] + [f"- {x['publisher']}: {x['link']}" for x in S.get("9_sources", [])]
-    L += ["", rep.get("status_line", ""), "Not: yatırım tavsiyesi değildir; yalnız sanal (paper) işlem."]
+    L += ["", rep.get("status_line", ""), "Not: eğitim amaçlı, yalnız sanal (paper) işlem."]
     return "\n".join(L)
 
 
@@ -1104,7 +1104,7 @@ class CompanyRobot:
                     "flat": {"label": "Yatay piyasa senaryosu", "range": [px - sp * 0.5, px + sp * 0.5], "entry_cond": "Aralık içinde kalındığı sürece işlem yok / düşük kaldıraç"},
                     "rr": round(K_TARGET / K_STOP, 2), "horizon": "kısa vade (5 işlem günü)"}
         risk = self.risk(m, a)
-        return {"scenarios": scen, "engine": a["tech"], "risk": risk, "label": "Senaryodur, yatırım tavsiyesi değildir. Gerçek emir gönderilmez; kullanıcı onaylı SANAL pozisyon açılabilir.",
+        return {"scenarios": scen, "engine": a["tech"], "risk": risk, "label": "Senaryodur, eğitim amaçlıdır. Gerçek emir gönderilmez; kullanıcı onaylı SANAL pozisyon açılabilir.",
                 "data_status": m["status"]}
 
     def risk(self, m: dict, a: dict) -> dict:
