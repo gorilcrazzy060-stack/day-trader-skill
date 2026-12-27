@@ -120,7 +120,7 @@ def bulletin(hour: int | None = None) -> dict:
         raise RuntimeError("Şu an anlatılacak açık piyasa ya da canlı fiyat yok")
     pick = sorted(live, key=lambda k: (not live[k]["go"], k != "Kripto", -abs(mc.change(live[k]))))[:3]
     h = hour if hour is not None else mc.now().hour
-    slot = max((s for s in SLOTS if s <= h), default=21)
+    slot = max((s for s in SLOTS if s <= h), default=9 if h >= 5 else 21)
     acc = _account()
     lines = [(f"{HELLO[slot]}, ben Kreyzi Gorilla. {SLOTS[slot]} başlıyor.", "giris")]
     for i, k in enumerate(pick):
@@ -532,14 +532,17 @@ def produce(sc: dict, crew=None) -> dict:
     try:
         info = render(sc, str(mp4), work, (lambda f: crew.stage(vid, "KURGU", "Goril kamera karşısında", 25 + 65 * f) if int(f * 100) % 10 == 0 else None) if crew else None)
         text = " ".join(shown(t) for t, _ in sc["lines"])
-        vid.update(status="done", file=f"clips/{tok}.mp4", sec=info["sec"], audio=info["voice"] != "sessiz", voice=info["voice"], script=[{"t": 0, "text": text}],
+        vid.update(status="done", caption=caption(sc), file=f"clips/{tok}.mp4", sec=info["sec"], audio=info["voice"] != "sessiz", voice=info["voice"], script=[{"t": 0, "text": text}],
                    package={"title": sc["title"], "description": f"{text}\n\n{FOOT}", "compliance": {"ok": True, "flagged": []}})
         telegram_link.call("sendVideo", timeout=300, file=("video", "goril.mp4", "video/mp4", mp4.read_bytes()), chat_id=telegram_link.creds()[1],
                            caption=caption(sc), supports_streaming="true", width=W, height=H, duration=int(info["sec"]))
         vid["sent"] = True
     except Exception as e:  # noqa: BLE001
         vid["error"] = str(e)[:200] if isinstance(e, (telegram_link.TgError, RuntimeError)) else type(e).__name__
-        if vid["status"] != "done":
+        if vid["status"] == "done":                             # video hazır, yalnız gönderim takıldı: birazdan yeniden denenir
+            vid["send_error"] = vid["error"]
+            studio_crew._push_telegram(vid, 1)
+        else:
             vid["status"] = "error"
             mp4.unlink(missing_ok=True)
     finally:
@@ -648,7 +651,7 @@ def tick(crew=None) -> dict | None:
             _S["last"] = {"t": time.time(), "sent": False, "error": str(e)[:200] if isinstance(e, RuntimeError) else type(e).__name__}
             return None
         v = produce(sc, crew)
-        if "/" in what and v.get("sent"):
+        if "/" in what and v["status"] == "done":                       # gönderim takıldıysa aynı video yeniden yollanır
             st.put("meta", "goril", {**(st.get("meta", "goril") or {}), "done": True})
         return v
     finally:

@@ -116,3 +116,34 @@ def test_weak_server_makes_one_video_at_a_time(monkeypatch):
     monkeypatch.setattr(g, "_render", lambda *a: seen.append(vr.ONE.locked()) or {})
     vr.render_clip("x"), g.render({}, "x", "x")
     assert seen == [True, True] and not vr.ONE.locked()
+
+
+def test_ready_videos_go_out_retry_and_manual(st, monkeypatch, tmp_path):
+    crew, out, bad = studio_crew.StudioCrew(st), [], [2]
+    monkeypatch.setattr(studio_crew, "_C", crew); monkeypatch.setattr(studio_crew, "SEND_WAIT", (0, 0, 0)); monkeypatch.setenv("NOTIFY_IN_SIMULATED", "1")
+
+    def call(m, **k):
+        if bad[0]:
+            bad[0] -= 1
+            raise tl.TgError("Telegram'a ulaşılamadı")
+        out.append((m, k["caption"]))
+    monkeypatch.setattr(tl, "call", call); monkeypatch.setattr(tl, "want", lambda: {"video": True})
+    (tmp_path / "a.mp4").write_bytes(b"x")
+    v = {"id": "v1", "file": "clips/a.mp4", "sym": "BTC", "status": "done", "package": {"title": "Günün anı"}}; crew.videos = [v]
+
+    def wait():
+        import threading
+        [t.join(5) for t in threading.enumerate() if t.name == "video-send"]
+    studio_crew._push_telegram(v); wait()
+    assert out == [("sendVideo", "🎬 Günün anı\nGoril sinyali · Sanal hesap")] and v["sent"] and "send_error" not in v
+    v2 = {**v, "id": "v2", "sent": False}
+    monkeypatch.setattr(tl, "want", lambda: {"video": False}); studio_crew._push_telegram(v2); wait(); assert len(out) == 1      # ayardan kapalı
+    studio_crew.send_video(v2); assert len(out) == 2 and v2["sent"]
+    (tmp_path / "a.mp4").unlink()
+    with pytest.raises(tl.TgError, match="artık sunucuda yok"):
+        studio_crew.send_video(v)
+    assert crew.state()["videos"][0]["gone"] and "gone" not in v
+
+
+def test_early_morning_is_not_called_evening(monkeypatch, st):
+    assert g.bulletin(7)["title"] == "Sabah bülteni" and g.bulletin(2)["title"] == "Akşam bülteni"

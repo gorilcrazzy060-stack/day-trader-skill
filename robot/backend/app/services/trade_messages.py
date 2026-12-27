@@ -109,7 +109,7 @@ def _sim(p: dict) -> str:
 def candle_plan(p: dict) -> str:
     h = p.get("past") or {}
     old = f"Geçmiş mumlarda aynı kural: {h['n']} işlemin {h['win']} tanesi kârlı" + (", toplamda zararda" if h["r"] < 0 else ", toplamda kârda") + ".\n" if h.get("n") else "Geçmiş mumlarda benzer örnek yok.\n"
-    return (f"{'🟢' if p['side'] > 0 else '🔴'} {_mum(p)}\n⏳ 15 dakika sonra açılacak, saat {_hm(p['due'])}\n\nGiriş: yaklaşık {price(p['plan'])}\nTP: {price(p['target'])}\nSL: {price(p['stop'])}\n\n"
+    return (f"{'🟢' if p['side'] > 0 else '🔴'} {_mum(p)}\n⏳ 15 dakika sonra açılacak, Türkiye saatiyle {_hm(p['due'])}\n\nGiriş: yaklaşık {price(p['plan'])}\nTP: {price(p['target'])}\nSL: {price(p['stop'])}\n\n"
             "Mumlar ne diyor:\n" + "\n".join("• " + w for w in p["why"]) + f"\n\n{old}Saati gelince mumlara yeniden bakılır; yön bozulursa işlem açılmaz.\n\n{_sim(p)}{FOOT}")
 
 

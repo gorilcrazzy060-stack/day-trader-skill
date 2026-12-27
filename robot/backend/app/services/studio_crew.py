@@ -53,21 +53,62 @@ VIDEO_FOOTER = "Yatırım tavsiyesi değildir."          # videonun altındaki k
 VIDEO_FOOTER_PNL = "Sanal hesap kaydı. Yatırım tavsiyesi değildir."   # işlem sonucu gösterilen videolarda 'sanal' denir (dürüstlük)
 
 
-def _push_telegram(vid: dict) -> None:
-    """Hazır videoyu (varsa) Telegram'a gönderir; arka planda, hata uygulamayı etkilemez. TELEGRAM_VIDEOS=0 ile kapanır."""
-    import os, threading
-    from app.services import notifier
-    from app.services.trade_messages import FOOT
-    if os.environ.get("TELEGRAM_VIDEOS", "0") != "1" or "telegram" not in notifier.channels() or not vid.get("file"):
-        return
-    def run():
-        try:
-            pk = vid.get("package") or {}; t = pk.get("title") if isinstance(pk.get("title"), str) else (pk.get("titles") or [vid.get("sym", "")])[0]
-            notifier.send_telegram_video(str(CLIPS / vid["file"].split("/")[-1]), f"🎬 {t}\n{FOOT}")
-        except Exception:  # noqa: BLE001
-            pass
-    threading.Thread(target=run, daemon=True).start()
+SEND_WAIT = (0, 60, 300)                                      # ulaşmayan video bu aralıklarla yeniden denenir
+_sending: set[str] = set()
+_SL = threading.Lock()
 
+
+def send_video(vid: dict) -> None:
+    """Hazır videoyu özel kanala yollar; sonucu videonun kaydına yazar. Hata olursa TgError."""
+    from app.services import notifier, telegram_link as tl
+    from app.services.trade_messages import FOOT
+    f = CLIPS / str(vid.get("file") or "yok").split("/")[-1]
+    if not all(tl.creds()):
+        raise tl.TgError("Önce Ayarlar → Bildirimler'den Telegram'ı bağla")
+    if not f.is_file():
+        raise tl.TgError("Bu videonun dosyası artık sunucuda yok, yenisini üretmek gerekir")
+    with _SL:
+        if vid["id"] in _sending:
+            raise tl.TgError("Bu video zaten gönderiliyor")
+        _sending.add(vid["id"])
+    try:
+        pk = vid.get("package") or {}
+        t = pk.get("title") if isinstance(pk.get("title"), str) else (pk.get("titles") or [vid.get("sym", "")])[0]
+        cap = vid.get("caption") or f"🎬 {t}\n{FOOT}"
+        if f.stat().st_size < 49_000_000:
+            tl.call("sendVideo", timeout=300, file=("video", "video.mp4", "video/mp4", f.read_bytes()), chat_id=tl.creds()[1], caption=cap, supports_streaming="true")
+        else:
+            notifier.send_telegram_video(str(f), cap)
+        vid["sent"] = True
+        vid.pop("send_error", None)
+    except Exception as e:
+        vid["send_error"] = str(e)[:200] if isinstance(e, tl.TgError) else "Telegram'a ulaşılamadı"
+        raise
+    finally:
+        with _SL:
+            _sending.discard(vid["id"])
+        get_crew()._save("studio_video", vid)
+
+
+def _push_telegram(vid: dict, first: int = 0) -> None:
+    """Biten her video kendiliğinden kanala gider (Ayarlar → Bildirimler → Goril videoları açıksa). TELEGRAM_VIDEOS=0 ile kapanır."""
+    from app.core import runtime
+    from app.services import telegram_link as tl
+    if os.environ.get("TELEGRAM_VIDEOS", "1") == "0" or not all(tl.creds()) or not tl.want()["video"] or not vid.get("file"):
+        return
+    if runtime.CFG.data_mode == "simulated" and os.environ.get("NOTIFY_IN_SIMULATED") != "1":
+        return
+
+    def run():
+        for w in SEND_WAIT[first:]:
+            time.sleep(w)
+            if vid.get("sent"):
+                return
+            try:
+                return send_video(vid)
+            except Exception:  # noqa: BLE001
+                pass
+    threading.Thread(target=run, daemon=True, name="video-send").start()
 
 
 def frame_story(br: dict, host: dict) -> tuple[list, list]:
@@ -456,7 +497,7 @@ class StudioCrew:
         with self.lock:
             ms = sorted(self.moments.values(), key=lambda x: -x["t"])[:20]
             return {"roster": [{"name": n, "role": r} for n, r in ROSTER], "themes": THEMES, "theme": THEMES[int(time.time() // 86400) % len(THEMES)], "auto": self.auto, "busy": self.busy, "max_per_day": MAX_PER_DAY,
-                    "tools": vr.tools_status(), "team": {"total": len(sr.ROSTER), "founder": sr.ROSTER[0], "depts": [{"dept": d, "n": n, "role": r, "people": [x["name"] for x in sr.ROSTER if x["dept"] == d]} for d, n, r in sr.DEPARTMENTS]}, "samples": {k: v[2] for k, v in ms_.MARKETS.items()}, "moments": [{k: v for k, v in m.items() if k != "series"} for m in ms], "videos": list(self.videos[:20]),
+                    "tools": vr.tools_status(), "team": {"total": len(sr.ROSTER), "founder": sr.ROSTER[0], "depts": [{"dept": d, "n": n, "role": r, "people": [x["name"] for x in sr.ROSTER if x["dept"] == d]} for d, n, r in sr.DEPARTMENTS]}, "samples": {k: v[2] for k, v in ms_.MARKETS.items()}, "moments": [{k: v for k, v in m.items() if k != "series"} for m in ms], "videos": [{**v, "gone": True} if v.get("file") and not (CLIPS / str(v["file"]).split("/")[-1]).is_file() else v for v in self.videos[:20]],
                     "events": list(self.events)[-60:][::-1], "now": dict(self.now), "agents": {n: self.act.get(n, {"state": "bekliyor", "text": "", "t": 0}) for n, _r in ROSTER}, "gap_min": GAP_SEC // 60,
                     "next_auto_sec": max(0, int(GAP_SEC - (time.time() - self.last_auto))) if self.auto else None,
                     "note": "Ekran kaydı yok: videolar ajan verisinden sunucuda çizilir. Sanal hesap, yatırım tavsiyesi değil. YouTube'a yükleme otomatik değildir; indirip yükleyin."}

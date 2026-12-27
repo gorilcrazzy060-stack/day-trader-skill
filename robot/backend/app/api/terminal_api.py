@@ -1295,6 +1295,23 @@ def studio_crew_state(ctx):
     return clean(c.state())
 
 
+@route("POST", "/studio/telegram/{id}")
+def studio_to_telegram(ctx):
+    """Listedeki hazır videoyu elle kanala gönderir."""
+    from app.services import studio_crew, telegram_link
+    c = studio_crew.get_crew()
+    v = next((x for x in c.videos if x["id"] == ctx.path["id"]), None)
+    if not v:
+        raise ApiError(404, "Bu video listede yok")
+    try:
+        studio_crew.send_video(v)
+    except telegram_link.TgError as e:
+        raise ApiError(400, str(e)) from None
+    except Exception:  # noqa: BLE001
+        raise ApiError(503, "Video gönderilemedi, birazdan tekrar dene") from None
+    return {"ok": True}
+
+
 @route("POST", "/studio/make")
 def studio_make(ctx):
     """body: {moment_id} | {best:true} | {compile:true}. Arka planda üretir; durum /studio/crew'de görünür."""
