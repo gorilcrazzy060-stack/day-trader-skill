@@ -2228,6 +2228,35 @@ async function tvSignal(host) {
   const go = async (side) => { const m = $("#sg-msg"); m.textContent = "Gönderiliyor…"; try { const r = await api("/crypto/trade", { method: "POST", body: { symbol: s.symbol, side, usdt: 300 } }); m.innerHTML = `<span class="up">${esc(r.msg)}</span>${r.warn ? `<div class="warn">${esc(r.warn)}</div>` : ""}`; } catch (e) { m.innerHTML = `<span class="down">${esc(e.message)}</span>`; } };
   const b = $("#sg-buy"); if (b) { b.onclick = () => go("BUY"); $("#sg-sell").onclick = () => go("SELL"); }
 }
+/* Mum Talebi: robot 15 dakikalık mumlara bakar, planı Telegram'a yollar, 15 dakika sonra sanal işlemi açar */
+const MUM = { v: null, off: 0, note: null };
+async function tvMum() {
+  const h = $("#tv-mum"); if (!h) return;
+  const name = (TV.list.find((x) => x[1] === TV.sym) || [TV.sym])[0];
+  if (MUM.note && MUM.note.tv !== TV.sym) MUM.note = null;
+  if (!MUM.busy) { try { MUM.v = await api("/mum"); MUM.off = MUM.v.now - Date.now() / 1000; } catch (e) { MUM.err = e.message; } }
+  if (!h.isConnected) return;
+  const busy = MUM.busy, v = MUM.v || { active: [], done: [] }, w = (p) => `<b class="${p.side > 0 ? "up" : "down"}">${p.side > 0 ? "BUY" : "SELL"}</b> ${esc(p.name)}`, usd = (x) => `${x > 0 ? "+" : x < 0 ? "-" : ""}${num(Math.abs(x), 2)} $`, hm = (t) => new Date(t * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  const lv = (p) => `<div class="mum-l"><span>Giriş<b>${price(p.entry ?? p.plan)}</b></span><span>TP<b class="up">${price(p.target)}</b></span><span>SL<b class="down">${price(p.stop)}</b></span></div>`;
+  h.innerHTML = `<h3>Mumlara göre işlem</h3>${v.simulated ? `<div class="banner sim" style="margin-bottom:8px">SİMÜLASYON verisi, gerçek piyasa değil.</div>` : ""}<p class="mum-p">Robot 15 dakikalık mumlara bakar, işlemi Telegram'a yazar ve 15 dakika sonra sanal hesapta açar.</p>
+  <button type="button" class="btn primary gi-b" id="mum-go" ${busy ? "disabled" : ""}>${busy ? "Mumlara bakılıyor…" : `${esc(name)} için talep gönder`}</button>${MUM.note ? `<div class="mum-n" role="status"><b>${esc(MUM.note.t)}</b>${MUM.note.l.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+  ${v.active.map((p) => `<div class="mum-r"><div class="mum-h"><span>${w(p)}</span><span class="mum-s" ${p.status === "wait" ? `data-due="${p.due}"` : ""}>${p.status === "wait" ? "" : `<b class="${p.pnl > 0 ? "up" : p.pnl < 0 ? "down" : ""}">${usd(p.pnl)}</b>`}</span></div>${lv(p)}<button type="button" class="btn mum-x" data-mum="${p.id}">${p.status === "wait" ? "Vazgeç" : "İşlemi kapat"}</button></div>`).join("")}
+  ${v.done.length ? `<div class="mum-d"><b>Biten talepler</b>${v.done.map((p) => `<div><span>${hm(p.ended)} ${w(p)}</span><span>${p.status === "closed" ? `<b class="${p.pnl > 0 ? "up" : "down"}">${usd(p.pnl)}</b>` : esc(p.reason)}</span></div>`).join("")}</div>` : ""}${v.closed ? `<p class="mum-p">Sanal bakiye ${num(v.balance, 2)} $. ${v.closed} işlemin ${v.wins} tanesi kârlı.</p>` : ""}`;
+  const post = async (path, body) => { try { return await api(path, { method: "POST", body }); } catch (e) { toast(e.message, "bad"); return null; } };
+  $("#mum-go").onclick = async () => {
+    const tv = TV.sym; if (MUM.busy) return; MUM.note = null; MUM.busy = true; tvMum(); const r = await post("/mum", { tv }); MUM.busy = false;
+    if (r) { MUM.v = r.view; MUM.note = r.plan ? null : { tv, t: "Şimdilik bekle: " + r.why.charAt(0).toLocaleLowerCase("tr") + r.why.slice(1), l: r.reasons }; toast(r.plan ? "Talep Telegram'a gitti" : "Telegram'a \"bekle\" yazıldı", "ok"); }
+    tvMum();
+  };
+  h.querySelectorAll("[data-mum]").forEach((b) => (b.onclick = async () => { b.disabled = true; await post(`/mum/${b.dataset.mum}/bitir`, {}); tvMum(); }));
+  mumTick();
+}
+function mumTick() {
+  clearTimeout(MUM.t); const h = $("#tv-mum"); if (!h) return;
+  h.querySelectorAll("[data-due]").forEach((e) => { const s = Math.ceil(+e.dataset.due - Date.now() / 1000 - MUM.off); e.textContent = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} sonra açılacak` : "Mumlara bakılıyor…"; });
+  MUM.n = (MUM.n || 0) + 1;
+  MUM.t = setTimeout(() => (MUM.n % 10 === 0 && !document.hidden && !MUM.busy ? tvMum() : mumTick()), 1000);
+}
 /* Fed ve önemli veriler: sıradakiler ekranda, zamanı gelince Telegram'da */
 async function tvEcon() {
   const h = $("#tv-eco"); let d; try { d = await api("/econ/alerts"); } catch { return; } if (!h || !h.isConnected) return;
@@ -2250,8 +2279,8 @@ async function pageTV() {
   const box = (id, t) => `<div class="card" style="padding:0;margin-bottom:12px">${t ? `<h3 style="padding:10px 12px 0">${t}</h3>` : ""}<div id="${id}"></div></div>`, body = $("#tv-body");
   if (tab === "grafik") {
     body.innerHTML = `<div class="chips" style="margin:0 0 10px">${TV.list.map(([n, s]) => `<span class="cp ${s === TV.sym ? "on" : ""}" data-tv="${esc(s)}">${esc(n)}</span>`).join("")}</div>
-    <div class="grid g2"><div><div class="card" style="padding:0"><div id="tv-chart"></div></div><div class="card" id="tv-sig" style="margin-top:12px"><h3>Analiz & sinyal · <span class="small dim">AL/SAT ve güç derecesi</span></h3><div id="tv-sigb" class="muted small">Hesaplanıyor…</div></div></div><div>${box("tv-ta")}${box("tv-ov")}</div></div>${box("tv-mini", "Hızlı bakış (mini grafikler)")}`;
-    const sym = () => { tvSignal($("#tv-sigb")); tvWidget($("#tv-chart"), "advanced-chart", { theme: "dark", symbol: TV.sym, interval: TV.iv, timezone: "Europe/Istanbul", style: "1", allow_symbol_change: true, studies: ["RSI@tv-basicstudies", "MACD@tv-basicstudies"] }, 560); tvWidget($("#tv-ta"), "technical-analysis", { symbol: TV.sym, interval: "1h", showIntervalTabs: true }, 340); tvWidget($("#tv-sym"), "symbol-overview", { symbols: [[TV.sym]], chartOnly: false }, 320); };
+    <div class="grid g2"><div><div class="card" style="padding:0"><div id="tv-chart"></div></div><div class="card mum" id="tv-mum"></div><div class="card" id="tv-sig" style="margin-top:12px"><h3>Analiz & sinyal · <span class="small dim">AL/SAT ve güç derecesi</span></h3><div id="tv-sigb" class="muted small">Hesaplanıyor…</div></div></div><div>${box("tv-ta")}${box("tv-ov")}</div></div>${box("tv-mini", "Hızlı bakış (mini grafikler)")}`;
+    const sym = () => { tvMum(); tvSignal($("#tv-sigb")); tvWidget($("#tv-chart"), "advanced-chart", { theme: "dark", symbol: TV.sym, interval: TV.iv, timezone: "Europe/Istanbul", style: "1", allow_symbol_change: true, studies: ["RSI@tv-basicstudies", "MACD@tv-basicstudies"] }, 560); tvWidget($("#tv-ta"), "technical-analysis", { symbol: TV.sym, interval: "1h", showIntervalTabs: true }, 340); tvWidget($("#tv-sym"), "symbol-overview", { symbols: [[TV.sym]], chartOnly: false }, 320); };
     tvWidget($("#tv-ov"), "market-overview", { tabs: [{ title: "Kripto", symbols: [{ s: "BINANCE:BTCUSDT" }, { s: "BINANCE:ETHUSDT" }, { s: "BINANCE:SOLUSDT" }] }, { title: "Endeks", symbols: [{ s: "BIST:XU100" }, { s: "SP:SPX" }, { s: "NASDAQ:NDX" }] }, { title: "Döviz", symbols: [{ s: "FX_IDC:USDTRY" }, { s: "FX:EURUSD" }, { s: "OANDA:XAUUSD" }] }], showSymbolLogo: true }, 320);
     tvWidget($("#tv-mini"), "market-quotes", { symbolsGroups: [{ name: "Kripto", symbols: [{ name: "BINANCE:BTCUSDT" }, { name: "BINANCE:ETHUSDT" }, { name: "BINANCE:SOLUSDT" }, { name: "BINANCE:XRPUSDT" }] }, { name: "Hisse", symbols: [{ name: "NASDAQ:NVDA" }, { name: "NASDAQ:AMD" }, { name: "NASDAQ:AAPL" }, { name: "BIST:THYAO" }] }, { name: "Döviz / Emtia", symbols: [{ name: "FX:EURUSD" }, { name: "FX_IDC:USDTRY" }, { name: "OANDA:XAUUSD" }, { name: "TVC:USOIL" }] }], showSymbolLogo: true }, 460);
     sym(); clearInterval(state.tvT); state.tvT = setInterval(() => (state.route === "#/tv" && state.tvTab === "grafik" ? tvSignal($("#tv-sigb")) : clearInterval(state.tvT)), 20000);

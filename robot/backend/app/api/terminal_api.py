@@ -1734,6 +1734,38 @@ def tv_signal(ctx):
         raise ApiError(404, str(exc)) from exc
 
 
+def _mum(fn):
+    from app.services import candle_desk, telegram_link
+    try:
+        return clean(fn(candle_desk))
+    except (telegram_link.TgError, ValueError) as e:
+        raise ApiError(400, str(e)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(503, "Bu ürünün mumları şu an alınamadı, birazdan tekrar dene") from exc
+
+
+@route("GET", "/mum")
+def mum_view(ctx):
+    return _mum(lambda C: C.view(T()))
+
+
+@route("POST", "/mum")
+def mum_ask(ctx):
+    """Seçili ürünün mumlarına göre 15 dakika sonra açılacak sanal işlem planı; Telegram'a gider."""
+    def go(C):
+        r = C.request(T(), str(ctx.body.get("tv") or ""))
+        return {"plan": bool(r["plan"]), "why": r.get("why"), "reasons": r.get("reasons"), "name": r.get("name"), "view": C.view(T())}
+    return _mum(go)
+
+
+@route("POST", "/mum/{id}/bitir")
+def mum_end(ctx):
+    def go(C):
+        C.end(T(), int(ctx.path["id"]))
+        return C.view(T())
+    return _mum(go)
+
+
 @route("GET", "/crypto/arena")
 def crypto_arena(ctx):
     from app.services import crypto_arena

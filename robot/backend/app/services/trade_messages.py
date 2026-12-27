@@ -91,6 +91,47 @@ def lot_closed(p: dict) -> str:
             f"Süre: {_held(p['closed_ts'] - p['opened_ts'])}\nSanal bakiye: {n(p['balance'])} $\n\n{FOOT}")
 
 
+def _hm(ts: float) -> str:
+    import os
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.fromtimestamp(ts, ZoneInfo(os.environ.get("REPORT_TZ", "").strip() or "Europe/Istanbul")).strftime("%H:%M")
+
+
+def _mum(p: dict) -> str:
+    return f"{'BUY' if p['side'] > 0 else 'SELL'} {_title(p)}"
+
+
+def _sim(p: dict) -> str:
+    return "SİMÜLASYON: fiyatlar gerçek değil\n" if p.get("sim") or p.get("simulated") else ""
+
+
+def candle_plan(p: dict) -> str:
+    h = p.get("past") or {}
+    old = f"Geçmiş mumlarda aynı kural: {h['n']} işlemin {h['win']} tanesi kârlı" + (", toplamda zararda" if h["r"] < 0 else ", toplamda kârda") + ".\n" if h.get("n") else "Geçmiş mumlarda benzer örnek yok.\n"
+    return (f"{'🟢' if p['side'] > 0 else '🔴'} {_mum(p)}\n⏳ 15 dakika sonra açılacak, saat {_hm(p['due'])}\n\nGiriş: yaklaşık {price(p['plan'])}\nTP: {price(p['target'])}\nSL: {price(p['stop'])}\n\n"
+            "Mumlar ne diyor:\n" + "\n".join("• " + w for w in p["why"]) + f"\n\n{old}Saati gelince mumlara yeniden bakılır; yön bozulursa işlem açılmaz.\n\n{_sim(p)}{FOOT}")
+
+
+def candle_hold(r: dict, why: list[str]) -> str:
+    return f"⚪ BEKLE: {_title(r)}\n{r['why']}. İşlem planlanmadı.\n\nFiyat: {price(r['price'])}\n" + "\n".join("• " + w for w in why) + f"\n\n{_sim(r)}{FOOT}"
+
+
+def candle_opened(p: dict) -> str:
+    return (f"{'🟢' if p['side'] > 0 else '🔴'} İşlem açıldı: {_mum(p)}\nMumlar 15 dakika sonra da aynı yönü gösterdi.\n\nGiriş: {price(p['entry'])}\nTP: {price(p['target'])}\nSL: {price(p['stop'])}\n"
+            f"SL olursa kayıp: yaklaşık {n(p['risk_amt'])} $\n\n{_sim(p)}{FOOT}")
+
+
+def candle_cancelled(p: dict) -> str:
+    return f"⚪ İşlem açılmadı: {_mum(p)}\nNeden: {p['reason'][0].lower() + p['reason'][1:]}.\n\n{_sim(p)}{FOOT}"
+
+
+def candle_closed(p: dict) -> str:
+    head = {"hedef": "🎯 TP geldi", "stop": "🛑 SL geldi"}.get(p["reason"], "✅ Kârla kapandı" if p["pnl"] > 0 else "🔻 Zararla kapandı")
+    why = {"süre": "Süre doldu.\n", "elle": "Elle kapatıldı.\n"}.get(p["reason"], "")
+    return (f"{head}: {_mum(p)}\n{why}\nSonuç: {_usd(p['pnl'])}\nGiriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\nSüre: {_held(p['ended'] - p['opened'])}\nSanal bakiye: {n(p['balance'])} $\n\n{_sim(p)}{FOOT}")
+
+
 def agent_opened(p: dict) -> str:
     buy = p["side"] > 0
     return (f"{'🟢 BUY' if buy else '🔴 SELL'} {_title(p)}\nAjan Masası {'alış' if buy else 'satış'} işlemi açtı: 5 ajanın 5'i hemfikir.\n\n"

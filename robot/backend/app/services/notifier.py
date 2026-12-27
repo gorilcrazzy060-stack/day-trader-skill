@@ -184,7 +184,7 @@ class Notifier:
 
     # ---- işlemler ve özetler (sıralı, kaybolmadan)
     def _fill(self, d: dict) -> bool:
-        key = f"fill:{'lot' if d.get('lot') else 'ajan' if d.get('agent') else ''}{d['id']}:{d['what']}{d.get('step') or ''}:{int(d['ts'])}"
+        key = f"fill:{'lot' if d.get('lot') else 'mum' if d.get('mum') else 'ajan' if d.get('agent') else ''}{d['id']}:{d['what']}{d.get('step') or ''}:{int(d['ts'])}"
         if key in self._seen:
             return False
         self._seen.add(key)
@@ -200,6 +200,10 @@ class Notifier:
             from app.services import agent_trader
             p = agent_trader.get_trader().find(d["id"], d["what"])
             return p and {"open": trade_messages.agent_opened, "close": trade_messages.agent_closed}[d["what"]](p)
+        if d.get("mum"):
+            p = store.get("mum", str(d["id"]))
+            say = {"open": trade_messages.candle_opened, "close": trade_messages.candle_closed, "cancel": trade_messages.candle_cancelled}
+            return say[d["what"]](p) if p and (p.get("opened") if d["what"] == "open" else p["status"] == {"close": "closed", "cancel": "cancel"}[d["what"]]) else None
         if d.get("lot"):
             p = store.get("lot", str(d["id"]))
             if not p or p.get("lesson") or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
@@ -224,6 +228,8 @@ class Notifier:
             late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
         for p in get_terminal().store.list("lot", 200):
             late += [{"what": w, "id": p["id"], "ts": p[k], "lot": True} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
+        for p in get_terminal().store.list("mum", 200):
+            late += [{"what": w, "id": p["id"], "ts": ts, "mum": True} for w, ts in (("open", p.get("opened")), ("cancel" if p["status"] == "cancel" else "close", p.get("ended"))) if (ts or 0) > m]
         led = get_terminal().store.get("agent_ledger", "main") or {}
         opens, shut = list((led.get("open") or {}).values()), led.get("closed") or []
         late += [{"what": "open", "id": p["id"], "ts": p["opened"], "agent": True} for p in opens if p["opened"] > m] + [{"what": "close", "id": p["id"], "ts": p["closed"], "agent": True} for p in shut if p["closed"] > m]
@@ -244,7 +250,7 @@ class Notifier:
             self._queue.pop(0)
             if q.get("fill"):
                 telegram_link.mark(fill_ts=q["fill"]["ts"])
-                if text and q["fill"]["what"] == "open" and not q["fill"].get("agent"):
+                if text and q["fill"]["what"] == "open" and not q["fill"].get("agent") and not q["fill"].get("mum"):
                     from app.services import goril_spiker
                     from app.services.terminal import get_terminal
                     goril_spiker.note(get_terminal().store.get("lot" if q["fill"].get("lot") else "position", str(q["fill"]["id"])))

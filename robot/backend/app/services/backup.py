@@ -10,9 +10,9 @@ import time
 FORMAT, VERSION = "gat-yedek", 1
 MAX_ROWS = 20_000
 # tür -> en çok kaç kayıt (yeniden eskiye); None: hepsi
-KINDS: dict[str, int | None] = {"paper": None, "position": None, "lot": None, "lot_acc": None, "robot": None, "auto": None, "auto_done": 500, "crypto_meta": None, "agent_ledger": None,
+KINDS: dict[str, int | None] = {"paper": None, "position": None, "lot": None, "lot_acc": None, "mum": None, "robot": None, "auto": None, "auto_done": 500, "crypto_meta": None, "agent_ledger": None,
                                 "student": None, "price_rule": None, "kill": None, "prediction": 1000, "alert": 200}
-COUNTERS = ("position", "lot", "student", "price_rule", "alert", "decision", "workdesk_run")
+COUNTERS = ("position", "lot", "mum", "student", "price_rule", "alert", "decision", "workdesk_run")
 FREE_DB_DAYS = 30
 
 

@@ -46,6 +46,8 @@ def verdict(r: dict, pos: dict | None = None) -> tuple[str, str]:
         return ("BUY · İŞLEM AÇIK", UP) if pos["side"] == "long" else ("SELL · İŞLEM AÇIK", DOWN)
     if r["side"] == "FLAT":
         return "HOLD · YÖN YOK", MUTED
+    if r.get("tag"):                                          # Mum Talebi: "15 DK SONRA"
+        return ("BUY · " if r["side"] == "LONG" else "SELL · ") + r["tag"], UP if r["side"] == "LONG" else DOWN
     w = "AL" if r["side"] == "LONG" else "SAT"
     return (("BUY · AL", UP) if w == "AL" else ("SELL · SAT", DOWN)) if r["go"] else (f"HOLD · {w} YÖNÜ", WAIT)
 
