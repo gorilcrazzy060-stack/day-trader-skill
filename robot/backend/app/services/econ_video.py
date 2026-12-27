@@ -38,7 +38,7 @@ DEFAULT_PAIR = [("indices", "^GSPC", "S&P 500"), ("forex", "EURUSD", "Euro dolar
 
 # kategori: (anahtar kelimeler, ters mi (yüksek = zayıf), tür)
 CATS = [
-    ("rate", ("rate decision", "interest rate", "fomc statement", "federal funds", "one-week repo", "main refinancing", "official bank rate", "cash rate"), False),
+    ("rate", ("rate decision", "interest rate", "fomc statement", "federal funds", "one-week repo", "main refinancing", "official bank rate", "cash rate", "policy rate"), False),
     ("inflation", ("cpi", "consumer price", "inflation", "ppi", "pce", "price index", "tüfe"), False),
     ("jobs_inv", ("unemployment", "jobless", "claimant"), True),
     ("jobs", ("non-farm", "nonfarm", "employment change", "adp", "payroll", "jolts", "average hourly"), False),

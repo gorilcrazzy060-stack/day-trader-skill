@@ -89,7 +89,7 @@ def test_jobs_numbers():
     assert A.compute(r, "diff", T, 1) == "-6K" and A.val("-6K") == "-6 bin" and A.compute(r[1:], "diff", T, 1) is None
     assert A.compute([{"year": "2026", "period": "M10", "value": "7739"}], "mn", T, 2) == "7.74M"
     assert A.compute([{"year": "2026", "period": "M12", "value": "4.3"}], "level", datetime(2027, 1, 8, 13, 30, tzinfo=timezone.utc).timestamp(), 1) == "4.3%"
-    assert A.outcome(e("Unemployment Rate", f="4.2%"), "4.3%")[1].startswith("dolar zayıflayabilir")
+    assert A.outcome(e("Unemployment Rate", f="4.2%"), "4.3%")[1][0].startswith("🟢 BUY: Altın")
 
 
 def test_failed_send_is_retried_and_noise_is_skipped(tg, monkeypatch):
@@ -146,7 +146,7 @@ def test_tcmb_day_hour_and_decision(tg, tcmb, monkeypatch):
     t = datetime(2027, 1, 21, 11, 0, tzinfo=timezone.utc).timestamp()          # 14.00 Türkiye
     A.tick(t - 40 * 3600); assert not tg and A._tc["rate"] == "36%" and A.src["tcmb"] == "ok"
     A.tick(t - 20 * 3600); A.tick(t - 19 * 3600)
-    assert len(tg) == 1 and "20 saat sonra: TCMB faiz kararı" in tg[0] and "şu an %36" in tg[0] and "beklenti" not in tg[0]
+    assert len(tg) == 1 and "20 saat sonra: TCMB faiz kararı" in tg[0] and "beklenti %36, şu an %36" in tg[0]
     A.tick(t - 3000); assert len(tg) == 2 and "bugün 14:00" in tg[1] and "Sonuç açıklanınca" in tg[1]
     A.tick(t + 5); assert len(tg) == 2
     tcmb["home"] = '<a href="/x/Basin/2027/DUY2027-04"></a><a href="/x/Basin/2027/DUY2027-03"></a>'
@@ -237,3 +237,47 @@ def test_turkish_inflation_late_table_is_still_sent_once(tg, tuik, monkeypatch):
     for k in (26, 27, 50, 74, 200):
         A.tick(t + k * 3600)
     assert len(tg) == 1 and "Aralık 2026" in tg[0]
+
+
+# --------------------------------------------------------------- beklenti ve BUY / SELL
+ANKET = """Piyasa Katılımcıları Anketi | Aralık 2026
+Aralık ayı Para Politikası Kurulu toplantısı için TCMB politika faiz oranı beklentisi yüzde 36,00
+Tüketici enflasyonu beklentiniz nedir? (%) 0,79 3,85 2,26 29,93 24,11 24,11 18,58 12,32
+İlk Toplantı İkinci Toplantı Üçüncü Toplantı Cari Yıl Sonu 12 Ay Sonrası Gelecek Yıl Sonu 24 Ay Sonrası
+36,00 35,00 34,82 36,00 29,23 29,23 23,11"""
+
+
+def test_survey_is_read_from_its_own_table(monkeypatch):
+    d = A.parse_anket(ANKET); k = 2026 * 12 + 11
+    assert d == {"ay": k, "m": (.79, 3.85, 2.26), "son": 29.93, "faiz": (36.0, 35.0), "ilk": k}
+    monkeypatch.setattr(A, "_pk", {"at": 0.0, **d})
+    assert A.tufe_bek(k) == (.79, 29.93) and A.tufe_bek(k + 1) == (3.85, None) and A.tufe_bek(k + 3) == (None, None) and A.tufe_bek(k - 1) == (None, None)
+    assert A.faiz_bek(2026, 12) == 36 and A.faiz_bek(2027, 1) == 35 and A.faiz_bek(2027, 3) is None
+    assert A.parse_anket(ANKET.replace("Tüketici enflasyonu", "Enflasyon")) is None and A.parse_anket("") is None
+
+
+@pytest.mark.parametrize("ev_,above,buy,sell", [
+    (e("Turkish CPI", cur="TRY"), True, "Dolar/TL", "GARAN"), (e("Turkish CPI", cur="TRY"), False, "GARAN", "Dolar/TL"),
+    (e("One-Week Repo Rate", cur="TRY"), True, "", "BIST 100"), (e("One-Week Repo Rate", cur="TRY"), False, "BIST 100", ""),
+    (e("CPI m/m"), True, "Dolar", "Altın"), (e("Unemployment Rate"), True, "Altın", "Dolar"), (e("Federal Funds Rate"), False, "Bitcoin", "Dolar"),
+    (e("Official Bank Rate", cur="GBP"), True, "GBP/USD", ""), (e("BOJ Policy Rate", cur="JPY"), True, "", "USD/JPY"), (e("Flash Manufacturing PMI", cur="JPY"), True, "", "USD/JPY"), (e("Fed Chair Speaks"), True, "", "")])
+def test_buy_sell_directions(ev_, above, buy, sell):
+    b, s = A.etki(ev_, above)
+    assert buy in b and sell in s and bool(buy) == bool(b) and bool(sell) == bool(s)
+
+
+def test_result_says_buy_sell_only_against_a_real_expectation():
+    b = {"period": "Aralık 2026", "year": 29.6, "month": .6, "src": "TÜİK"}
+    t = A.tufe_text(b, None); assert "Beklentinin altında" in t and "🟢 BUY: BIST 100" in t and "Aylık beklenti: %0,79" in t
+    assert "Beklendiği gibi" in A.tufe_text({**b, "month": .8}, None) and "BUY" not in A.tufe_text({**b, "month": .8}, None)
+    assert "BUY" not in A.tufe_text({**b, "period": "Aralık 2028"}, None)
+
+
+def test_gorilla_view_uses_real_prices_only(monkeypatch):
+    from app.services import agent_desk
+    monkeypatch.setattr(A, "_yon", {}); monkeypatch.setattr(A, "_yon_at", 0.0)
+    monkeypatch.setattr(agent_desk, "run", lambda m, s, tf: {"simulated": s == "GARAN", "side": "LONG" if s == "XU100" else "SHORT"})
+    for i in range(10):
+        A.yon_tick(T + i * 91); A.yon_tick(T + i * 91 + 5)
+    y = A.yonler({"TRY"}, T + 1000)
+    assert y == ["🟢 BUY yönü: BIST 100", "🔴 SELL yönü: AKBNK, EKGYO, Dolar/TL"] and len(A._yon) == 10 and A.yonler({"TRY"}, T + 9 * 3600) == []

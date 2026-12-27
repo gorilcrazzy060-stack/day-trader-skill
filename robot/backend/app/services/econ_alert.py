@@ -48,10 +48,11 @@ src: dict[str, str] = {}                       # kaynakların son durumu (sağl�
 _th: threading.Thread | None = None
 
 
-def _get(url: str, data: dict | None = None) -> str:
+def _get(url: str, data: dict | None = None, raw: bool = False):
     q = urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers={"User-Agent": "Mozilla/5.0 (compatible; GlobalAITrading)", **({"Content-Type": "application/json"} if data else {})})
     with urllib.request.urlopen(q, timeout=12) as r:  # noqa: S310 (sabit resmî adresler)
-        return r.read(2_000_000).decode("utf-8", "replace")
+        b = r.read(6_000_000 if raw else 2_000_000)
+        return b if raw else b.decode("utf-8", "replace")
 
 
 # ------------------------------------------------------------------ olaylar
@@ -117,31 +118,110 @@ def _line(e: dict) -> str:
     return f"• {name(e['title'])}" + (f": {e['now']}" if e.get("now") else f": beklenti {val(e['forecast'])}, önceki {val(e['previous'])}" if e["forecast"] or e["previous"] else "")
 
 
+# ------------------------------------------------------------------ neyi etkiler: BUY / SELL
+BANKA, ABD = "bankalar (GARAN, AKBNK, YKBNK, ISCTR)", "Bitcoin, Nasdaq, S&P 500, teknoloji hisseleri (NVDA, TSLA)"
+
+
+def etki(e: dict, above: bool) -> tuple[str, str]:
+    """(BUY, SELL): sonuç beklentinin üstünde ya da altında gelirse olağan yön. Fiyatın ne yapacağını bilmez; bilinen ilişkiyi söyler."""
+    cat, inv = ev.category(e["title"])
+    c, hot = e["country"], above != inv
+    if cat in ("other", "speech", "oil_inv"):
+        return "", ""
+    if c == "TRY":
+        if cat == "rate":
+            return ("", f"BIST 100, {BANKA}, EKGYO, Dolar/TL, gram altın") if above else (f"BIST 100, {BANKA}, EKGYO, Dolar/TL, gram altın", "")
+        a, b = "Dolar/TL, gram altın", f"BIST 100, {BANKA}, EKGYO"
+        return (a, b) if above else (b, a)
+    if c == "USD":
+        a, b = "Dolar", "Altın" if cat == "growth" else "Altın, " + ABD
+        return (a, b) if hot else (b, a)
+    p = {"EUR": "EUR/USD", "GBP": "GBP/USD", "JPY": "USD/JPY"}[c]
+    return (p, "") if hot != (c == "JPY") else ("", p)
+
+
+def _bs(buy: str, sell: str) -> list[str]:
+    return ([f"🟢 BUY: {buy}"] if buy else []) + ([f"🔴 SELL: {sell}"] if sell else [])
+
+
+def senaryo(g: dict) -> list[dict]:
+    """Beklentiden yüksek ve düşük gelirse; sayısı olmayan olayda boş."""
+    e = next((x for x in g["items"] if (x["forecast"] or x["country"] == "TRY") and any(etki(x, True))), None)
+    return [{"t": f"Beklentiden {w} gelirse", "l": _bs(*etki(e, up))} for w, up in (("yüksek", True), ("düşük", False))] if e else []
+
+
+def _sen(g: dict) -> list[str]:
+    return [x for s in senaryo(g) for x in ("", s["t"] + ":", *s["l"])]
+
+
+def _geldi(e: dict, a: float | None, f: float | None, pay: float) -> list[str]:
+    """Açıklanan sayı beklentiyle karşılaştırılır; beklenti yoksa yön yazılmaz."""
+    if a is None or f is None:
+        return []
+    if abs(a - f) < pay:
+        return ["", "Beklendiği gibi geldi, etkisi sınırlı kalabilir."]
+    return ["", f"Beklentinin {'üstünde' if a > f else 'altında'} geldi. Olası etki:", *_bs(*etki(e, a > f))]
+
+
+# Goril'in o varlıklardaki kendi yönü: arka planda sırayla hesaplanır, ekran ve mesaj hazır olanı okur
+YON = {"TRY": (("BIST 100", "indices", "XU100"), ("GARAN", "bist", "GARAN"), ("AKBNK", "bist", "AKBNK"), ("EKGYO", "bist", "EKGYO"), ("Dolar/TL", "forex", "USDTRY")),
+       "USD": (("Altın", "forex", "XAUUSD"), ("Bitcoin", "crypto", "BTC/USDT"), ("Nasdaq", "indices", "^IXIC"), ("S&P 500", "indices", "^GSPC"), ("NVDA", "us_equities", "NVDA"))}
+_yon: dict[str, tuple[float, str]] = {}
+_yon_at = 0.0
+
+
+def yon_tick(now: float) -> None:
+    """Zayıf sunucuyu yormamak için 90 saniyede bir tek varlık."""
+    global _yon_at
+    if now - _yon_at < 90:
+        return
+    _yon_at = now
+    from app.services import goril_spiker
+    if goril_spiker._S["busy"]:                  # video çizilirken işlemci ona kalır
+        return
+    n, m, sym = min((x for v in YON.values() for x in v), key=lambda x: _yon.get(x[0], (0, ""))[0])
+    side = ""
+    try:
+        from app.services import agent_desk
+        d = agent_desk.run(m, sym, "1h")
+        side = "" if d["simulated"] else d["side"]
+    except Exception:  # noqa: BLE001 (o piyasanın verisi yok: listede yer almaz)
+        pass
+    _yon[n] = (now, side)
+
+
+def yonler(curs, now: float) -> list[str]:
+    got = [(n, _yon[n][1]) for c in YON if c in curs for n, _, _ in YON[c] if n in _yon and now - _yon[n][0] < 2 * 3600]
+    return [f"{t}: " + ", ".join(v) for t, k in (("🟢 BUY yönü", "LONG"), ("🔴 SELL yönü", "SHORT"), ("⚪ HOLD, yön yok", "FLAT")) if (v := [n for n, x in got if x == k])]
+
+
+def _simdi(curs, now: float) -> list[str]:
+    y = yonler(curs, now)
+    return ["", "Goril grafiklerde şu an ne görüyor:", *y] if y else []
+
+
 def pre_text(g: dict, now: float) -> str:
     left = max(1, round((g["ts"] - now) / 60))
     head = f"{left} dakika sonra" if left < 90 else f"{round(left / 60)} saat sonra"
     out = [f"{'🏦' if g['fed'] or g['tcmb'] else '⏰'} {head}: {g['title']}", f"{FLAG[g['country']]} {g['ctry']}, {when(g['ts'], now)}", "", *map(_line, g["items"][:5])]
-    a = ev.analyze(g["items"][0])
-    if a.get("if_above"):
-        out += ["", a["if_above"], a["if_below"]]
-    out += ["", "Bu saatte fiyatlar sert oynayabilir." + (" Sonuç açıklanınca buraya yazacağım." if g["result"] else "")]
+    out += _sen(g) + _simdi({g["country"]}, now)
+    out += ["", "Bu saatte fiyatlar sert oynayabilir, yönler kesin değildir." + (" Sonuç açıklanınca buraya yazacağım." if g["result"] else "")]
     return "\n".join([*out, "", SIGN])
 
 
-def outcome(e: dict, actual: str) -> tuple[str, str | None]:
-    """(beklentiye göre sonuç, olası etki). Yüzdelerde birebir, büyük sayılarda %3 payla karşılaştırılır."""
+def outcome(e: dict, actual: str) -> tuple[str, list[str]]:
+    """(beklentiye göre sonuç, olası BUY / SELL). Yüzdelerde birebir, büyük sayılarda %3 payla karşılaştırılır."""
     a, f = ev._num(actual), ev._num(e["forecast"])
     if a is None or f is None:
-        return "", None
-    cat, inv = ev.category(e["title"])
+        return "", []
     if abs(a - f) < 1e-9 or "%" not in actual and abs(a - f) <= abs(f) * .03:
-        return "beklendiği gibi", None
+        return "beklendiği gibi", []
     up = a > f
-    return "beklentinin üstünde" if up else "beklentinin altında", None if cat == "other" else ev._rel(e["country"], cat, up != inv)[0]
+    return "beklentinin üstünde" if up else "beklentinin altında", _bs(*etki(e, up))
 
 
-def _effect(t: str | None) -> list[str]:
-    return ["", "Olası etki: " + t + "."] if t else []
+def _effect(t: list[str]) -> list[str]:
+    return ["", "Olası etki:", *t] if t else []
 
 
 # ------------------------------------------------------------------ Fed kararı
@@ -234,10 +314,14 @@ def parse_tcmb(page: str) -> dict | None:
 
 
 def tcmb_events(now: float) -> list[dict]:
-    """Sıradaki Kurul toplantısı (ve az önce yapılmış olan). Beklenti yazılmaz: resmî bir beklenti kaynağı yok."""
+    """Sıradaki Kurul toplantısı (ve az önce yapılmış olan). Beklenti Merkez Bankası'nın kendi anketinden gelir."""
+    def not_(t: float) -> str:
+        d = datetime.fromtimestamp(t, _tz())
+        f = faiz_bek(d.year, d.month)
+        return ", ".join(x for x in (f"beklenti %{f:g}".replace(".", ",") if f is not None else "", f"şu an {val(_tc['rate'])}" if _tc["rate"] else "") if x)
     ts = sorted(datetime(*d, 14, tzinfo=_tz()).timestamp() for ds in _tc["meet"].values() for d in ds)
     past, nxt = [t for t in ts if 0 <= now - t < 4 * 3600], [t for t in ts if t > now][:1]
-    return [{"ts": t, "title": "One-Week Repo Rate", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": "", "actual": "", "tcmb": True, "now": f"şu an {val(_tc['rate'])}" if _tc["rate"] else ""} for t in past + nxt]
+    return [{"ts": t, "title": "One-Week Repo Rate", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": "", "actual": "", "tcmb": True, "now": not_(t)} for t in past + nxt]
 
 
 def rows(now: float) -> list[dict]:
@@ -273,7 +357,7 @@ def tcmb_latest(now: float) -> dict | None:
             continue
         body = _text(page)
         if re.search(r"Faiz Oranlarına İlişkin|Toplantı Kararı", _text(t.group(1))) and _gun(body[max(0, body.find("Sayı:")):]) == (d.year, d.month, d.day):
-            return {"link": _duy(no), "page": page}
+            return {"link": _duy(no), "page": page, "ay": (d.year, d.month)}
         _tc["skip"].add(no)
     return None
 
@@ -286,7 +370,63 @@ def tcmb_text(d: dict) -> str:
     head = {1: f"{bp} baz puan ARTIRDI", -1: f"{bp} baz puan İNDİRDİ", 0: "DEĞİŞTİRMEDİ"}[r["way"]]
     p = lambda v: "%" + f"{v:g}".replace(".", ",")  # noqa: E731
     out = ["🏦 Merkez Bankası faizi " + head, "🇹🇷 Türkiye", "", f"Politika faizi: {p(r['new'])}"] + ([f"Önceki: {p(r['old'])}"] if bp else [])
+    if d.get("ay"):
+        f = faiz_bek(*d["ay"])
+        out += ([f"Beklenti: {p(f)}"] if f is not None else []) + _geldi({"title": "One-Week Repo Rate", "country": "TRY"}, r["new"], f, .25)
     return "\n".join([*out, "", "Kaynak: TCMB", "", SIGN])
+
+
+# ------------------------------------------------------------------ Türkiye için beklenti (TCMB Piyasa Katılımcıları Anketi)
+ANKET = TCMB + "/wps/wcm/connect/tr/tcmb+tr/main+menu/istatistikler/egilim+anketleri/piyasa+katilimcilari+anketi"
+# ay = yıl*12+ay-1; m: o ayın ve sonraki iki ayın aylık enflasyonu, son: yıl sonu yıllık, faiz: ilk ve ikinci toplantı, ilk: ilk toplantının ayı
+_pk = {"at": 0.0, "ay": 2026 * 12 + 11, "m": (.79, 3.85, 2.26), "son": 29.93, "faiz": (36.0, 36.0), "ilk": 2026 * 12 + 11}
+
+
+def parse_anket(t: str) -> dict | None:
+    """Anket raporunun metni. Toplu sonuç tablosu kalıba uymuyorsa None: beklenti uydurulmaz."""
+    t = re.sub(r"\s+", " ", t)
+    n = r"(-?\d+,\d+)"
+    ay = re.search(r"Piyasa Katılımcıları Anketi \| (\w+) (20\d\d)", t)
+    m = re.search(r"Tüketici enflasyonu beklentiniz nedir\? \(%\) " + " ".join([n] * 4) + " ", t)
+    f = re.search(r"İlk Toplantı İkinci Toplantı Üçüncü Toplantı[^\d]*(?:12 Ay Sonrası)?[^\d]*(?:24 Ay Sonrası)? ?" + n + " " + n + " ", t)
+    if not ay or ay.group(1).lower() not in AYLAR or not m:
+        return None
+    v = lambda x: float(x.replace(",", "."))  # noqa: E731
+    k = int(ay.group(2)) * 12 + AYLAR.index(ay.group(1).lower())
+    i = re.search(r"(\w+) ayı Para Politikası Kurulu toplantısı", t)
+    i = AYLAR.index(i.group(1).lower()) if i and i.group(1).lower() in AYLAR else None
+    out = {"ay": k, "m": tuple(v(m.group(j)) for j in (1, 2, 3)), "son": v(m.group(4)), "faiz": (v(f.group(1)), v(f.group(2))) if f and i is not None else None,
+           "ilk": None if i is None else k + (i - k % 12) % 12}
+    return out if all(-5 < x < 20 for x in out["m"]) and 0 < out["son"] < 150 else None
+
+
+def _anket(gs: list[dict], now: float) -> list[str]:
+    if now - _pk["at"] < 6 * 3600:
+        return []
+    _pk["at"] = now
+    from io import BytesIO
+
+    from pypdf import PdfReader
+    u = re.search(r'href="(https://www\.tcmb\.gov\.tr/[^"]*/PKA_Rapor\.pdf[^"]*)"', _get(ANKET))
+    d = parse_anket("\n".join(p.extract_text() for p in PdfReader(BytesIO(_get(html.unescape(u.group(1)), raw=True))).pages)) if u else None
+    if d and d["ay"] >= _pk["ay"]:
+        _pk.update(d)
+    src["anket"] = "ok" if d else "okunamadı"
+    return []
+
+
+def tufe_bek(k: int) -> tuple[float | None, float | None]:
+    """k ayının (yıl*12+ay-1) beklenen aylık ve yıllık enflasyonu; yıllık beklenti yalnız yıl sonu için sorulur."""
+    i = k - _pk["ay"]
+    return _pk["m"][i] if 0 <= i <= 2 else None, _pk["son"] if k % 12 == 11 and k // 12 == _pk["ay"] // 12 and i >= 0 else None
+
+
+def faiz_bek(y: int, m: int) -> float | None:
+    k, i = y * 12 + m - 1, _pk["ilk"]
+    if not _pk["faiz"] or i is None or k < i or k - i > 3:
+        return None
+    ara = any(i < d[0] * 12 + d[1] - 1 < k for v in _tc["meet"].values() for d in v)
+    return _pk["faiz"][0] if k == i else None if ara else _pk["faiz"][1]
 
 
 # ------------------------------------------------------------------ Türkiye enflasyonu (TÜİK)
@@ -340,8 +480,10 @@ def tufe_events(now: float) -> list[dict]:
     t, b = datetime(*_tf["next"], 10, tzinfo=_tz()).timestamp(), _tf["last"]
     if now - t > 4 * 3600:
         return []
+    a, y = tufe_bek(_tf["next"][0] * 12 + _tf["next"][1] - 2)
+    bek = "" if a is None else f"beklenti aylık {_yuzde(a)}" + (f", yıllık {_yuzde(y)}" if y else "")
     return [{"ts": t, "title": "Turkish CPI", "country": "TRY", "ctry": "Türkiye", "impact": "High", "forecast": "", "previous": "", "actual": "", "tufe": True,
-             "now": f"{b['period']} yıllık {_yuzde(b['year'])}, aylık {_yuzde(b['month'])}" if b and b["year"] is not None else ""}]
+             "now": "; ".join(x for x in (bek, f"önceki: {b['period']} yıllık {_yuzde(b['year'])}, aylık {_yuzde(b['month'])}" if b and b["year"] is not None else "") if x)}]
 
 
 def tufe_text(b: dict, old: dict | None) -> str:
@@ -352,6 +494,10 @@ def tufe_text(b: dict, old: dict | None) -> str:
     out = ["📢 Türkiye enflasyonu açıklandı", f"🇹🇷 {b['period']}, TÜFE", "", f"Yıllık: {_yuzde(b['year'])}{was('year')}", f"Aylık: {_yuzde(b['month'])}{was('month')}"]
     if o:
         out += ["", "Yıllık enflasyon " + ("yükseldi." if b["year"] > o["year"] else "düştü." if b["year"] < o["year"] else "değişmedi.")]
+    ay, _, yil = b["period"].partition(" ")
+    if ay.lower() in AYLAR and yil.isdigit():
+        f = tufe_bek(int(yil) * 12 + AYLAR.index(ay.lower()))[0]
+        out += ([f"Aylık beklenti: {_yuzde(f)}"] if f is not None else []) + _geldi({"title": "Turkish CPI", "country": "TRY"}, b["month"], f, .05)
     return "\n".join([*out, "", "Kaynak: " + b["src"], "", SIGN])
 
 
@@ -415,7 +561,7 @@ def bls(g: dict) -> dict[str, str]:
 
 def result_text(g: dict, got: dict[str, str]) -> str:
     rows = [e for e in g["items"] if e["title"] in got]
-    out, eff = [f"📢 Açıklandı: {name(rows[0]['title'])}", f"{FLAG[g['country']]} {g['ctry']}", ""], None
+    out, eff = [f"📢 Açıklandı: {name(rows[0]['title'])}", f"{FLAG[g['country']]} {g['ctry']}", ""], []
     for e in rows:
         res, t = outcome(e, got[e["title"]])
         eff = eff or t
@@ -496,7 +642,7 @@ def tick(now: float | None = None) -> list[str]:
                 if got and (len(got) == sum(bool(_series(e)) for e in g["items"]) or i + 1 >= len(BLS_TRIES) - 2):
                     if _send(k + ":sonuc", result_text(g, got), now):
                         out.append(k + ":sonuc")
-    for k, job in (("fed", _fed), ("tcmb", _tcmb), ("tufe", _tufe)):       # biri kapalıysa öteki yine çalışır
+    for k, job in (("fed", _fed), ("tcmb", _tcmb), ("tufe", _tufe), ("anket", _anket)):       # biri kapalıysa öteki yine çalışır
         try:
             out += job(gs, now)
         except Exception as e:  # noqa: BLE001
@@ -515,6 +661,7 @@ def _loop() -> None:
         try:
             if on():
                 tick()
+            yon_tick(time.time())
         except Exception:  # noqa: BLE001 (takvim ya da Fed sayfası o an kapalı: 20 sn sonra yine)
             pass
 
@@ -538,7 +685,8 @@ def _next(now: float, limit: int = 6) -> list[dict]:
 def upcoming(limit: int = 6) -> dict:
     now, d = time.time(), ev.events()
     gs = _next(now, limit)
-    return {"events": [{"title": g["title"], "ctry": g["ctry"], "flag": FLAG[g["country"]], "ts": g["ts"], "fed": g["fed"] or g["tcmb"], "lines": [_line(e)[2:] for e in g["items"][:3]]} for g in gs],
+    return {"events": [{"title": g["title"], "ctry": g["ctry"], "flag": FLAG[g["country"]], "ts": g["ts"], "fed": g["fed"] or g["tcmb"], "lines": [e.get("now") or _line(e)[2:] for e in g["items"][:3]], "sen": senaryo(g)} for g in gs],
+            "goril": yonler(YON, now),
             "error": bool(d["error"]) and not d["events"]}
 
 
@@ -551,6 +699,6 @@ def send_list() -> dict:
         raise tl.TgError("Bu hafta kalan önemli veri yok")
     out = ["📅 Sıradaki önemli veriler"]
     for g in gs:
-        out += ["", f"{FLAG[g['country']]} {when(g['ts'], now).split(',')[0]}: {g['title']}", *(_line(e) for e in g["items"][:3] if e["forecast"] or e["previous"])]
-    tl.call("sendMessage", chat_id=tl.creds()[1], text="\n".join([*out, "", "Saatler Türkiye saatidir.", "", SIGN]))
+        out += ["", f"{FLAG[g['country']]} {when(g['ts'], now).split(',')[0]}: {g['title']}", *(_line(e) for e in g["items"][:3] if e["forecast"] or e["previous"] or e.get("now")), *(x for s in senaryo(g) for x in (s["t"] + ":", *s["l"]))]
+    tl.call("sendMessage", chat_id=tl.creds()[1], text="\n".join([*out, *_simdi(YON, now), "", "Yönler olasıdır, kesin değildir. Saatler Türkiye saatidir.", "", SIGN]))
     return {"ok": True}
