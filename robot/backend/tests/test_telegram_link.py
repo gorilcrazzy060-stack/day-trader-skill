@@ -128,8 +128,8 @@ def test_switches_and_noise(tg):
     assert not n.handle(al(1, "stale")) and not n.handle(al(2, "paper_exit")) and n.handle(al(3, "kill_switch", "critical"))
     tl.set_want({"signals": False, "trades": False, "token": "x"})
     assert not n.handle(al(4, "signal", "signal")) and not n.handle({"type": "fill", "data": {"what": "open", "id": 1, "ts": 1}})
-    news = [n.handle({"type": "news", "data": {"title": f"Bitcoin {i}", "link": f"l{i}", "source": "x"}}) for i in range(6)]
-    assert news == [True] * 4 + [False] * 2
+    news = [n.handle({"type": "news", "data": {"title": f"Bitcoin {i}", "link": f"l{i}", "source": "x"}}) for i in range(2)]
+    assert news == [False] * 2 and "news" not in tl.want()          # dış haber başlıkları hiç gitmez
 
 
 def test_summary_once_per_slot(tg, monkeypatch):

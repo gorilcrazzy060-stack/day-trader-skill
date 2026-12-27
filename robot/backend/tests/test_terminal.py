@@ -199,11 +199,9 @@ def test_notifier_filters_ratelimit_and_channels(monkeypatch):
     n = notifier.Notifier(); got = []
     monkeypatch.setitem(notifier.SENDERS, "telegram", lambda text: got.append(text))
     ev = lambda t, d: {"type": t, "data": d, "seq": 1, "ts": 0}
-    assert n.handle(ev("news", {"title": "Fed faiz kararını açıkladı", "summary": "", "source": "X", "link": "https://a/1"}))
-    assert not n.handle(ev("news", {"title": "Kedi videosu", "summary": "", "source": "X", "link": "https://a/2"}))  # anahtar kelime yok
-    assert not n.handle(ev("news", {"title": "Fed faiz kararını açıkladı", "summary": "", "source": "X", "link": "https://a/1"}))  # tekrar
-    assert n.handle(ev("news", {"title": "Bitcoin ETF girişi", "summary": "", "source": "Y", "link": "https://a/3"}))
-    assert not n.handle(ev("news", {"title": "SEC yeni karar", "summary": "", "source": "Y", "link": "https://a/4"}))  # saatlik sınır
+    assert not n.handle(ev("news", {"title": "Fed faiz kararını açıkladı", "summary": "", "source": "X", "link": "https://a/1"}))  # dış haberler gitmez
+    al = lambda i: ev("alert", {"id": i, "level": "warn", "kind": "x", "message": f"uyarı {i}"})
+    assert n.handle(al(1)) and not n.handle(al(1)) and n.handle(al(2)) and not n.handle(al(3))  # tekrar ve saatlik sınır
     assert n.handle(ev("alert", {"id": 5, "level": "signal", "kind": "watch", "message": "BTC AL: giriş bölgesinde"}))  # sinyal sınıra takılmaz
     assert len(got) == 3 and got[-1].startswith("📈")
     assert not n.handle(ev("alert", {"id": 6, "level": "info", "kind": "x", "message": "önemsiz"}))

@@ -1,10 +1,10 @@
-"""Dış bildirim: sinyal uyarıları ve filtrelenmiş haberler telefona (Telegram / WhatsApp) gider.
+"""Dış bildirim: işlemler, sinyaller ve canlı piyasa bilgisi telefona (Telegram / WhatsApp) gider.
 
 Kanallar (env ile açılır; anahtarlar kodda yok, loglanmaz):
 - Telegram: uygulamada Ayarlar → Bildirimler'den bağlanır (telegram_link) ya da TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
 - CALLMEBOT_PHONE + CALLMEBOT_APIKEY                         → kişisel WhatsApp (callmebot.com; resmî değil)
 - TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM + WHATSAPP_TO → resmî, ücretli (Twilio)
-Spam koruması: haberlerde anahtar kelime filtresi, saatlik üst sınır, tekrar engeli.
+Dış haber başlıkları gönderilmez. Spam koruması: saatlik üst sınır, tekrar engeli.
 """
 from __future__ import annotations
 
@@ -18,8 +18,6 @@ import urllib.request
 
 from app.core import runtime
 from app.services import events, telegram_link, trade_messages
-
-DEFAULT_KW = "fed,fomc,faiz,enflasyon,cpi,bitcoin,btc,ethereum,etf,sec,halving,borsa istanbul,bist,tcmb,merkez bankası,savaş,ateşkes,rate cut,rate hike,tariff,gümrük vergisi,hack,iflas"
 
 
 def _env(k: str) -> str:
@@ -110,7 +108,6 @@ SENDERS = {"telegram": send_telegram, "whatsapp_callmebot": send_callmebot, "wha
 # veri kesintisi telefonu meşgul etmesin; kapanışlar zaten ayrıntılı işlem mesajı olarak gider
 QUIET = {"stale", "no_data", "co_outage", "robot_close", "auto_close", "paper_exit"}
 SUMMARY_HOURS = {9: "Sabah özeti", 15: "Öğleden sonra özeti", 21: "Akşam özeti"}
-NEWS_PER_HOUR = 4
 RETRY_S = (15, 30, 60, 120, 300, 600)
 
 
@@ -118,14 +115,7 @@ def format_event(kind: str, d: dict) -> str | None:
     if kind == "alert" and d.get("kind") not in QUIET and (d.get("level") in ("signal", "warn", "crit", "critical") or d.get("kind") == "watch"):
         icon = {"crit": "🚨", "critical": "🚨", "warn": "⚠️"}.get(d.get("level"), "📈")
         return f"{icon} {d.get('message', '')}"
-    if kind == "news":
-        return f"📰 {d.get('source', '')}: {d.get('title', '')}\n{d.get('link', '')}"
     return None
-
-
-def news_matches(d: dict, kws: list[str]) -> bool:
-    t = (d.get("title", "") + " " + d.get("summary", "")).lower()
-    return any(k in t for k in kws)
 
 
 class Notifier:
@@ -136,15 +126,15 @@ class Notifier:
         self._thread: threading.Thread | None = None
         self._wait = 0
         self._hour: list[float] = []
-        self._news: list[float] = []
+        from app.services.market_pulse import Pulse
+        self._pulse = Pulse()
         self._seen: set[str] = set()
         self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
 
     def settings(self) -> dict:
         w = telegram_link.want()
         return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "agents": w["agents"], "econ": w["econ"], "summary": w["summary"], "video": w["video"],
-                "news": w["news"] and _env("NOTIFY_NEWS") != "0", "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
-                "keywords": [k.strip().lower() for k in (_env("NOTIFY_NEWS_KEYWORDS") or DEFAULT_KW).split(",") if k.strip()],
+                "piyasa": w["piyasa"], "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
                 "max_per_hour": int(_env("NOTIFY_MAX_PER_HOUR") or 20)}
 
     def start(self) -> None:
@@ -164,15 +154,13 @@ class Notifier:
     def handle(self, ev: dict) -> bool:
         cfg = self.settings()
         kind, d = ev["type"], ev["data"]
-        if kind not in ("fill", "news", "alert") or not channels():
+        if kind not in ("fill", "alert") or not channels():
             return False
         if runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
             return False  # simülasyon verisi telefona gerçekmiş gibi gitmesin
         if kind == "fill":
             return cfg["agents" if d.get("agent") else "trades"] and self._fill(d)
-        if kind == "news" and (not cfg["news"] or not news_matches(d, cfg["keywords"])):
-            return False
-        if kind == "alert" and not cfg["signals"]:
+        if not cfg["signals"]:
             return False
         text = format_event(kind, d)
         if not text:
@@ -182,17 +170,13 @@ class Notifier:
             return False
         now = time.time()
         self._hour = [t for t in self._hour if now - t < 3600]
-        self._news = [t for t in self._news if now - t < 3600]
-        is_signal = kind == "alert"
-        if kind == "news" and len(self._news) >= NEWS_PER_HOUR or len(self._hour) >= cfg["max_per_hour"] and not (is_signal and (d.get("kind") == "watch" or d.get("level") in ("crit", "critical"))):
-            self.status["skipped"] += 1  # haber seli: üst sınır aşılınca haberleri atla, sinyalleri atlama
+        if len(self._hour) >= cfg["max_per_hour"] and not (d.get("kind") == "watch" or d.get("level") in ("crit", "critical")):
+            self.status["skipped"] += 1  # üst sınır aşılınca yalnız giriş bölgesi ve acil uyarılar geçer
             return False
         self._seen.add(str(key))
         if len(self._seen) > 2000:
             self._seen = set(list(self._seen)[-1000:])
         self._hour.append(now)
-        if kind == "news":
-            self._news.append(now)
         self.deliver(text)
         return True
 
@@ -250,7 +234,7 @@ class Notifier:
             text = q.get("text") or self._text(q["fill"])
             if text and q.get("fill", {}).get("agent") and q["fill"]["what"] == "open" and "png" not in q:
                 q["png"] = self._agent_png(q["fill"]["id"])
-            res = self.deliver(text, q.get("png")) if text and channels() else {}
+            res = self.deliver(text, q.get("png"), q.get("quiet", False)) if text and channels() else {}
             if res and all(v != "ok" for v in res.values()) and q["tries"] < len(RETRY_S):
                 q["due"] = time.time() + max(RETRY_S[q["tries"]], self._wait)
                 q["tries"] += 1
@@ -272,6 +256,16 @@ class Notifier:
         except Exception as e:  # noqa: BLE001
             self.status["errors"] = (self.status["errors"] + [f"resim: {type(e).__name__}"])[-5:]
             return None
+
+    def _maybe_pulse(self) -> None:
+        """Canlı piyasa: saatte bir liste, sert harekette hemen haber."""
+        if not ready() or not self.settings()["piyasa"]:
+            return
+        from app.services.ticker import get_ticker
+        got, slot = self._pulse.tick(get_ticker().ticks, time.time(), telegram_link.marks().get("piyasa"), _env("REPORT_TZ") or "Europe/Istanbul")
+        self._queue += [{"text": t, "quiet": q, "due": 0, "tries": 0} for t, q in got]
+        if slot:
+            telegram_link.mark(piyasa=slot)
 
     def _maybe_summary(self) -> None:
         if not channels() or not self.settings()["summary"] or runtime.CFG.data_mode == "simulated" and _env("NOTIFY_IN_SIMULATED") != "1":
@@ -296,12 +290,14 @@ class Notifier:
         t = get_terminal()
         return trade_messages.summary(t.account_view(), paper_trading.positions(t.store, "closed"), label, sum(bool(x["enabled"]) for x in app_view.robot_list(t)["robots"]))
 
-    def deliver(self, text: str, png: bytes | None = None) -> dict:
+    def deliver(self, text: str, png: bytes | None = None, quiet: bool = False) -> dict:
         res, self._wait = {}, 0
         for ch in channels():
             try:
                 if png and ch == "telegram":
                     telegram_link.call("sendPhoto", timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=telegram_link.creds()[1], caption=text[:1000])
+                elif quiet and ch == "telegram":
+                    telegram_link.call("sendMessage", chat_id=telegram_link.creds()[1], text=text[:4000], disable_web_page_preview="true", disable_notification="true")
                 else:
                     SENDERS[ch](text)
                 res[ch] = "ok"
@@ -342,6 +338,7 @@ class Notifier:
             try:
                 self._maybe_report()
                 self._maybe_summary()
+                self._maybe_pulse()
                 self._flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
