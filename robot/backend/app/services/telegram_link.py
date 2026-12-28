@@ -83,10 +83,11 @@ def noted(text: str, limit: int) -> str:
     return text[:limit - len(NOTE) - 1].rstrip() + "\n" + NOTE
 
 
-def call(method: str, token: str | None = None, timeout: int = 12, file: tuple | None = None, **params):
+def call(method: str, token: str | None = None, timeout: int = 12, file: tuple | None = None, note: bool = True, **params):
+    """note=False: yalnız kullanıcının kendi özel sohbeti için, uyarı notu eklenmez."""
     base = os.environ.get("TELEGRAM_API_BASE", "").strip() or "https://api.telegram.org"
     for k, lim in (("text", 4096), ("caption", 1024)):
-        if method.startswith("send") and params.get(k):
+        if note and method.startswith("send") and params.get(k):
             params[k] = noted(str(params[k]), lim)
     body, kind = _form(params, file) if file else (urllib.parse.urlencode(params).encode(), "application/x-www-form-urlencoded")
     req = urllib.request.Request(f"{base}/bot{token or creds()[0]}/{method}", data=body, headers={"User-Agent": "GlobalAITrading", "Content-Type": kind})

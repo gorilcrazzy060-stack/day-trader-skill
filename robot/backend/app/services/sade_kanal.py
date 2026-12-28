@@ -281,6 +281,8 @@ def _safe(f, *a) -> bytes | None:
 
 def _deliver(doc: dict, t: str, png: bytes | None, quiet: bool) -> None:
     kw = {"disable_notification": "true"} if quiet else {}
+    if not str(doc["chat"]).startswith("-"):         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
+        t, kw["note"] = t.replace(FOOT, "").replace(tl.NOTE, "").rstrip(), False
     if png:
         tl.call("sendPhoto", doc["token"], timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=doc["chat"], caption=t[:1000], **kw)
     else:

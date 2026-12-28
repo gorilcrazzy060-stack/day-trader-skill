@@ -124,3 +124,11 @@ def test_links_itself_after_start(tg, monkeypatch):
         S.unlink(); S.connect(T2); tg["updates"] = ups; S._AUTO["at"] = 0; assert S.auto() is ok, ups
     monkeypatch.setattr(S.tl, "creds", lambda: ("t", "77")); S.unlink(); S.connect(T2); tg["updates"] = [dm()]; S._AUTO["at"] = 0
     assert S.auto()                                                              # ana bot da özel sohbete yazıyorsa numara aynıdır
+
+
+def test_no_footer_in_own_chat_only(tg):
+    two(tg); FEW = "🟢 BUY yönü: Bitcoin\n\nGoril sinyali · Sanal hesap\nGenel bilgidir, yatırım danışmanlığı değildir."
+    n = notifier.Notifier(); n.deliver(FEW); n._sade.flush(); assert S.FOOT in to(tg)[-1]
+    S.unlink(); S.connect(T2); tg["updates"] = [dm()]; S._AUTO["at"] = 0; S._LAST.clear(); assert S.auto()
+    n.deliver(FEW); n._sade.flush()
+    assert [x["text"] for x in tg["sent"] if x["chat_id"] == "77"][-1] == "BUY yönü: Bitcoin"
