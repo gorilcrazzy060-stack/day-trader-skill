@@ -51,7 +51,7 @@ def test_link_checks_and_no_leak(wa):
 def test_trades_go_by_themselves_joined(wa):
     on(wa); row = lambda d: P  # noqa: E731
     W.add({"what": "open", "id": 1}, row); W.add({"what": "step", "id": 1}, row)
-    assert W.flush() == 1 and wa["sent"][0]["text"] == "BUY BTC/USDT (Bitcoin)\n\nGiriş: 100,00\nTP: 110,00\nSL: 95,00"
+    assert W.flush() == 1 and wa["sent"][0]["text"].startswith("BUY BTC/USDT (Bitcoin)\nİşlem açıldı") and "Genel bilgidir" not in wa["sent"][0]["text"]
     W.add({"what": "close", "id": 1}, row); W.post("📅 Haber\n\nGoril sinyali"); W.post("📅 Haber\n\nGoril sinyali")
     assert W.flush() == 0                                                            # dakikada bir mesaj
     W._ST["next"] = 0; assert W.flush() == 1 and len(wa["sent"]) == 2 and not W._Q

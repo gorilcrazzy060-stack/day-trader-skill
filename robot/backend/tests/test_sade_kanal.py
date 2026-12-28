@@ -36,8 +36,9 @@ P = {"symbol": "XAUUSD", "name": "Altın", "entry": 100.0, "stop": 95.0, "target
 @pytest.mark.parametrize("side,word,why,end", [("long", "BUY", "hedef", "TP oldu"), ("short", "SELL", "stop-loss", "SL oldu"), (1, "BUY", "Hedefe ulaştı", "TP oldu"), (-1, "SELL", "Zaman stopu", "İşlem kapandı"), ("long", "BUY", "manuel: ali", "İşlem kapandı")])
 def test_plain_text(monkeypatch, side, word, why, end):
     a, b = S.text("open", {**P, "side": side}), S.text("close", {**P, "side": side, "reason": why})
-    assert a.startswith(f"{word} XAUUSD (Altın)\n\nGiriş: 100,00\nTP: 110,00\nSL: 95,00\n") and "Sanal hesap" in a
-    assert b.split("\n")[1] == end and "Sonuç: +%10,00" in b
+    assert a.startswith(f"{word} XAUUSD (Altın)\nİşlem açıldı\n\nTutar: 200,00 $\n") and "Giriş: 100,00\nTP: 110,00\nSL: 95,00\n" in a and "Sanal hesap" in a
+    up = word == "BUY"; assert f"TP gelirse: {'+' if up else '-'}20,00 $\nSL gelirse: {'-' if up else '+'}10,00 $" in a
+    assert b.split("\n")[1] == end and "Sonuç: +20,00 $ (+%10,00)" in b
     for t in (a, b):
         assert not re.search("goril|robot|ajan|ali", t, re.I) and not re.search("[\U0001F000-\U0001FFFF\u2600-\u27BF]", t)
     monkeypatch.delenv("NOTIFY_IN_SIMULATED", raising=False); assert S.text("open", {**P, "side": side, "sim": True}) is None
@@ -141,3 +142,13 @@ def test_no_footer_in_own_chat_only(tg):
     S.unlink(); S.connect(T2); tg["updates"] = [dm()]; S._AUTO["at"] = 0; S._LAST.clear(); assert S.auto()
     n.deliver(FEW); n._sade.flush()
     assert [x["text"] for x in tg["sent"] if x["chat_id"] == "77"][-1] == "BUY yönü: Bitcoin" and S.own_chat()
+
+
+def test_every_detail_for_each_desk():
+    t = 1798453000.0; sell = {**P, "side": "short", "stop": 105.0, "target": 90.0, "lot": .1, "opened_ts": t}
+    a = S.text("open", sell); assert "Miktar: 0,10 lot\nAçılış: 28.12.2026 13:16 (Türkiye saati)" in a and "TP gelirse: +20,00 $\nSL gelirse: -10,00 $" in a
+    assert "Şu anki kâr: +9,50 $" in S.text("step", {**sell, "step": 50, "step_px": 95.0, "step_pnl": 9.5})
+    for o, c in (("opened_ts", "closed_ts"), ("opened", "ended"), ("opened", "closed")):          # emir masası, mum talebi, ajan masası
+        b = S.text("close", {**P, "side": 1, "reason": "stop", "pnl": -5.0, "balance": 99.0, o: t, c: t + 5000})
+        assert "Sonuç: -5,00 $" in b and "Süre: 1 sa 23 dk" in b and "Sanal bakiye: 99,00 $" in b
+    assert "TRY" in S.text("open", {**P, "side": "long", "currency": "TRY"})

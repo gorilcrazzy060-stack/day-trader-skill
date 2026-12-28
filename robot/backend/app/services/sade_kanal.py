@@ -10,7 +10,7 @@ import threading
 import time
 
 from app.services import telegram_link as tl
-from app.services.trade_messages import FOOT as MAIN_FOOT, SIGN, _hm, n, pct, price
+from app.services.trade_messages import FOOT as MAIN_FOOT, SIGN, _held, _hm, n, pct, price
 
 KEY = "telegram_sade"
 RETRY_S = (15, 30, 60, 120, 300, 600)
@@ -139,6 +139,27 @@ def _status(p: dict) -> str:
     return f"{end} oldu" if end else "İşlem kapandı"
 
 
+def _money(p: dict, v: float) -> str:
+    cur = p.get("currency") or "USD"
+    return f"{'+' if v > 0 else '-' if v < 0 else ''}{n(abs(v))} {'$' if cur == 'USD' else cur}"
+
+
+def _ts(p: dict, what: str) -> float:
+    return float(next((p[k] for k in (("opened_ts", "opened") if what == "open" else ("closed_ts", "ended", "closed")) if p.get(k)), 0))
+
+
+def _when(ts: float) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return f"{datetime.fromtimestamp(ts, ZoneInfo(os.environ.get('REPORT_TZ', '').strip() or 'Europe/Istanbul')):%d.%m.%Y} {_hm(ts)}"
+
+
+def _size(p: dict) -> str:
+    if p.get("lot"):
+        return f"Miktar: {n(p['lot'])} lot\n"
+    return f"Tutar: {_money(p, p['entry'] * p['qty']).lstrip('+')}\n" if p.get("qty") else ""
+
+
 def text(what: str, p: dict) -> str | None:
     """İşlemin kısa metni. Gerçek olmayan (simülasyon) fiyatlı işlem için None."""
     if (p.get("sim") or p.get("simulated")) and not _sim_ok():
@@ -149,11 +170,20 @@ def text(what: str, p: dict) -> str | None:
     lv = f"TP: {price(p['target'])}\nSL: {price(p['stop'])}"
     if what == "plan":
         return f"{head}\nPlan: Türkiye saatiyle {_hm(p['due'])}'de açılacak\n\nGiriş: yaklaşık {price(p['plan'])}\n{lv}\n\nYön bozulursa açılmaz.\n{FOOT}"
+    o, q, d = _ts(p, "open"), p.get("qty") or 0, 1 if _side(p) == "BUY" else -1
+    at = f"Açılış: {_when(o)} (Türkiye saati)\n" if o else ""
     if what == "step":
-        return f"{head}\nHedefe giden yolun %{p['step']} kadarı tamam\n\nGiriş: {price(p['entry'])}\nFiyat: {price(p['step_px'])} ({_pct(p, p['step_px'])})\nTP: {price(p['target'])}\n\n{FOOT}"
+        return (f"{head}\nKârda, hedefe giden yolun %{p['step']} kadarı tamam\n\nŞu anki kâr: {_money(p, p['step_pnl'])}\n{_size(p)}{at}\n"
+                f"Giriş: {price(p['entry'])}\nFiyat: {price(p['step_px'])} ({_pct(p, p['step_px'])})\nTP: {price(p['target'])}\n\n{FOOT}")
     if what == "open":
-        return f"{head}\n\nGiriş: {price(p['entry'])}\n{lv}\n\n{FOOT}"
-    return f"{head}\n{_status(p)}\n\nGiriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\nSonuç: {_result(p)}\n\n{FOOT}"
+        win, loss = ((v - p["entry"]) * q * d for v in (p["target"], p["stop"]))
+        usd = f"\nTP gelirse: {_money(p, win)}\nSL gelirse: {_money(p, loss)}\n" if q else ""
+        return f"{head}\nİşlem açıldı\n\n{_size(p)}{at}\nGiriş: {price(p['entry'])}\n{lv}\n{usd}\n{FOOT}"
+    c = _ts(p, "close")
+    end = f"Kapanış: {_when(c)}\nSüre: {_held(c - o)}\n" if c and o else ""
+    bal = f"Sanal bakiye: {_money(p, p['balance'])}\n".replace(": +", ": ") if p.get("balance") is not None else ""
+    return (f"{head}\n{_status(p)}\n\nSonuç: {_money(p, p['pnl'])} ({_result(p)})\n{_size(p)}{at}{end}\n"
+            f"Giriş: {price(p['entry'])}\nÇıkış: {price(p['exit'])}\n{lv}\n{bal}\n{FOOT}")
 
 
 def _closes(p: dict, near: float) -> tuple[list[float] | None, bool]:
@@ -184,7 +214,9 @@ def picture(what: str, p: dict) -> bytes | None:
     third = ("Çıkış", price(p["exit"]), R.INK) if what == "close" else ("SL", price(p["stop"]), R.DOWN)
     cells = [("Giriş", price(e), R.REF), ("TP", price(p["target"]), R.UP), third]
     tags = [("TP", p["target"], R.UP), ("Giriş", e, R.REF), ("SL", p["stop"], R.DOWN)]
+    lot, t = f"{n(p['lot'])} lot" if p.get("lot") else "", _ts(p, what)
     st = {"open": "İşlem açıldı", "plan": "15 dakika sonra", "close": _status(p) if what == "close" else ""}[what]
+    st = " · ".join(x for x in (st, lot, _hm(t) if t and what != "plan" else "") if x)
     big = (_result(p), R.UP if p["pnl"] > 0 else R.DOWN if p["pnl"] < 0 else R.MUTED) if what == "close" else None
     return R.trade(_side(p), p["symbol"], _name(p), st, cells, tags, c, foot, big)
 
