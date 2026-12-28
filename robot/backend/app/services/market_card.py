@@ -304,7 +304,7 @@ def _draw(*a) -> bytes:
 
 def _send(key: str, make) -> dict:
     """make() → (başlık, r, pos). Üst üste dokunuşta aynı resim iki kez gitmez; hata olursa hemen yeniden denenebilir."""
-    from app.services import telegram_link
+    from app.services import sade_kanal, telegram_link
     ready()
     if time.time() - _sent.get(key, 0) < 5:
         return {"ok": True, "again": True}
@@ -312,6 +312,7 @@ def _send(key: str, make) -> dict:
     try:
         a = make()
         telegram_link.call("sendPhoto", timeout=40, file=("photo", "piyasa.png", "image/png", _draw(*a)), chat_id=telegram_link.creds()[1], caption=caption(*a))
+        sade_kanal.post_card(a[1], a[2])
         return {"ok": True}
     except BaseException:
         _sent.pop(key, None)

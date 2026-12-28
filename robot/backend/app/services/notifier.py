@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from app.core import runtime
-from app.services import events, telegram_link, trade_messages
+from app.services import events, sade_kanal, telegram_link, trade_messages
 
 
 def _env(k: str) -> str:
@@ -130,6 +130,7 @@ class Notifier:
         self._pulse = Pulse()
         from app.services.public_channel import PublicDesk
         self._public = PublicDesk()
+        self._sade = sade_kanal.Desk(self._row)
         self._seen: set[str] = set()
         self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
 
@@ -192,37 +193,54 @@ class Notifier:
         self._queue.append({"fill": d, "due": time.time() + 2, "tries": 0})
         return True
 
-    def _text(self, d: dict) -> str | None:
-        from app.execution import paper_trading
+    def _row(self, d: dict) -> dict | None:
+        """Olayın kayıttaki işlemi; hesap bu arada sıfırlanmış ya da durum değişmişse None."""
         from app.services.terminal import get_terminal
         store = get_terminal().store
         if d.get("agent"):
             from app.services import agent_trader
-            p = agent_trader.get_trader().find(d["id"], d["what"])
-            return p and {"open": trade_messages.agent_opened, "close": trade_messages.agent_closed}[d["what"]](p)
+            return agent_trader.get_trader().find(d["id"], d["what"])
         if d.get("mum"):
             p = store.get("mum", str(d["id"]))
-            say = {"open": trade_messages.candle_opened, "close": trade_messages.candle_closed, "cancel": trade_messages.candle_cancelled}
-            return say[d["what"]](p) if p and (p.get("opened") if d["what"] == "open" else p["status"] == {"close": "closed", "cancel": "cancel"}[d["what"]]) else None
+            return p if p and (p.get("opened") if d["what"] == "open" else p["status"] == {"close": "closed", "cancel": "cancel"}[d["what"]]) else None
         if d.get("lot"):
             p = store.get("lot", str(d["id"]))
             if not p or p.get("lesson") or d["what"] == "close" and p["status"] != "closed" or d["what"] == "step" and (p["status"] != "open" or p["step"] != d["step"]):   # daha ileri basamak kendi mesajıyla gelir
                 return None
-            return {"open": trade_messages.lot_opened, "step": trade_messages.lot_step, "close": trade_messages.lot_closed}[d["what"]](p)
+            return p
         p = store.get("position", str(d["id"]))
-        if not p or d["what"] == "close" and p.get("status") != "closed":
-            return None                     # hesap bu arada sıfırlanmış ya da yedekten dönülmüş
+        return None if not p or d["what"] == "close" and p.get("status") != "closed" else p
+
+    def _text(self, d: dict) -> str | None:
+        M, p = trade_messages, self._row(d)
+        if not p:
+            return None
+        if d.get("agent"):
+            return {"open": M.agent_opened, "close": M.agent_closed}[d["what"]](p)
+        if d.get("mum"):
+            return {"open": M.candle_opened, "close": M.candle_closed, "cancel": M.candle_cancelled}[d["what"]](p)
+        if d.get("lot"):
+            return {"open": M.lot_opened, "step": M.lot_step, "close": M.lot_closed}[d["what"]](p)
         if d["what"] == "open":
-            return trade_messages.opened(p)
-        acc = paper_trading.get_account(store)
-        return trade_messages.closed(p, acc["initial"] + acc["realized_pnl"])
+            return M.opened(p)
+        from app.execution import paper_trading
+        from app.services.terminal import get_terminal
+        acc = paper_trading.get_account(get_terminal().store)
+        return M.closed(p, acc["initial"] + acc["realized_pnl"])
 
     def _catch_up(self) -> None:
         """Sunucu yeniden başlarken olan işlemler (son 6 saat) atlanmasın."""
-        from app.services.terminal import get_terminal
+        if sade_kanal.linked():
+            for d in self._late(sade_kanal._doc().get("ts") or time.time()):
+                self._sade.add(d)
         m = telegram_link.marks().get("fill_ts")
         if not m:
             return telegram_link.mark(fill_ts=time.time())
+        for d in self._late(m):
+            self.handle({"type": "fill", "data": d})
+
+    def _late(self, m: float) -> list[dict]:
+        from app.services.terminal import get_terminal
         m, late = max(m, time.time() - 6 * 3600), []
         for p in get_terminal().store.list("position", 200):
             late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
@@ -233,8 +251,7 @@ class Notifier:
         led = get_terminal().store.get("agent_ledger", "main") or {}
         opens, shut = list((led.get("open") or {}).values()), led.get("closed") or []
         late += [{"what": "open", "id": p["id"], "ts": p["opened"], "agent": True} for p in opens if p["opened"] > m] + [{"what": "close", "id": p["id"], "ts": p["closed"], "agent": True} for p in shut if p["closed"] > m]
-        for d in sorted(late, key=lambda x: x["ts"]):
-            self.handle({"type": "fill", "data": d})
+        return sorted(late, key=lambda x: x["ts"])
 
     def _flush(self) -> None:
         while self._queue and time.time() >= self._queue[0]["due"]:
@@ -242,7 +259,7 @@ class Notifier:
             text = q.get("text") or self._text(q["fill"])
             if text and q.get("fill", {}).get("agent") and q["fill"]["what"] == "open" and "png" not in q:
                 q["png"] = self._agent_png(q["fill"]["id"])
-            res = self.deliver(text, q.get("png"), q.get("quiet", False)) if text and channels() else {}
+            res = self.deliver(text, q.get("png"), q.get("quiet", False), sade="fill" not in q) if text and channels() else {}
             if res and all(v != "ok" for v in res.values()) and q["tries"] < len(RETRY_S):
                 q["due"] = time.time() + max(RETRY_S[q["tries"]], self._wait)
                 q["tries"] += 1
@@ -312,7 +329,10 @@ class Notifier:
         t = get_terminal()
         return trade_messages.summary(t.account_view(), paper_trading.positions(t.store, "closed"), label, sum(bool(x["enabled"]) for x in app_view.robot_list(t)["robots"]))
 
-    def deliver(self, text: str, png: bytes | None = None, quiet: bool = False) -> dict:
+    def deliver(self, text: str, png: bytes | None = None, quiet: bool = False, sade: bool = True) -> dict:
+        """sade=False: işlem mesajı; sade kanal onu kendi yazısı ve resmiyle ayrıca yollar."""
+        if sade:
+            sade_kanal.post(text, quiet)
         res, self._wait = {}, 0
         for ch in channels():
             try:
@@ -366,9 +386,15 @@ class Notifier:
                 self._flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
+            try:                                    # sade kanal ayrı: ana kanaldaki hata onu, onunki ana kanalı durdurmaz
+                self.status["sent"] += self._sade.flush()
+            except Exception as e:
+                self.status["errors"] = (self.status["errors"] + [f"işlem kanalı: {type(e).__name__}"])[-5:]
             for ev in events.since(seq):
                 seq = ev["seq"]
                 try:
+                    if ev["type"] == "fill" and (runtime.CFG.data_mode != "simulated" or _env("NOTIFY_IN_SIMULATED") == "1"):
+                        self._sade.add(ev["data"])
                     self.handle(ev)
                 except Exception as e:
                     self.status["errors"] = (self.status["errors"] + [str(type(e).__name__)])[-5:]
@@ -376,7 +402,7 @@ class Notifier:
 
     def snapshot(self) -> dict:
         from app.services import goril_spiker, public_channel
-        return {"ders": public_channel.view(), **self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
+        return {"ders": public_channel.view(), "sade": sade_kanal.view(), **self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
 
 
 _N: Notifier | None = None

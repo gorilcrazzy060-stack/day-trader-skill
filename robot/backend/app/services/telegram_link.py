@@ -117,12 +117,13 @@ def connect(text: str) -> dict:
     return view()
 
 
-def chats() -> list[dict]:
+def chats(token: str | None = None) -> list[dict]:
     """Botun eklendiği ya da bota yazılan sohbetler; son durum geçerlidir (çıkarıldıysa listelenmez)."""
-    if not _L.get("token"):
+    token = token or _L.get("token")
+    if not token:
         raise TgError("Önce bot anahtarını bağla")
     found: dict[str, dict] = {}
-    for u in call("getUpdates", _L["token"], offset=-100, limit=100, allowed_updates=json.dumps(["message", "channel_post", "my_chat_member"])) or []:
+    for u in call("getUpdates", token, offset=-100, limit=100, allowed_updates=json.dumps(["message", "channel_post", "my_chat_member"])) or []:
         mine = u.get("my_chat_member")
         c = (mine or u.get("message") or u.get("channel_post") or {}).get("chat") or {}
         if not c.get("id"):
@@ -174,6 +175,8 @@ def choose_public(chat_id: str) -> dict:
         raise TgError("Bu kanal artık listede yok, yeniden ara")
     if c["id"] == str(_L["chat"]):
         raise TgError("Bu kanala BUY / SELL gidiyor. Dersler için başka bir kanal seç.")
+    if c["id"] == str((_store.get("meta", "telegram_sade") or {}).get("chat") or ""):
+        raise TgError("Bu senin işlem kanalın, oraya BUY / SELL gidiyor. Dersler için başka bir kanal seç.")
     main_open = _is_open(str(_L["chat"]))
     call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA eğitim kanalı\nHer pazar bir ders, her gün üç kez canlı fiyatlar.\n" + NOTE)
     _save(pub=c["id"], pub_title=c["title"], main_open=main_open)

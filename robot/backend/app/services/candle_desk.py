@@ -151,7 +151,7 @@ def _tell(what: str, p: dict, ts: float) -> None:
 
 def request(terminal, tv: str, now: float | None = None) -> dict:
     """«Talep gönder» düğmesi. Plan Telegram'a ulaşmazsa kayıt da oluşmaz."""
-    from app.services import market_card, trade_messages as M
+    from app.services import market_card, sade_kanal, trade_messages as M
     from app.services.telegram_link import call, creds
     from app.services.tv_signal import map_symbol
     now, store = now or time.time(), terminal.store
@@ -183,7 +183,9 @@ def request(terminal, tv: str, now: float | None = None) -> dict:
         key = f"{r['market']}:{r['symbol']}"
         if not r["side"]:
             if (_hold.get(key) or (0,))[0] != r["bar"]:
-                call("sendMessage", chat_id=creds()[1], text=M.candle_hold(r, reasons(r)))
+                call("sendMessage", chat_id=creds()[1], text=(t := M.candle_hold(r, reasons(r))))
+                if not r["simulated"]:
+                    sade_kanal.post(t)
                 _hold[key] = (r["bar"], {})
             return {"plan": None, "why": r["why"], "reasons": reasons(r), "name": r["name"]}
         e, d = px or r["price"], r["side"]
@@ -195,6 +197,7 @@ def request(terminal, tv: str, now: float | None = None) -> dict:
             call("sendPhoto", timeout=40, file=("photo", "talep.png", "image/png", png), chat_id=creds()[1], caption=text[:1024])
         else:
             call("sendMessage", chat_id=creds()[1], text=text)
+        sade_kanal.post_plan(p)
         _put(store, p)
     start(terminal)
     return {"plan": p}

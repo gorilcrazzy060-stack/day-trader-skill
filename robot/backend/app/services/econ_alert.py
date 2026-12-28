@@ -706,7 +706,7 @@ def upcoming(limit: int = 6) -> dict:
 
 
 def send_list() -> dict:
-    from app.services import market_card as mc, notifier, telegram_link as tl
+    from app.services import market_card as mc, notifier, sade_kanal, telegram_link as tl
     mc.ready()
     now = time.time()
     gs = _next(now)
@@ -715,5 +715,6 @@ def send_list() -> dict:
     out = ["📅 Sıradaki önemli veriler"]
     for g in gs:
         out += ["", f"{FLAG[g['country']]} {when(g['ts'], now).split(',')[0]}: {g['title']}", *(_line(e) for e in g["items"][:3] if e["forecast"] or e["previous"] or e.get("now")), *(x for s in senaryo(g) for x in (s["t"] + ":", *s["l"]))]
-    tl.call("sendMessage", chat_id=tl.creds()[1], text="\n".join([*out, *_simdi(YON, now), "", "Yönler olasıdır, kesin değildir. Saatler Türkiye saatidir.", "", SIGN]))
+    tl.call("sendMessage", chat_id=tl.creds()[1], text=(t := "\n".join([*out, *_simdi(YON, now), "", "Yönler olasıdır, kesin değildir. Saatler Türkiye saatidir.", "", SIGN])))
+    sade_kanal.post(t)
     return {"ok": True}

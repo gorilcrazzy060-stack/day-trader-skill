@@ -265,6 +265,20 @@ def notify_tg_public(ctx):
     return _tg(acts[b["act"]])
 
 
+@route("POST", "/notify/telegram/sade")
+def notify_tg_sade(ctx):
+    """İkinci bot (sade işlem kanalı): anahtar, kanal ara, seç, ayır."""
+    from app.services import notifier, sade_kanal as S
+    b = ctx.body
+    acts = {"bot": lambda: S.connect(str(b.get("token", ""))[:2000]), "ara": lambda: {"chats": S.chats()}, "sec": lambda: S.choose(str(b.get("id", ""))), "ayir": S.unlink}
+    if b.get("act") not in acts:
+        raise ApiError(400, "Bilinmeyen istek")
+    out = _tg(lambda L: acts[b["act"]]())
+    if b["act"] == "sec":
+        notifier.get_notifier().start()
+    return out
+
+
 @route("POST", "/notify/telegram/video")
 def notify_tg_video(ctx):
     """Goril spiker şimdi bir bülten hazırlayıp kanala göndersin."""

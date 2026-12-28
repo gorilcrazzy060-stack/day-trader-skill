@@ -30,6 +30,32 @@ function bdPubOn(r) {
     bdFind(); BD.t = setInterval(bdFind, 4000);
   };
 }
+/* ikinci bot: aynı bilgi, kısa yazı ve sade resim */
+const bdS = (body) => api("/notify/telegram/sade", { method: "POST", body });
+function bdSade(g) {
+  const h = $("#bd-sade"); if (!h) return; clearInterval(BD.s); BD.sk = null;
+  const act = async (b, body, msg) => { b.disabled = true; try { bdSade(await bdS(body)); if (msg) toast(msg, "ok"); } catch (e) { toast(e.message, "bad"); b.disabled = false; } };
+  const off = (id) => { $(id).onclick = (e) => act(e.currentTarget, { act: "ayir" }, "Bot ayrıldı"); };
+  if (g.chat) {
+    h.innerHTML = `<h2>İşlem kanalı: ${esc(g.title)}</h2><p class="muted">İşlemler, piyasa listesi, faiz ve veri haberleri buraya da gider: kısa yazı ve sade resim. Goril ve videolar gitmez.</p>${g.error ? `<div class="banner crit">${esc(g.error)}</div>` : ""}${g.open ? `<div class="banner crit">Bu kanal herkese açık ve BUY, SELL buraya gidiyor. Kanalın türünü Telegram'dan gizli yap.</div>` : ""}<button type="button" class="bd-re" id="bs-off">Bu botu ayır</button>`;
+    return off("#bs-off");
+  }
+  if (g.has_token) {
+    h.innerHTML = `<h2>İşlem kanalı</h2><p><b>@${esc(g.bot)}</b> botunu işlem kanalına yönetici olarak ekle.</p><a class="btn primary yd-w" href="https://t.me/${encodeURIComponent(g.bot)}?startchannel&admin=post_messages" target="_blank" rel="noopener">Botu kanala ekle</a><div id="bs-ch" role="status"><p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p></div><button type="button" class="bd-re" id="bs-off">Başka bot kullan</button>`;
+    off("#bs-off"); const find = async () => {
+      const c = $("#bs-ch"); if (!c) return clearInterval(BD.s); if (document.hidden || BD.sb) return; BD.sb = true;
+      try { const { chats } = await bdS({ act: "ara" }), k = JSON.stringify(chats); if (k !== BD.sk && c.isConnected) { BD.sk = k; c.innerHTML = chats.length ? `<p>İşlemler hangisine gitsin?</p>${chats.map((x) => `<button type="button" class="ap-set" data-id="${esc(x.id)}"><span><b>${esc(x.title)}</b><small>${x.type === "channel" ? (x.public ? "Herkese açık kanal" : "Gizli kanal") : "Grup"}</small></span>${ik("caret-right")}</button>`).join("")}` : `<p class="muted">Kanal bekleniyor. Ekleyince burada çıkar.</p>`; } }
+      catch (e) { if (c.isConnected) { BD.sk = null; c.innerHTML = `<p class="muted">${esc(e.message)}</p>`; } } finally { BD.sb = false; }
+    };
+    $("#bs-ch").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) act(b, { act: "sec", id: b.dataset.id }, "Bağlandı, Telegram'a bak"); };
+    find(); BD.s = setInterval(find, 4000); return;
+  }
+  h.innerHTML = `<h2>İşlem kanalı</h2><p class="muted">İkinci bir bot bağla. Ana kanala giden bilgiler oraya da gider: kısa yazı, sade resim. Goril ve videolar gitmez.</p><button type="button" class="btn primary yd-w" id="bs-0">Yeni bot bağla</button>`;
+  $("#bs-0").onclick = (e) => {
+    e.currentTarget.outerHTML = `<p>BotFather'da <b>/newbot</b> yaz, yeni bir bot aç. Gelen mesajı kopyala, buraya yapıştır.</p><a class="btn yd-w" href="https://t.me/BotFather" target="_blank" rel="noopener">BotFather'ı aç</a><form id="bs-f"><label for="bs-tok">Yeni botun anahtarı</label><input id="bs-tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="123456789:AA…" required><button class="btn primary yd-w">Bağla</button></form><p class="muted">Anahtarı kimseye gösterme.</p>`;
+    $("#bs-f").onsubmit = (ev) => { ev.preventDefault(); act(ev.target.querySelector("button"), { act: "bot", token: $("#bs-tok").value }); };
+  };
+}
 async function pageNotify() {
   clearInterval(BD.t); BD.chats = null; BD.pub = null;
   setMain(`<div class="ap bd"><div class="ap-top"><h1>Bildirimler</h1></div><div id="bd">${loading}</div></div>`);
@@ -43,11 +69,11 @@ function bdPaint(r) {
     h.innerHTML = `<section class="yd-now"><b>${g.title ? esc(g.title) : "Telegram bağlı"}</b><span>Robotlar buraya yazıyor. Sunucu açıldığından beri ${r.status.sent} mesaj gitti.</span></section>
     ${errs.length ? `<div class="banner crit">${esc(errs[errs.length - 1].replace(/^telegram: /, ""))}</div>` : ""}
     ${g.main_open ? `<div class="banner crit">Bu kanal herkese açık ve BUY, SELL mesajları buraya gidiyor. ${g.pub ? "Kanalın türünü Telegram'dan gizli yap." : "Aşağıdan ders kanalı bağla, BUY ve SELL gizli kanalda kalsın."}</div>` : ""}
-    ${bdPubHtml(r)}<h2>Goril spiker</h2><p class="muted">Goril piyasayı anlatır, video kanala kendiliğinden gider: her gün 09:00, 15:00 ve 21:00'de, bir de yeni işlem açılınca.</p><button type="button" class="btn primary yd-w" id="bd-gor">Goril şimdi anlatsın</button><p class="muted" id="bd-gs" role="status"></p><h2>İşlem aç</h2><p class="muted">Açtığın, kapanan ve kâra geçen her işlem bu Telegram'a yazılır.</p><div id="lt">${loading}</div><h2>Telegram</h2><button type="button" class="btn yd-w" id="bd-test">Şimdi özet gönder</button><p class="muted" id="bd-res" role="status"></p>
+    ${bdPubHtml(r)}<div id="bd-sade"></div><h2>Goril spiker</h2><p class="muted">Goril piyasayı anlatır, video kanala kendiliğinden gider: her gün 09:00, 15:00 ve 21:00'de, bir de yeni işlem açılınca.</p><button type="button" class="btn primary yd-w" id="bd-gor">Goril şimdi anlatsın</button><p class="muted" id="bd-gs" role="status"></p><h2>İşlem aç</h2><p class="muted">Açtığın, kapanan ve kâra geçen her işlem bu Telegram'a yazılır.</p><div id="lt">${loading}</div><h2>Telegram</h2><button type="button" class="btn yd-w" id="bd-test">Şimdi özet gönder</button><p class="muted" id="bd-res" role="status"></p>
     <h2>Ne gönderilsin?</h2>${bdRow("piyasa", "Canlı piyasa", "Saatte bir fiyatlar; sert yükseliş ya da düşüşte hemen haber", r.piyasa)}${bdRow("trades", "İşlemler", "Açılan, kâra geçen ve kapanan her sanal işlem", r.trades)}${bdRow("agents", "Ajan Masası", "Ajanların açtığı her BUY ve SELL, resmiyle; kapanınca sonucu", r.agents)}${bdRow("econ", "Faiz kararları ve önemli veriler", "Fed, Türkiye faizi, enflasyon ve öbür veriler: 1 saat önce haber, açıklanınca sonuç", r.econ)}${bdRow("summary", "Günlük özet", "09:00, 15:00 ve 21:00'de hesap durumu", r.summary)}${bdRow("video", "Videolar", "Günde 3 goril bülteni, yeni işlem haberleri ve stüdyoda biten her video", r.video)}${bdRow("signals", "Sinyaller ve uyarılar", "Giriş bölgesi, hedef, stop ve acil durdurma", r.signals)}
     ${r.recent.length ? `<h2>Son gönderilenler</h2>${r.recent.slice().reverse().slice(0, 5).map((m) => `<div class="bd-m"><small>${dt(m.ts)}</small>${esc(m.text)}</div>`).join("")}` : ""}
     ${other}${g.env ? `<p class="muted">Telegram, sunucu ayarlarından bağlı.</p>` : `<button type="button" class="btn yd-w" id="bd-off">Telegram bağlantısını kaldır</button>`}`;
-    lotMount(); bdGoril(r.goril); bdPubOn(r);
+    lotMount(); bdGoril(r.goril); bdPubOn(r); bdSade(r.sade);
     $("#bd-test").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const v = Object.values((await api("/notify/test", { method: "POST", body: {} })).result); $("#bd-res").textContent = v.every((x) => x === "ok") ? "Gönderildi, Telegram'a bak." : v.filter((x) => x !== "ok").join(" "); } catch (er) { $("#bd-res").textContent = er.message; } b.disabled = false; };
     h.querySelectorAll(".ap-sw").forEach((b) => (b.onclick = async () => { const on = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(on)); try { await api("/notify/telegram/want", { method: "POST", body: { [b.dataset.k]: on } }); } catch (er) { b.setAttribute("aria-checked", String(!on)); toast(er.message, "bad"); } }));
     if ($("#bd-off")) $("#bd-off").onclick = () => { const s = sheet(`<h2>Bağlantı kaldırılsın mı?</h2><p class="muted">Robotlar çalışmaya devam eder, yalnız Telegram'a yazmaz.</p><button type="button" class="btn primary yd-w" id="bd-off2">Kaldır</button><button type="button" class="btn yd-w" data-x>Vazgeç</button>`); $("#bd-off2").onclick = async () => { try { await api("/notify/telegram/unlink", { method: "POST", body: {} }); s.close(); pageNotify(); } catch (er) { toast(er.message, "bad"); } }; };

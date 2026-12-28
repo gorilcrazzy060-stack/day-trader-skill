@@ -1,5 +1,6 @@
 import http.server
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -22,10 +23,12 @@ def tg(monkeypatch):
 
     class H(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
-            q = dict(urllib.parse.parse_qsl(self.rfile.read(int(self.headers["Content-Length"])).decode()))
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            q = dict(re.findall(r'name="(\w+)"\r\n\r\n(.*?)\r\n--', raw.decode("utf-8", "ignore"), re.S)) if b"Content-Disposition" in raw[:200] else dict(urllib.parse.parse_qsl(raw.decode()))
             tok, m = self.path[4:].split("/")
             code, d = 200, {"ok": True, "result": True}
-            if tok != TOKEN:
+            q["_tok"] = tok
+            if tok != TOKEN and tok not in s.get("tokens", ()):
                 code, d = 401, {"ok": False, "description": "Unauthorized"}
             elif m == "getMe":
                 d["result"] = {"username": "goril_bot"}

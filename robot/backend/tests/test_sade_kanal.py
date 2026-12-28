@@ -1,0 +1,106 @@
+import json
+import re
+import time
+
+import pytest
+
+from app.execution import paper_trading as pt
+from app.services import notifier, sade_kanal as S, telegram_link as tl
+from tests.test_telegram_link import chan, dec, link, tg  # noqa: F401
+
+T2 = "987654321:" + "B" * 35
+
+
+def two(tg):
+    S._Q.clear(); S._LAST.clear()
+    link(tg)
+    tg["tokens"] = [T2]; tg["updates"] = [chan(), chan(-1005, title="İşlemler")]
+    S.connect(f"Use this token: {T2}"); S.choose("-1005")
+
+
+def to(tg):
+    return [x.get("text") or x["caption"] for x in tg["sent"] if x["chat_id"] == "-1005"]
+
+
+def go(n, d):
+    ok = n._sade.add(d)
+    for q in S._Q:
+        q["due"] = 0
+    n._sade.flush()
+    return ok
+
+
+P = {"symbol": "XAUUSD", "name": "Altın", "entry": 100.0, "stop": 95.0, "target": 110.0, "qty": 2.0, "exit": 110.0, "pnl": 20.0}
+
+
+@pytest.mark.parametrize("side,word,why,end", [("long", "BUY", "hedef", "TP oldu"), ("short", "SELL", "stop-loss", "SL oldu"), (1, "BUY", "Hedefe ulaştı", "TP oldu"), (-1, "SELL", "Zaman stopu", "İşlem kapandı"), ("long", "BUY", "manuel: ali", "İşlem kapandı")])
+def test_plain_text(monkeypatch, side, word, why, end):
+    a, b = S.text("open", {**P, "side": side}), S.text("close", {**P, "side": side, "reason": why})
+    assert a.startswith(f"{word} XAUUSD (Altın)\n\nGiriş: 100,00\nTP: 110,00\nSL: 95,00\n") and "Sanal hesap" in a
+    assert b.split("\n")[1] == end and "Sonuç: +%10,00" in b
+    for t in (a, b):
+        assert not re.search("goril|robot|ajan|ali", t, re.I) and not re.search("[\U0001F000-\U0001FFFF\u2600-\u27BF]", t)
+    monkeypatch.delenv("NOTIFY_IN_SIMULATED", raising=False); assert S.text("open", {**P, "side": side, "sim": True}) is None
+
+
+def test_trade_goes_to_both_channels_each_with_own_bot(tg):
+    two(tg); n = notifier.Notifier(); s = tg["store"]
+    p = pt.open_position(s, dec()); d = {"what": "open", "id": p["id"], "ts": p["opened_ts"]}
+    assert go(n, d) and not go(n, d)
+    assert len(to(tg)) == 2 and to(tg)[1].startswith("BUY BTC/USDT (Bitcoin)")
+    assert {x["_tok"] for x in tg["sent"] if x["chat_id"] == "-1005"} == {T2} and T2 not in {x["_tok"] for x in tg["sent"] if x["chat_id"] == "-1001"}
+    n.handle({"type": "fill", "data": d}); n._queue[0]["due"] = 0; n._flush()
+    assert "Goril sinyali" in [x["text"] for x in tg["sent"] if x["chat_id"] == "-1001"][-1]
+    p = pt.close_position(s, p["id"], 110.0, "hedef"); go(n, {"what": "close", "id": p["id"], "ts": p["closed_ts"]})
+    assert "TP oldu" in to(tg)[-1]
+
+
+def test_missed_trades_after_restart_and_retry(tg):
+    two(tg); s = tg["store"]; p = pt.open_position(s, dec()); n = notifier.Notifier(); n._catch_up()
+    tg["fail"] = (403, {"ok": False}); [q.update(due=0) for q in S._Q]; n._sade.flush()
+    assert len(to(tg)) == 1 and S.view()["error"] and len(S._Q) == 1
+    tg["fail"] = None; S._Q[0]["due"] = 0; n._sade.flush()
+    assert len(to(tg)) == 2 and not S.view()["error"]
+    n = notifier.Notifier(); n._catch_up(); assert not S._Q                 # aynı işlem ikinci kez gitmez
+    assert p["id"]
+
+
+def test_rules_and_token_stays_inside(tg):
+    link(tg)
+    with pytest.raises(tl.TgError): S.connect("yok")
+    with pytest.raises(tl.TgError, match="ana kanalda"): S.connect(tl.creds()[0])
+    with pytest.raises(tl.TgError): S.chats()
+    two(tg)
+    with pytest.raises(tl.TgError, match="ana bot"): S.choose("-1001")
+    with pytest.raises(tl.TgError, match="işlem kanalın"): tl.choose_public("-1005")
+    assert T2 not in json.dumps(notifier.get_notifier().snapshot(), default=str)
+    from app.services import backup
+    assert "meta" not in backup.KINDS
+    S.unlink(); assert not S.linked() and tl.creds()[1] == "-1001"
+
+
+def test_same_news_plain_words(tg):
+    two(tg); n = notifier.Notifier()
+    lst = "📊 Piyasalar şu an, 14:00\n\n🟢 Bitcoin: 48.265 $ (+%1,20), Goril: BUY\n🔴 Altın: 3.613,66 $ (-%0,40)\n\nYüzde, günlük değişimdir.\n\nGoril sinyali"
+    n.deliver(lst); n.deliver(lst); n._sade.flush()                                # yeniden deneme ikinci mesaj doğurmaz
+    n.deliver("🏦 Fed faizi 25 baz puan İNDİRDİ\n\nOlası etki:\n🟢 BUY: Altın\n🔴 SELL: Dolar\n\nGoril grafiklerde şu an ne görüyor:\n🟢 BUY yönü: Bitcoin\n\nGoril sinyali"); n._sade.flush()
+    a, b = to(tg)[1:]
+    assert "Bitcoin: 48.265 $ (+%1,20), yön: BUY" in a and "BUY: Altın" in b and "Grafiklerde şu an:\nBUY yönü: Bitcoin" in b
+    for t in (a, b):
+        assert "goril" not in t.lower() and not re.search("[\U0001F000-\U0001FFFF\u2600-\u27BF]", t)
+    assert any("Goril sinyali" in x.get("text", "") for x in tg["sent"] if x["chat_id"] == "-1001")
+
+
+def test_every_picture_draws(monkeypatch):
+    import io
+    from PIL import Image
+    monkeypatch.setenv("NOTIFY_IN_SIMULATED", "1")
+    from app.services import agent_desk, market_feed
+    e = float(market_feed.get_frame("crypto", "BTC/USDT", "15m", 96).c[-1])
+    p = {"market": "crypto", "symbol": "BTC/USDT", "name": "Bitcoin", "side": 1, "qty": 1, "plan": e, "entry": e, "stop": e * .99, "target": e * 1.2, "exit": e * 1.01, "pnl": e * .01, "reason": "hedef"}
+    for w in ("open", "plan", "close"):
+        assert Image.open(io.BytesIO(S.picture(w, p))).size == (1080, 1000)
+    assert Image.open(io.BytesIO(S.picture("open", {**p, "entry": 1.0, "stop": .9, "target": 1.2}))).size == (1080, 520)      # veri kopuksa çizgi yok
+    t, png = S.card(agent_desk.run("crypto", "BTC/USDT", "1h"), None)
+    assert t.split(" ")[0] in ("BUY", "SELL", "BEKLE") and png
+    assert S.picture("step", p) is None
