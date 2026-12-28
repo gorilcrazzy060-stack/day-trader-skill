@@ -39,7 +39,7 @@ DARK, CREAM, AMBER = "#12120d", "#f1ece0", "#e8953a"
 
 _L = threading.RLock()
 _T0 = time.time()
-_S: dict = {"flash": None, "ask": 0.0, "busy": False, "last": None}
+_S: dict = {"flash": None, "ask": 0.0, "busy": False, "last": None, "at": 0.0, "pct": 0}
 
 
 def _mem() -> int | None:
@@ -496,6 +496,8 @@ def _render(sc: dict, out: str, work: str, progress=None) -> dict:
                     subim[j] = s
                 im.paste(subim[j], (0, 1130))
             p.stdin.write(im.tobytes())
+            if i % 30 == 0:
+                _S["pct"] = round(100 * i / total)
             if progress and i % 30 == 0:
                 progress(i / total)
             _rest(cpu)
@@ -637,7 +639,7 @@ def tick(crew=None) -> dict | None:
     st, now = _store(), mc.now()
     m = st.get("meta", "goril") or {}
     with _L:
-        _S["busy"] = True
+        _S.update(busy=True, at=time.time(), pct=0)
     try:
         if what == "flash":
             _S["flash"] = None
@@ -662,4 +664,4 @@ def tick(crew=None) -> dict | None:
 
 
 def view() -> dict:
-    return {"busy": _S["busy"] or bool(_S["ask"]), "last": _S["last"], "mem_mb": _mem(), "slots": [f"{h:02d}:00" for h in SLOTS]}
+    return {"busy": _S["busy"] or bool(_S["ask"]), "sn": round(time.time() - _S["at"]) if _S["busy"] else None, "yuzde": _S["pct"] if _S["busy"] else None, "last": _S["last"], "mem_mb": _mem(), "slots": [f"{h:02d}:00" for h in SLOTS]}

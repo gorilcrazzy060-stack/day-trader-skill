@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 TOKEN_RE = re.compile(r"\d{6,12}:[A-Za-z0-9_-]{30,60}")
-WANT = {"trades": True, "agents": True, "econ": True, "summary": True, "signals": True, "piyasa": True, "video": True}
+WANT = {"trades": True, "agents": True, "econ": True, "summary": True, "signals": True, "piyasa": True, "video": True, "haber": True}
 _L: dict = {}
 _store = None
 

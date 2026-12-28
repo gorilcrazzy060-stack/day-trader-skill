@@ -77,7 +77,14 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 def health(ctx):
     from app.services import econ_alert, goril_spiker, keep_awake, notifier, sade_kanal, telegram_link, whatsapp
     st = notifier.get_notifier().status
-    return {"telegram": {"ana": {"bagli": bool(notifier.channels()), "giden": st["sent"], "son": st["last_ts"] and round(st["last_ts"])}, "sade": sade_kanal.durum()}, "whatsapp": {"bagli": whatsapp.linked(), "giden": whatsapp.view()["sent"], "hata": whatsapp.view()["error"] or None}, "goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"], "piyasa": telegram_link.marks().get("piyasa"), "goril_yon": sum(bool(v[1]) for v in econ_alert._yon.values()), "tufe_rate": (econ_alert._tf["last"] or {}).get("year"), "tufe_next": "-".join(map(str, econ_alert._tf["next"]))}}
+    return {"telegram": {"ana": {"bagli": bool(notifier.channels()), "giden": st["sent"], "son": st["last_ts"] and round(st["last_ts"])}, "sade": sade_kanal.durum()}, "whatsapp": {"bagli": whatsapp.linked(), "giden": whatsapp.view()["sent"], "hata": whatsapp.view()["error"] or None, "kod": whatsapp.view()["code"]}, "haber": _haber(), "goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"], "piyasa": telegram_link.marks().get("piyasa"), "goril_yon": sum(bool(v[1]) for v in econ_alert._yon.values()), "tufe_rate": (econ_alert._tf["last"] or {}).get("year"), "tufe_next": "-".join(map(str, econ_alert._tf["next"]))}}
+
+
+def _haber() -> dict:
+    """Türkçe haber kaynaklarından kaçı açık, son haber mesajının saati."""
+    from app.services import news_feed, news_push, telegram_link
+    st = news_feed.get_feed().status
+    return {"kaynak": sum(bool(st.get(n, {}).get("ok")) for n in news_push.SOURCES), "son": round((telegram_link.marks().get("haber") or {}).get("at") or 0) or None}
 
 
 def _feed() -> dict:

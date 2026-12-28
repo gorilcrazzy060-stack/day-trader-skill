@@ -17,7 +17,7 @@ KEY, GAP_S, LIMIT, KEEP_S = "whatsapp", 60, 900, 3 * 3600
 RETRY_S = (60, 300, 900, 1800)
 _Q: list[dict] = []
 _L = threading.Lock()
-_ST: dict = {"next": 0.0, "tries": 0, "sent": 0}
+_ST: dict = {"next": 0.0, "tries": 0, "sent": 0, "code": ""}
 
 
 def _doc() -> dict:
@@ -31,7 +31,7 @@ def linked() -> bool:
 
 def view() -> dict:
     d = _doc()
-    return {"on": linked(), "tail": str(d.get("phone") or "")[-2:], "error": d.get("error") or "", "sent": _ST["sent"]}
+    return {"on": linked(), "tail": str(d.get("phone") or "")[-2:], "error": d.get("error") or "", "sent": _ST["sent"], "code": _ST["code"]}
 
 
 def _send(phone: str, key: str, text: str) -> None:
@@ -44,9 +44,13 @@ def _send(phone: str, key: str, text: str) -> None:
         code, body = e.code, ""
     except (OSError, ValueError):                     # adres numarayı ve kodu içerir: asıl hata metni dışarı verilmez
         raise tl.TgError("WhatsApp servisine ulaşılamadı, birazdan tekrar dene") from None
-    if code in (401, 403) or "invalid" in body or "not valid" in body:
+    hit = next((w for w in ("invalid", "not valid", "paused", "too many", "limit", "blocked", "not activated", "error") if w in body), "")
+    _ST["code"] = f"{code} {hit}".strip()             # durum sayfası için: yalnız sayı ve bilinen kelime, numara ve metin değil
+    if code in (403, 429) or hit in ("paused", "too many", "limit", "blocked"):
+        raise tl.TgError("WhatsApp servisi şu an mesaj kabul etmiyor, robot kendiliğinden yeniden deneyecek")
+    if code == 401 or hit in ("invalid", "not valid", "not activated"):
         raise tl.TgError("WhatsApp servisi numarayı ya da kodu kabul etmedi. Numarayı ülke koduyla yaz, kodu yeniden kopyala.")
-    if code != 200 or "error" in body:
+    if code != 200 or hit:
         raise tl.TgError("WhatsApp servisi mesajı almadı, birazdan tekrar dene")
 
 

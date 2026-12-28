@@ -137,7 +137,7 @@ class Notifier:
     def settings(self) -> dict:
         w = telegram_link.want()
         return {"channels": channels(), "telegram": telegram_link.view(), "trades": w["trades"], "agents": w["agents"], "econ": w["econ"], "summary": w["summary"], "video": w["video"],
-                "piyasa": w["piyasa"], "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
+                "piyasa": w["piyasa"], "haber": w["haber"], "signals": w["signals"] and _env("NOTIFY_SIGNALS") != "0",
                 "max_per_hour": int(_env("NOTIFY_MAX_PER_HOUR") or 20)}
 
     def start(self) -> None:
@@ -292,6 +292,16 @@ class Notifier:
         if slot:
             telegram_link.mark(piyasa=slot)
 
+    def _maybe_news(self) -> None:
+        """Canlı haberler: 15 dakikada en çok bir mesaj, sessiz bildirimle."""
+        if time.time() < getattr(self, "_news_at", 0) or not ready() or not self.settings()["haber"]:
+            return
+        self._news_at = time.time() + 20
+        from app.services import news_feed, news_push
+        t = news_push.tick(news_feed.get_feed().snapshot(300)["items"])
+        if t:
+            self._queue.append({"text": t, "quiet": True, "due": 0, "tries": 0})
+
     def _maybe_public(self) -> None:
         """Herkese açık kanal: haftalık ders ve günde üç kez fiyat; yön bilgisi içermez."""
         if not ready():
@@ -385,6 +395,7 @@ class Notifier:
                 self._maybe_summary()
                 self._maybe_pulse()
                 self._maybe_public()
+                self._maybe_news()
                 self._flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
