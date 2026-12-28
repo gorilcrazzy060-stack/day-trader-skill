@@ -107,6 +107,10 @@ def test_every_picture_draws(monkeypatch):
     r = agent_desk.run("crypto", "BTC/USDT", "1h")
     for sd, w in (("LONG", "BUY"), ("SHORT", "SELL")):                             # onay yoksa da yön söylenir, işlem açılmadığı yazılır
         t = S.card({**r, "side": sd, "go": False}, None)[0]; assert t.startswith(w + " ") and "işlem açılmadı (" in t
+    pos = {"side": "long", "entry": 1.0, "stop": .9, "target": 1.2}
+    with monkeypatch.context() as m:
+        m.setattr(S, "own_chat", lambda: True)
+        assert "onay" not in S.card({**r, "side": "SHORT", "go": False}, None)[0] and "İşlem açık" in S.card(r, pos)[0]
     for up, dn, w in ((60, 40, "BUY"), (40, 60, "SELL")):
         t = S.card({**r, "side": "FLAT", "go": False, "series": {**r["series"], "aroon_up": [up], "aroon_down": [dn]}}, None)[0]; assert t.startswith(w + " ") and "Zayıf yön" in t and "TP" not in t
     assert S.picture("step", p) is None
@@ -136,4 +140,4 @@ def test_no_footer_in_own_chat_only(tg):
     n = notifier.Notifier(); n.deliver(FEW); n._sade.flush(); assert S.FOOT in to(tg)[-1]
     S.unlink(); S.connect(T2); tg["updates"] = [dm()]; S._AUTO["at"] = 0; S._LAST.clear(); assert S.auto()
     n.deliver(FEW); n._sade.flush()
-    assert [x["text"] for x in tg["sent"] if x["chat_id"] == "77"][-1] == "BUY yönü: Bitcoin"
+    assert [x["text"] for x in tg["sent"] if x["chat_id"] == "77"][-1] == "BUY yönü: Bitcoin" and S.own_chat()

@@ -28,6 +28,11 @@ def _save(**kw) -> None:
     tl._store.put("meta", KEY, {**_doc(), **kw})
 
 
+def own_chat() -> bool:
+    """Botun kullanıcıyla özel sohbeti mi (kanal ve grup numarası eksiyle başlar)."""
+    return bool(c := str(_doc().get("chat") or "")) and not c.startswith("-")
+
+
 def linked() -> bool:
     d = _doc()
     return bool(d.get("token") and d.get("chat"))
@@ -206,6 +211,8 @@ def card(r: dict, pos: dict | None) -> tuple[str, bytes | None] | None:
     sym, nm = mc.label(r), ins.name if ins.name != r["symbol"] else ""
     agree = next((a["metrics"].get("agree") for a in r["agents"] if a["id"] == "taker"), None)
     st = "İşlem açık" if pos else "Şu anki yön" if r["go"] else "Zayıf yön, işlem açılmadı" if weak else "Şu anki yön, işlem açılmadı" + (f" ({agree}/5 onay)" if agree is not None else "")
+    if own_chat() and not pos:                       # kullanıcı istedi: kendi sohbetinde onay satırı yok. "İşlem açık" kalır, kanalda satır hep yazar.
+        st = ""
     foot = "SİMÜLASYON: fiyatlar gerçek değil" if r["simulated"] else mc.state(r)
     if not L:
         cells, tags, t = [("Fiyat", price(r["price"]), R.REF)], [("Fiyat", r["price"], R.REF)], f"Fiyat: {price(r['price'])}"
@@ -214,7 +221,7 @@ def card(r: dict, pos: dict | None) -> tuple[str, bytes | None] | None:
         tags, t = [("TP", L["target"], R.UP), ("Giriş", L["entry"], R.REF), ("SL", L["stop"], R.DOWN)], f"Giriş: {price(L['entry'])}\nTP: {price(L['target'])}\nSL: {price(L['stop'])}"
     closes = [*map(float, r["series"]["c"][-96:]), float(r["price"])]
     head = f"{side} {sym}" + (f" ({nm})" if nm else "")
-    return f"{head}\n{st}\n\n{t}\n\n{FOOT}", R.trade(side, sym, nm, st, cells, tags, closes, foot)
+    return f"{head}\n" + (f"{st}\n" if st else "") + f"\n{t}\n\n{FOOT}", R.trade(side, sym, nm, st, cells, tags, closes, foot)
 
 
 # ---------------------------------------------------------------- öbür bilgiler: ana kanalın metni sadeleşir
@@ -293,7 +300,7 @@ def _safe(f, *a) -> bytes | None:
 
 def _deliver(doc: dict, t: str, png: bytes | None, quiet: bool) -> None:
     kw = {"disable_notification": "true"} if quiet else {}
-    if not str(doc["chat"]).startswith("-"):         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
+    if own_chat():         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
         t, kw["note"] = t.replace(FOOT, "").replace(tl.NOTE, "").rstrip(), False
     if png:
         tl.call("sendPhoto", doc["token"], timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=doc["chat"], caption=t[:1000], **kw)
