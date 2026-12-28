@@ -11,9 +11,9 @@ def it(title, ts=T - 60, src="Bloomberg HT", link=None):
 def test_filter_and_duplicates():
     assert N.wanted("ALTIN FİYATLARI YÜKSELDİ") and N.wanted("Yen, Temmuz ayından beri en düşük seviyesinde") and N.wanted("Fed faizi indirdi")
     assert all(map(N.wanted, ("BIST 100 rekor kırdı", "NVIDIA hisseleri düştü", "FAİZ kararı", "Altın geriledi", "Avrupa'da işsizlik arttı")))
-    assert not N.wanted("Bakanlık baskı altında") and not N.wanted("Made with Europe çağrısı")
+    assert not N.wanted("Milyon dolarlık mirası iki oyuncuya kaldı") and not N.wanted("Bakanlık baskı altında") and not N.wanted("Made with Europe çağrısı")
     assert not N.wanted("Z kuşağı kısa iznini tercih etti") and not N.wanted("Altın fiyatları: gram altın ne kadar oldu?")
-    a = [it("Merkez Bankası faizi sabit tuttu"), it("Merkez Bankası faizi sabit bıraktı", T - 90, "Dünya"), it("Oil prices jump", src="CNBC"), it("Petrol eski haber", T - 9000), it("Petrol&#39;de yükseliş", T - 100)]
+    a = [it("Merkez Bankası faizi sabit tuttu"), it("Merkez Bankası faizi sabit bıraktı", T - 90, "Dünya"), it("Oil prices jump", src="CNBC"), it("Petrol eski haber", T - 12000), it("Petrol&#39;de yükseliş", T - 100)]
     got, m = N.pick(a, {}, T)
     assert [x["title"] for x in got] == ["Merkez Bankası faizi sabit tuttu", "Petrol'de yükseliş"]
     assert N.pick(a, m, T + 20)[0] == []

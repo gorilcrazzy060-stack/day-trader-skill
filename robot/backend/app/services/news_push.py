@@ -11,10 +11,10 @@ from app.services import telegram_link as tl
 from app.services.trade_messages import _hm
 
 SOURCES = {"Bloomberg HT", "AA Ekonomi", "NTV Ekonomi", "Dünya"}
-GAP_S, MAX_N, FRESH_S, KEEP = 900, 5, 2 * 3600, 150
-_KEY = re.compile(r"faiz|enflasyon|merkez bankas|\btcmb|\bfed\b|\becb\b|powell|altin(?!da\b|daki|a\b)|gümüş|petrol|brent|doğalgaz|dolar|\beuro\b|\bkur\b|döviz|\byen\b|sterlin|borsa|\bbist|hisse|endeks|nasdaq|s&p|"
-                  r"wall street|nvidia|apple|tesla|çip|bitcoin|kripto|ethereum|coinbase|tahvil|büyüme|gsyh|işsizlik|istihdam|ihracat|ithalat|cari açik|gümrük vergi|yaptirim|opec|piyasa|\bspk\b|resesyon|bilanço|ekonomik güven")
-_JUNK = re.compile(r"ne kadar oldu|kaç tl|kaç lira|canli izle|burç|foto galeri")
+GAP_S, MAX_N, FRESH_S, KEEP = 900, 5, 3 * 3600, 150
+_KEY = re.compile(r"faiz|enflasyon|merkez bankas|\btcmb|\bfed\b|\becb\b|powell|altin(?!da\b|daki|a\b)|gümüş|petrol|brent|doğal ?gaz|\blng\b|dolar(?!lik)|\beuro\b|\bkur\b|döviz|\byen\b|sterlin|borsa|\bbist|hisse|endeks|nasdaq|s&p|"
+                  r"wall street|nvidia|apple|tesla|çip|bitcoin|kripto|ethereum|coinbase|tahvil|büyüme|gsyh|işsizlik|istihdam|ihracat|ithalat|cari açik|gümrük vergi|yaptirim|opec|piyasa|\bspk\b|resesyon|bilanço|ekonomik güven|\btrump\b|\bbanka|kredi not|moody|fitch|hürmüz|vergi|yatirimci")
+_JUNK = re.compile(r"ne kadar oldu|kaç tl|kaç lira|canli izle|burç|foto galeri|maaş|ikramiye|ne zaman yatacak|kimdir|ek hesap|kredi karti")
 
 
 def _low(s: str) -> str:
@@ -35,8 +35,8 @@ def wanted(title: str) -> bool:
 
 
 def pick(items: list[dict], mark: dict, now: float) -> tuple[list[dict], dict]:
-    """Gidecek haberler ve yeni iz. İlk açılışta yalnız son 30 dakikanın haberleri gider, eskiler dökülmez."""
-    seen, since = list(mark.get("seen") or []), max(now - FRESH_S, float(mark.get("start") or now - 1800))
+    """Gidecek haberler ve yeni iz. İlk açılışta yalnız son 3 saatin haberleri gider, eskiler dökülmez."""
+    seen, since = list(mark.get("seen") or []), max(now - FRESH_S, float(mark.get("start") or now - FRESH_S))
     old, out = [set(x) for x in mark.get("last") or []], []
     for it in sorted(items, key=lambda x: -x["ts"]):
         title = html.unescape(it["title"]).strip()
@@ -59,10 +59,10 @@ def text(items: list[dict], now: float) -> str:
 
 
 def tick(items: list[dict], now: float | None = None) -> str | None:
-    now, mark = now or time.time(), tl.marks().get("haber") or {}
+    now, mark = now or time.time(), tl.marks().get("haberler") or {}
     if now - float(mark.get("at") or 0) < GAP_S:
         return None
     got, new = pick(items, mark, now)
     if new != mark and (got or len(new["seen"]) != len(mark.get("seen") or []) or not mark):
-        tl.mark(haber=new)
+        tl.mark(haberler=new)
     return text(got, now) if got else None

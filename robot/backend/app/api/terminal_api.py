@@ -84,7 +84,7 @@ def _haber() -> dict:
     """Türkçe haber kaynaklarından kaçı açık, son haber mesajının saati."""
     from app.services import news_feed, news_push, telegram_link
     st = news_feed.get_feed().status
-    return {"kaynak": sum(bool(st.get(n, {}).get("ok")) for n in news_push.SOURCES), "son": round((telegram_link.marks().get("haber") or {}).get("at") or 0) or None}
+    return {"kaynak": sum(bool(st.get(n, {}).get("ok")) for n in news_push.SOURCES), "son": round((telegram_link.marks().get("haberler") or {}).get("at") or 0) or None}
 
 
 def _feed() -> dict:
