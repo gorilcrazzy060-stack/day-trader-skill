@@ -271,11 +271,11 @@ def notify_tg_sade(ctx):
     """İkinci bot (sade işlem kanalı): anahtar, kanal ara, seç, ayır."""
     from app.services import notifier, sade_kanal as S
     b = ctx.body
-    acts = {"bot": lambda: S.connect(str(b.get("token", ""))[:2000]), "ara": lambda: {"chats": S.chats()}, "sec": lambda: S.choose(str(b.get("id", ""))), "ayir": S.unlink}
+    acts = {"bot": lambda: S.connect(str(b.get("token", ""))[:2000]), "ara": lambda: {"chats": [] if S.linked() else S.chats(), "durum": S.view()}, "sec": lambda: S.choose(str(b.get("id", ""))), "ayir": S.unlink}
     if b.get("act") not in acts:
         raise ApiError(400, "Bilinmeyen istek")
     out = _tg(lambda L: acts[b["act"]]())
-    if b["act"] == "sec":
+    if b["act"] in ("bot", "sec"):
         notifier.get_notifier().start()
     return out
 

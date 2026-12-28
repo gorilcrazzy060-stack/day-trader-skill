@@ -387,6 +387,7 @@ class Notifier:
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
             try:                                    # sade kanal ayrı: ana kanaldaki hata onu, onunki ana kanalı durdurmaz
+                sade_kanal.auto()
                 self.status["sent"] += self._sade.flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"işlem kanalı: {type(e).__name__}"])[-5:]

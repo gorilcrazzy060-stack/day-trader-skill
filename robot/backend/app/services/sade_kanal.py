@@ -58,20 +58,44 @@ def connect(text: str) -> dict:
 def chats() -> list[dict]:
     if not _doc().get("token"):
         raise tl.TgError("Önce bot anahtarını bağla")
-    return [c for c in tl.chats(_doc()["token"]) if c["type"] != "private"]
+    return tl.chats(_doc()["token"])
 
 
 def choose(chat_id: str) -> dict:
     c = next((x for x in chats() if x["id"] == str(chat_id)), None)
     if not c:
         raise tl.TgError("Bu kanal artık listede yok, yeniden ara")
-    if c["id"] == tl.creds()[1]:
+    if c["id"] == tl.creds()[1] and c["type"] != "private":        # özel sohbetin numarası her botta aynıdır
         raise tl.TgError("Bu kanala ana bot zaten yazıyor. Başka bir kanal seç.")
     if c["id"] == tl.public():
         raise tl.TgError("Bu senin ders kanalın, oraya BUY ve SELL gitmez. Başka bir kanal seç.")
-    tl.call("sendMessage", _doc()["token"], chat_id=c["id"], text="Kanal bağlandı. İşlemler ve piyasa bilgisi buradan paylaşılacak.")
+    tl.call("sendMessage", _doc()["token"], chat_id=c["id"], text="Bağlandı. İşlemler ve piyasa bilgisi buradan paylaşılacak.")
     _save(chat=c["id"], title=c["title"], open=c["public"], ts=time.time(), error="")      # önceki işlemler topluca dökülmesin
     return view()
+
+
+_AUTO = {"at": 0.0}
+
+
+def auto(now: float | None = None) -> bool:
+    """Anahtar girilmiş ama yer seçilmemişse kendiliğinden bağlanır: botu başlatan tek kişi, o yoksa eklendiği tek kanal.
+    Birden çok aday varsa seçim uygulamada kullanıcıya kalır."""
+    now = now or time.time()
+    if now < _AUTO["at"] or not _doc().get("token") or linked():
+        return False
+    _AUTO["at"] = now + 15
+    taken = {x for x in (tl.creds()[1], tl.public()) if x and x.startswith("-")}      # özel sohbetin numarası her botta aynıdır
+    try:
+        got = [c for c in chats() if c["id"] not in taken]
+        own, rest = [c for c in got if c["type"] == "private"], [c for c in got if c["type"] != "private"]
+        one = own if own else rest
+        if len(one) != 1 or one[0]["public"]:                    # herkese açık kanal kendiliğinden seçilmez
+            return False
+        choose(one[0]["id"])
+        return True
+    except tl.TgError as e:
+        _AUTO["at"] = now + max(60, e.wait)
+        return False
 
 
 def unlink() -> dict:

@@ -105,3 +105,21 @@ def test_every_picture_draws(monkeypatch):
     t, png = S.card(agent_desk.run("crypto", "BTC/USDT", "1h"), None)
     assert t.split(" ")[0] in ("BUY", "SELL", "BEKLE") and png
     assert S.picture("step", p) is None
+
+
+def dm(i=77, name="Ali"):
+    return {"message": {"chat": {"id": i, "type": "private", "first_name": name}, "text": "/start"}}
+
+
+def test_links_itself_after_start(tg, monkeypatch):
+    S._Q.clear(); S._AUTO["at"] = 0; link(tg); assert not S.auto()
+    tg["tokens"] = [T2]; tg["updates"] = []; S.connect(T2)
+    S._AUTO["at"] = 0; assert not S.auto() and not S.linked()                     # kimse başlatmadı
+    tg["updates"] = [chan(-1005, title="A"), dm(), dm()]
+    assert not S.auto(); S._AUTO["at"] = 0; assert S.auto() and S._doc()["chat"] == "77" and S.view()["title"] == "Ali"
+    n = notifier.Notifier(); n.deliver("📅 Haber\n\nGoril sinyali"); n._sade.flush()
+    assert [x["text"] for x in tg["sent"] if x["chat_id"] == "77"][-1] == "Haber"
+    for ups, ok in (([dm(), dm(78, "Veli")], False), ([chan(-1005)], True), ([chan(-1005), chan(-1006)], False), ([chan(-1001)], False)):
+        S.unlink(); S.connect(T2); tg["updates"] = ups; S._AUTO["at"] = 0; assert S.auto() is ok, ups
+    monkeypatch.setattr(S.tl, "creds", lambda: ("t", "77")); S.unlink(); S.connect(T2); tg["updates"] = [dm()]; S._AUTO["at"] = 0
+    assert S.auto()                                                              # ana bot da özel sohbete yazıyorsa numara aynıdır
