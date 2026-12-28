@@ -184,6 +184,17 @@ def picture(what: str, p: dict) -> bytes | None:
     return R.trade(_side(p), p["symbol"], _name(p), st, cells, tags, c, foot, big)
 
 
+def _yon(r: dict, L: dict | None) -> tuple[str, bool]:
+    """(BUY / SELL, zayıf mı). Masa yön görmüyorsa son mumların Aroon farkı, o da eşitse fiyatın 20 mum ortalamasına yeri."""
+    s = L["side"] if L else r["side"]
+    if s != "FLAT":
+        return "BUY" if s == "LONG" else "SELL", False
+    q = r["series"]
+    d = float((q.get("aroon_up") or [0])[-1] or 0) - float((q.get("aroon_down") or [0])[-1] or 0)
+    c = q["c"][-20:]
+    return "BUY" if (d or float(r["price"]) - sum(map(float, c)) / len(c)) >= 0 else "SELL", True
+
+
 def card(r: dict, pos: dict | None) -> tuple[str, bytes | None] | None:
     """Uygulamadaki "Telegram'a gönder" düğmesi: piyasanın kararı."""
     from app.markets.registry import get_instrument
@@ -191,11 +202,12 @@ def card(r: dict, pos: dict | None) -> tuple[str, bytes | None] | None:
     if r["simulated"] and not _sim_ok():
         return None
     L, ins = mc.levels(r, pos), get_instrument(r["market"], r["symbol"])
-    side = ("BUY" if L["side"] == "LONG" else "SELL") if L and (pos or r["go"]) else "BEKLE"
+    side, weak = _yon(r, L)
     sym, nm = mc.label(r), ins.name if ins.name != r["symbol"] else ""
-    st = "İşlem açık" if pos else "Şu anki yön" if side != "BEKLE" else "Yön net değil"
+    agree = next((a["metrics"].get("agree") for a in r["agents"] if a["id"] == "taker"), None)
+    st = "İşlem açık" if pos else "Şu anki yön" if r["go"] else "Zayıf yön, işlem açılmadı" if weak else "Şu anki yön, işlem açılmadı" + (f" ({agree}/5 onay)" if agree is not None else "")
     foot = "SİMÜLASYON: fiyatlar gerçek değil" if r["simulated"] else mc.state(r)
-    if side == "BEKLE":
+    if not L:
         cells, tags, t = [("Fiyat", price(r["price"]), R.REF)], [("Fiyat", r["price"], R.REF)], f"Fiyat: {price(r['price'])}"
     else:
         cells = [("Giriş", price(L["entry"]), R.REF), ("TP", price(L["target"]), R.UP), ("SL", price(L["stop"]), R.DOWN)]

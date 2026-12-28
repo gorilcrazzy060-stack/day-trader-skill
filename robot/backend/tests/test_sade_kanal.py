@@ -103,7 +103,12 @@ def test_every_picture_draws(monkeypatch):
         assert Image.open(io.BytesIO(S.picture(w, p))).size == (1080, 1000)
     assert Image.open(io.BytesIO(S.picture("open", {**p, "entry": 1.0, "stop": .9, "target": 1.2}))).size == (1080, 520)      # veri kopuksa çizgi yok
     t, png = S.card(agent_desk.run("crypto", "BTC/USDT", "1h"), None)
-    assert t.split(" ")[0] in ("BUY", "SELL", "BEKLE") and png
+    assert t.split(" ")[0] in ("BUY", "SELL") and png
+    r = agent_desk.run("crypto", "BTC/USDT", "1h")
+    for sd, w in (("LONG", "BUY"), ("SHORT", "SELL")):                             # onay yoksa da yön söylenir, işlem açılmadığı yazılır
+        t = S.card({**r, "side": sd, "go": False}, None)[0]; assert t.startswith(w + " ") and "işlem açılmadı (" in t
+    for up, dn, w in ((60, 40, "BUY"), (40, 60, "SELL")):
+        t = S.card({**r, "side": "FLAT", "go": False, "series": {**r["series"], "aroon_up": [up], "aroon_down": [dn]}}, None)[0]; assert t.startswith(w + " ") and "Zayıf yön" in t and "TP" not in t
     assert S.picture("step", p) is None
 
 
