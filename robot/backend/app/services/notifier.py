@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from app.core import runtime
-from app.services import events, sade_kanal, telegram_link, trade_messages
+from app.services import events, sade_kanal, telegram_link, trade_messages, whatsapp
 
 
 def _env(k: str) -> str:
@@ -333,6 +333,8 @@ class Notifier:
         """sade=False: işlem mesajı; sade kanal onu kendi yazısı ve resmiyle ayrıca yollar."""
         if sade:
             sade_kanal.post(text, quiet)
+            if not quiet:                            # saatlik liste WhatsApp'ı doldurmasın
+                whatsapp.post(text)
         res, self._wait = {}, 0
         for ch in channels():
             try:
@@ -391,11 +393,16 @@ class Notifier:
                 self.status["sent"] += self._sade.flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"işlem kanalı: {type(e).__name__}"])[-5:]
+            try:
+                whatsapp.flush()
+            except Exception as e:
+                self.status["errors"] = (self.status["errors"] + [f"whatsapp: {type(e).__name__}"])[-5:]
             for ev in events.since(seq):
                 seq = ev["seq"]
                 try:
                     if ev["type"] == "fill" and (runtime.CFG.data_mode != "simulated" or _env("NOTIFY_IN_SIMULATED") == "1"):
                         self._sade.add(ev["data"])
+                        whatsapp.add(ev["data"], self._row)
                     self.handle(ev)
                 except Exception as e:
                     self.status["errors"] = (self.status["errors"] + [str(type(e).__name__)])[-5:]
@@ -403,7 +410,7 @@ class Notifier:
 
     def snapshot(self) -> dict:
         from app.services import goril_spiker, public_channel
-        return {"ders": public_channel.view(), "sade": sade_kanal.view(), **self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
+        return {"ders": public_channel.view(), "sade": sade_kanal.view(), "wa": whatsapp.view(), **self.settings(), "status": self.status, "recent": self.sent[-10:], "goril": goril_spiker.view()}
 
 
 _N: Notifier | None = None

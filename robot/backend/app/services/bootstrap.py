@@ -43,8 +43,8 @@ def startup(sql_session_factory=None, start_monitor: bool | None = None) -> Term
         _monitor.start()
         from app.services import keep_awake
         keep_awake.start()
-        from app.services import notifier, sade_kanal
-        if notifier.channels() or sade_kanal.linked():
+        from app.services import notifier, sade_kanal, whatsapp
+        if notifier.channels() or sade_kanal.linked() or whatsapp.linked():
             notifier.get_notifier().start()
         if os.environ.get("TICKER_ENABLED", "1") != "0":
             from app.services import ticker

@@ -75,9 +75,9 @@ def _market_symbol(q: dict) -> tuple[str, str]:
 # ------------------------------------------------------------------ public
 @route("GET", "/health", auth=False)
 def health(ctx):
-    from app.services import econ_alert, goril_spiker, keep_awake, notifier, sade_kanal, telegram_link
+    from app.services import econ_alert, goril_spiker, keep_awake, notifier, sade_kanal, telegram_link, whatsapp
     st = notifier.get_notifier().status
-    return {"telegram": {"ana": {"bagli": bool(notifier.channels()), "giden": st["sent"], "son": st["last_ts"] and round(st["last_ts"])}, "sade": sade_kanal.durum()}, "goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"], "piyasa": telegram_link.marks().get("piyasa"), "goril_yon": sum(bool(v[1]) for v in econ_alert._yon.values()), "tufe_rate": (econ_alert._tf["last"] or {}).get("year"), "tufe_next": "-".join(map(str, econ_alert._tf["next"]))}}
+    return {"telegram": {"ana": {"bagli": bool(notifier.channels()), "giden": st["sent"], "son": st["last_ts"] and round(st["last_ts"])}, "sade": sade_kanal.durum()}, "whatsapp": {"bagli": whatsapp.linked(), "giden": whatsapp.view()["sent"], "hata": whatsapp.view()["error"] or None}, "goril": goril_spiker.view(), "status": "ok", "version": VERSION, "mode": "paper", "live_trading": False, "data_mode": runtime.CFG.data_mode, "light": runtime.light(), "feed": _feed(), "awake": keep_awake.state(), "econ": {**econ_alert.src, "tcmb_rate": econ_alert._tc["rate"], "piyasa": telegram_link.marks().get("piyasa"), "goril_yon": sum(bool(v[1]) for v in econ_alert._yon.values()), "tufe_rate": (econ_alert._tf["last"] or {}).get("year"), "tufe_next": "-".join(map(str, econ_alert._tf["next"]))}}
 
 
 def _feed() -> dict:
@@ -277,6 +277,20 @@ def notify_tg_sade(ctx):
     out = _tg(lambda L: acts[b["act"]]())
     if b["act"] in ("bot", "sec"):
         notifier.get_notifier().start()
+    return out
+
+
+@route("POST", "/notify/whatsapp")
+def notify_wa(ctx):
+    """Kullanıcının kendi WhatsApp'ı: bagla (numara ve kod) ya da ayir."""
+    from app.services import notifier, whatsapp as W
+    b = ctx.body
+    if b.get("act") == "ayir":
+        return _tg(lambda L: W.unlink())
+    if b.get("act") != "bagla":
+        raise ApiError(400, "Bilinmeyen istek")
+    out = _tg(lambda L: W.connect(str(b.get("phone", ""))[:30], str(b.get("key", ""))[:60]))
+    notifier.get_notifier().start()
     return out
 
 
