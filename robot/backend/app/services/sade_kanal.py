@@ -38,6 +38,12 @@ def view() -> dict:
     return {"has_token": bool(d.get("token")), "bot": d.get("bot", ""), "chat": bool(d.get("chat")), "title": d.get("title") or "", "open": bool(d.get("open")), "error": d.get("error") or ""}
 
 
+def durum() -> dict:
+    """Açık durum sayfası için: adım, son mesajın saati ve hata. Anahtar, bot ve kanal adı yazılmaz."""
+    d = _doc()
+    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None}
+
+
 def connect(text: str) -> dict:
     m = tl.TOKEN_RE.search(text or "")
     if not m:
@@ -206,6 +212,7 @@ def _table(t: str) -> bytes | None:
 
 # ---------------------------------------------------------------- sıra
 _Q: list[dict] = []
+_N: dict = {"sent": 0, "last": None}          # sunucu açıldığından beri
 _LOCK = threading.Lock()
 _LAST: dict[str, float] = {}
 
@@ -286,6 +293,7 @@ class Desk:
                 if q["got"]:
                     _deliver(doc, *q["got"], q["quiet"])
                     sent += 1
+                    _N.update(sent=_N["sent"] + 1, last=round(time.time()))
             except tl.TgError as e:
                 if doc.get("error") != str(e):
                     _save(error=str(e))

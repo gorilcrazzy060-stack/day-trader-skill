@@ -76,7 +76,8 @@ def test_rules_and_token_stays_inside(tg):
     assert T2 not in json.dumps(notifier.get_notifier().snapshot(), default=str)
     from app.services import backup
     assert "meta" not in backup.KINDS
-    S.unlink(); assert not S.linked() and tl.creds()[1] == "-1001"
+    d = S.durum(); assert d["adim"] == "bagli" and not {"987654321", "İşlemler", "goril_bot"} & set(re.findall(r"[\w]+", json.dumps(d, ensure_ascii=False)))
+    S.unlink(); assert S.durum()["adim"] == "bot yok" and not S.linked() and tl.creds()[1] == "-1001"
 
 
 def test_same_news_plain_words(tg):
