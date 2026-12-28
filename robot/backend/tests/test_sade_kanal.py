@@ -115,6 +115,7 @@ def test_links_itself_after_start(tg, monkeypatch):
     S._Q.clear(); S._AUTO["at"] = 0; link(tg); assert not S.auto()
     tg["tokens"] = [T2]; tg["updates"] = []; S.connect(T2)
     S._AUTO["at"] = 0; assert not S.auto() and not S.linked()                     # kimse başlatmadı
+    assert S.durum()["neden"] == "özel 0, kanal 0, ana kanal 0"; tg["tokens"] = []; S._AUTO["at"] = 0; assert not S.auto() and S.durum()["neden"] and T2 not in S.durum()["neden"]; tg["tokens"] = [T2]
     tg["updates"] = [chan(-1005, title="A"), dm(), dm()]
     assert not S.auto(); S._AUTO["at"] = 0; assert S.auto() and S._doc()["chat"] == "77" and S.view()["title"] == "Ali"
     n = notifier.Notifier(); n.deliver("📅 Haber\n\nGoril sinyali"); n._sade.flush()

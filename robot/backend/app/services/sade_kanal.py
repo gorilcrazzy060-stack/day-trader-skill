@@ -41,7 +41,7 @@ def view() -> dict:
 def durum() -> dict:
     """Açık durum sayfası için: adım, son mesajın saati ve hata. Anahtar, bot ve kanal adı yazılmaz."""
     d = _doc()
-    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None}
+    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None, "neden": None if linked() or not d.get("token") else _AUTO["why"]}
 
 
 def connect(text: str) -> dict:
@@ -74,7 +74,7 @@ def choose(chat_id: str) -> dict:
     return view()
 
 
-_AUTO = {"at": 0.0}
+_AUTO: dict = {"at": 0.0, "why": None}
 
 
 def auto(now: float | None = None) -> bool:
@@ -86,15 +86,17 @@ def auto(now: float | None = None) -> bool:
     _AUTO["at"] = now + 15
     taken = {x for x in (tl.creds()[1], tl.public()) if x and x.startswith("-")}      # özel sohbetin numarası her botta aynıdır
     try:
-        got = [c for c in chats() if c["id"] not in taken]
+        all_ = chats()
+        got = [c for c in all_ if c["id"] not in taken]
         own, rest = [c for c in got if c["type"] == "private"], [c for c in got if c["type"] != "private"]
         one = own if own else rest
+        _AUTO["why"] = f"özel {len(own)}, kanal {len(rest)}, ana kanal {len(all_) - len(got)}"      # yalnız sayılar
         if len(one) != 1 or one[0]["public"]:                    # herkese açık kanal kendiliğinden seçilmez
             return False
         choose(one[0]["id"])
         return True
     except tl.TgError as e:
-        _AUTO["at"] = now + max(60, e.wait)
+        _AUTO.update(at=now + max(60, e.wait), why=str(e))
         return False
 
 
