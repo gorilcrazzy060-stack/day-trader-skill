@@ -334,6 +334,34 @@ def test_horizon_scanner_covers_all_markets_and_is_json_safe():
     assert hs.snapshot(tier="confirmed")["rows"] is not None
 
 
+def test_stop_ignores_prices_before_open():
+    """İşlem açılmadan önceki düşüş stop sayılmaz; açıldıktan sonraki sayılır."""
+    import numpy as np
+    from app.core.types import Frame
+    from app.execution import paper_trading as pt
+    from app.storage.docstore import MemoryDocStore
+    def run(rows, opened):
+        st = MemoryDocStore()
+        st.put("position", "1", {"id": 1, "market": "crypto", "symbol": "X/USDT", "side": "long", "qty": 1.0, "entry": 100.0, "stop": 98.0, "target": 106.0,
+                                 "opened_ts": opened, "status": "open", "fees": 0.0, "exit_bps": 0.0, "commission_bps": 0.0})
+        a = np.array(rows, float)
+        return pt.check_exits(st, lambda m, s: Frame("crypto", "X/USDT", "1h", "binance", *[a[:, k] for k in range(6)]))
+    first = [36000, 97, 101, 96, 100.5, 1]      # dip 96, işlem 10:40'ta açılmadan önce görüldü
+    assert run([first], 36000 + 2400) == []
+    assert run([first, [39600, 100, 101, 97, 99, 1]], 36000 + 2400)[0]["reason"] == "stop-loss"
+    assert run([[36000, 97, 101, 96, 97.5, 1]], 36000 + 2400)[0]["reason"] == "stop-loss"      # mum stopun altında kapandı
+
+
+def test_robot_fills_at_live_price():
+    from app.services import robots
+    rep = {"plan": {"side": "long", "entry": 100.0, "stop": 98.0, "target": 106.0, "costs": {"round_trip_bps": 10.0}}}
+    p = robots.at_live_price(rep, 100.3)["plan"]
+    assert p["entry"] == 100.3 and p["stop"] == 98.0 and p["target"] == 106.0 and abs(p["risk_per_unit"] - 2.3) < 1e-9
+    for px in (97.9, 106.1, 102.0):      # stop altı, hedef üstü, kalan kazanç riske değmez
+        with pytest.raises(ValueError):
+            robots.at_live_price(rep, px)
+
+
 def test_loss_reasons_and_costs():
     from app.services import robots
     assert [robots.why_closed({"reason": r}) for r in ("stop-loss (canlı)", "hedef (canlı)", "ters sinyal (robot)", "elle kapatıldı", None)] == ["stop", "hedef", "ters", "elle", "elle"]

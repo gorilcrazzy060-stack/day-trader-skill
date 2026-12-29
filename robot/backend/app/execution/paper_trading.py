@@ -131,6 +131,8 @@ def close_position(store: DocStore, pid: int, price: float, reason: str) -> dict
 
 def check_exits(store: DocStore, frame_fn) -> list[dict]:
     """Close positions whose stop/target was touched by candles after the open. Same-candle double touch => stop (conservative).
+    The candle in which the position was opened also holds prices from BEFORE the open, so only its close counts;
+    otherwise a trade is stopped out by a move it never lived through.
     frame_fn(market, symbol) -> Frame | None"""
     closed = []
     for p in positions(store, "open"):
@@ -140,7 +142,7 @@ def check_exits(store: DocStore, frame_fn) -> list[dict]:
         mask = f.t + f.tf_sec > p["opened_ts"]
         idx = [i for i in range(len(f)) if mask[i] and f.t[i] >= p["opened_ts"] - f.tf_sec]
         for i in idx:
-            hi, lo = f.h[i], f.l[i]
+            hi, lo = (f.h[i], f.l[i]) if f.t[i] >= p["opened_ts"] else (f.c[i], f.c[i])
             long = p["side"] == "long"
             stop_hit = lo <= p["stop"] if long else hi >= p["stop"]
             tgt_hit = hi >= p["target"] if long else lo <= p["target"]

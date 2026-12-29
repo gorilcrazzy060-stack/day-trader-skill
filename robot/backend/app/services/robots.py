@@ -130,13 +130,30 @@ def size_qty(rep: dict, cfg: dict, equity: float, free: float | None = None) -> 
     return qty, note
 
 
-def _open(terminal, market: str, symbol: str, tf: str, cfg: dict) -> dict:
+def at_live_price(rep: dict, px: float) -> dict:
+    """Planı canlı fiyata taşır: dolum son kapanan mumdan değil, o anki fiyattan olur. Stop ve hedef yerinde kalır;
+    fiyat stop/hedefi geçmişse ya da kalan ödül riske değmiyorsa ValueError."""
+    plan = rep["plan"]
+    s = 1 if plan["side"] == "long" else -1
+    risk, reward = (px - plan["stop"]) * s, (plan["target"] - px) * s
+    if risk <= 0 or reward <= 0:
+        raise ValueError("canlı fiyat stop ya da hedefi geçmiş")
+    cost = plan["costs"]["round_trip_bps"] / 1e4 * px
+    net = (reward - cost) / (risk + cost)
+    if net < runtime.CFG.min_net_reward_risk:
+        raise ValueError(f"canlı fiyatta kalan ödül/risk düşük ({net:.2f})")
+    return {**rep, "plan": {**plan, "entry": px, "risk_per_unit": risk, "gross_rr": reward / risk, "net_rr": net}}
+
+
+def _open(terminal, market: str, symbol: str, tf: str, cfg: dict, px: float | None = None) -> dict:
     store = terminal.store
     rep = terminal.analyze(market, symbol, tf, persist=False)
     if rep.get("action") not in ("BUY", "SELL") or not rep.get("plan"):
         raise ValueError("güncel analiz işlem önermiyor: " + str((rep.get("blockers") or ["kapılar geçmedi"])[0])[:80])
     if (rep.get("data") or {}).get("is_simulated"):
         raise ValueError("simüle veri: robot yalnız gerçek veriyle çalışır")
+    if px:
+        rep = at_live_price(rep, px)
     acc = terminal.account_view()
     if any(p["market"] == market and p["symbol"] == symbol for p in acc["open_positions"]):
         raise ValueError("bu varlıkta zaten açık pozisyon var")
@@ -185,7 +202,7 @@ def entries(terminal, ticks: dict, changed: dict, max_new: int = 2) -> int:
                 continue
             store.put("auto_done", tag, {"ts": now})
             try:
-                _open(terminal, market, symbol, tf, cfg)
+                _open(terminal, market, symbol, tf, cfg, tk[0])
                 opened += 1
                 break
             except (ValueError, LookupError) as e:
