@@ -94,7 +94,7 @@ def _feed() -> dict:
 
 @route("GET", "/public/closed-signals", auth=False)
 def public_closed_signals(ctx):
-    """Girişsiz: robotların son 24 saatte sonucu belli olmuş sanal işlemleri. Açık işlem, tutar ve hesap bilgisi yoktur."""
+    """Girişsiz: robotların son 24 saatte kapanan sanal işlemlerinden kaçı kâr, kaçı zarar. Ürün, yön, fiyat ve hesap bilgisi yoktur."""
     from app.services import agent_trader, closed_signals
     return clean(closed_signals.view(T().store, list(agent_trader.get_trader().closed)))
 

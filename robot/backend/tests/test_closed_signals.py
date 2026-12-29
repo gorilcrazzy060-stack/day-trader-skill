@@ -36,20 +36,20 @@ def view(ps=(), ms=(), ags=()):
 
 def test_wins_and_losses_from_all_robots():
     v = view([pos(1)], [mum(1)], [ajan(1)])
-    assert [(r["symbol"], r["side"], r["result_pct"], r["win"]) for r in v["rows"]] == [("A1", "AL", 19.0, True), ("M1", "SAT", -4.1, False), ("S1", "AL", 9.0, True)]
+    assert [(r["market"], r["win"]) for r in v["rows"]] == [("bist", True), ("forex", False), ("crypto", True)]
     assert (v["total"], v["wins"], v["losses"]) == (3, 2, 1)
 
 
 def test_only_settled_real_robot_trades():
-    v = view([pos(1, status="open"), pos(2, robot=None), pos(3, robot=None, auto=False, source="co:x"), pos(4, data_source="simulated"), pos(5, closed_ts=NOW - 90000), pos(6, robot=None, auto=True)],
+    v = view([pos(1, status="open"), pos(2, robot=None), pos(3, robot=None, auto=False, source="co:x"), pos(4, data_source="simulated"), pos(5, closed_ts=NOW - 90000), pos(6, robot=None, auto=True, market="us_equities")],
              [mum(1, status="open"), mum(2, status="wait"), mum(3, sim=True), mum(4, status="cancel")], [ajan(1, sim=True), ajan(2, closed=NOW - 90000)])
-    assert [r["symbol"] for r in v["rows"]] == ["S6"]
+    assert [r["market"] for r in v["rows"]] == ["us_equities"]
 
 
-def test_no_money_or_account_details():
+def test_no_signal_money_or_account_details():
     v = view([pos(1)], [mum(1)], [ajan(1)])
-    assert all(set(r) == {"market", "symbol", "name", "side", "entry", "target", "stop", "exit", "result_pct", "win", "opened_ts", "closed_ts"} for r in v["rows"])
-    assert not any(w in json.dumps(v) for w in ("qty", "pnl", "balance", "risk", "approved", "gizli", "kullanici"))
+    assert all(set(r) == {"market", "win", "closed_ts"} for r in v["rows"])
+    assert not any(w in json.dumps(v) for w in ("symbol", "side", "entry", "stop", "target", "exit", "Ad1", "qty", "pnl", "balance", "risk", "approved", "gizli", "kullanici"))
 
 
 def test_page_needs_no_login_but_others_do(tmp_path, monkeypatch):
