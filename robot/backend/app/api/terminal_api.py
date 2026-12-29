@@ -1,7 +1,7 @@
 """Trading-terminal API (Starlette app). Mounted into the FastAPI application at /v1/terminal.
 
 Kept framework-light on purpose: every endpoint is a plain function `handler(ctx) -> dict`.
-All endpoints except /health, /auth/status, /auth/login and the first-user /auth/register require a Bearer token."""
+All endpoints except /health, /public/closed-signals, /auth/status, /auth/login and the first-user /auth/register require a Bearer token."""
 from __future__ import annotations
 
 import os
@@ -90,6 +90,13 @@ def _haber() -> dict:
 def _feed() -> dict:
     from app.services import app_view
     return {k: v for k, v in app_view.live_state().items() if k != "mode"}
+
+
+@route("GET", "/public/closed-signals", auth=False)
+def public_closed_signals(ctx):
+    """Girişsiz: robotların son 24 saatte sonucu belli olmuş sanal işlemleri. Açık işlem, tutar ve hesap bilgisi yoktur."""
+    from app.services import agent_trader, closed_signals
+    return clean(closed_signals.view(T().store, list(agent_trader.get_trader().closed)))
 
 
 @route("GET", "/auth/status", auth=False)
