@@ -16,7 +16,7 @@ const mem = {};
 /* Ana ekrandan açılınca iPhone oturumu her kapanışta siler; kurulu uygulamada giriş, süresi dolana ya da "Çıkış"a kadar telefonda saklanır. */
 const box = (() => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches ? localStorage : sessionStorage; } catch { return null; } })();
 const store = { get(k) { try { return box.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { try { box.setItem(k, v); } catch { mem[k] = v; } }, del(k) { try { box.removeItem(k); } catch { delete mem[k]; } } };
-const go = (h) => { state.vh = h; route(); try { history.pushState(null, "", h); } catch { /* sandboxed */ } };
+const go = (h) => { if (h === state.route && NAVG.slice(0, 5).some((g) => g[1][0][0] === h)) return $("#main").scrollTo({ top: 0, behavior: "smooth" }); state.vh = h; route(); try { history.pushState(null, "", h); } catch { /* sandboxed */ } };
 window.go = go;
 const state = { token: store.get("gat_token"), user: null, markets: [], overview: null, timer: null, route: "" };
 
@@ -65,7 +65,7 @@ async function start() {
   $("#menu-btn").onclick = () => $("#side").classList.toggle("open");
   state.markets = (await api("/markets")).markets;
   renderNav(); tickClock(); setInterval(tickClock, 1000);
-  window.addEventListener("hashchange", () => { state.vh = null; route(); }); window.addEventListener("popstate", () => { state.vh = location.hash || null; route(); });
+  window.addEventListener("hashchange", () => { if (state.vh === location.hash) return; state.vh = null; route(); }); window.addEventListener("popstate", () => { state.vh = location.hash || null; route(true); });
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href^=\"#/\"]"); if (a) { e.preventDefault(); go(a.getAttribute("href")); } });
   route();
   clearInterval(state.timer); state.timer = setInterval(refreshBadges, 30000); refreshBadges(); startStream(); dockInit(); briefInit(); chatInit(); yedekInit();
@@ -129,9 +129,10 @@ function renderNav() {
   $("#nav").onclick = (e) => { if (e.target.closest("a")) $("#side").classList.remove("open"); };
   const bn = $("#bnav"); if (bn) bn.innerHTML = NAVG.slice(0, 5).map((x) => `<a href="${x[1][0][0]}" class="${g === x ? "on" : ""} ${x[0] === "Masa" ? "mid" : ""}" ${g === x ? 'aria-current="page"' : ""}><span class="ic">${x[0] === "Masa" ? face : ik(x[1][0][1])}</span>${esc(x[0])}</a>`).join("");
 }
-async function route() {
+async function route(back) {
+  const prev = state.route, main = $("#main"); if (prev) PANO.top[prev] = main.scrollTop;
   let h = decodeURIComponent(state.vh || location.hash || "#/bugun"); if (h === "#/hub") h = "#/masa3d"; /* eski "tüm sayfalar" bağlantısı */ state.route = h; if (NAVG.slice(0, 5).some((g) => g[1][0][0] === h)) state.from = h; renderNav(); if (typeof hatShow === "function") hatShow(); clearTimeout(state.pageTimer); clearTimeout(state.lvTimer);
-  $("#ap-sheet")?.remove(); const main = $("#main"); main.innerHTML = `<div class="skeleton"></div>`; main.scrollTop = 0;
+  $("#ap-sheet")?.remove(); const ti = (x) => NAVG.slice(0, 5).findIndex((g) => g[1][0][0] === x), a = ti(prev), b = ti(h); main.classList.remove("go-r", "go-l", "go-in"); void main.offsetWidth; if (prev && prev !== h) main.classList.add(a < 0 || b < 0 ? "go-in" : b > a ? "go-r" : "go-l"); clearTimeout(state.goT); state.goT = setTimeout(() => main.classList.remove("go-r", "go-l", "go-in"), 260); const keep = back ? PANO.top[h] || 0 : 0; if (keep) setTimeout(() => { if (state.route === h) main.scrollTop = keep; }); main.innerHTML = `<div class="skeleton"></div>`; main.scrollTop = 0;
   const nav = (state.nav = (state.nav || 0) + 1), run = (f) => { state.inPage = nav; try { return f(); } finally { state.inPage = 0; } };
   try {
     if (h.startsWith("#/co/")) return await run(() => pageCompany(h.split("/")[2]));
@@ -2428,11 +2429,11 @@ async function pageNews() {
   state.newsUnread = 0;
   const r = await api("/live-news?limit=150"); state.news = r.items;
   const bad = r.sources.filter((s) => !s.ok);
-  setMain(`<div class="page-head"><div><h2>Canlı haberler</h2><div class="muted">Halka açık RSS kaynakları, her ${r.poll_sec} sn yoklanır; yeni haber çıkar çıkmaz bu listeye anında düşer (sayfayı yenilemeye gerek yok). Başlıklar doğrulanmamıştır ve karar puanına girmez.</div></div></div>
+  setMain(`<div class="page-head"><div><h2>Canlı haberler</h2><div class="muted">Yeni haber geldiği anda listeye eklenir. Başlıklar kaynağın kendi sözüdür, robotların kararını etkilemez.</div></div></div>
   <div class="form-row"><label>Kaynak<select id="n-src"><option value="">Hepsi</option>${r.configured.map((n) => `<option>${esc(n)}</option>`).join("")}</select></label><label>Ara<input id="n-q" placeholder="ör. bitcoin, Fed, altın" style="width:220px"></label></div>
   <div class="grid g2" style="margin-top:10px;align-items:start"><div class="card" style="padding:6px"><div id="news-list"></div></div>
-  <div class="card"><h3>Kaynak durumu</h3>${r.sources.length ? r.sources.map((s) => `<div class="chk"><span class="${s.ok ? "up" : "down"}">${s.ok ? "●" : "✖"}</span><div>${esc(s.name)}<div class="d">${s.ok ? s.count + " haber · " + s.ms + " ms" : esc(s.error || "erişilemedi")}</div></div></div>`).join("") : `<div class="muted">İlk yoklama sürüyor, birkaç saniye sonra yenileyin.</div>`}
-  ${bad.length === r.sources.length && r.sources.length ? `<div class="banner crit" style="margin-top:10px">Hiçbir kaynağa erişilemedi. İnternet/güvenlik duvarını kontrol edin; haber uydurulmaz.</div>` : ""}</div></div>`);
+  <div class="card"><h3>Haber kaynakları</h3>${r.sources.length ? r.sources.map((s) => `<div class="chk"><span class="${s.ok ? "up" : "down"}">${s.ok ? "●" : "✖"}</span><div>${esc(s.name)}<div class="d">${s.ok ? s.count + " haber" : "Şu an ulaşılamıyor"}</div></div></div>`).join("") : `<div class="muted">Haberler toplanıyor, birkaç saniye sürer.</div>`}
+  ${bad.length === r.sources.length && r.sources.length ? `<div class="banner crit" style="margin-top:10px">Haber kaynaklarına şu an ulaşılamıyor. Kendiliğinden yeniden denenecek.</div>` : ""}</div></div>`);
   const draw = () => { const rows = state.news.filter((n) => (!state.newsSrc || n.source === state.newsSrc) && (!state.newsQ || (n.title + " " + n.summary).toLowerCase().includes(state.newsQ))); const el = $("#news-list"); if (el) el.innerHTML = rows.length ? rows.map((n) => newsRow(n, false)).join("") : `<div class="muted" style="padding:12px">Haber yok.</div>`; };
   state.drawNews = draw; draw();
   $("#n-src").onchange = (e) => { state.newsSrc = e.target.value; draw(); }; $("#n-q").oninput = (e) => { state.newsQ = e.target.value.toLowerCase(); draw(); };

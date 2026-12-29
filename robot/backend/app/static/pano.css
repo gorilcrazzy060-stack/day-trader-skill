@@ -1,0 +1,47 @@
+/* Akıcılık */
+a,button,select,input,summary,[role=button]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.main{overscroll-behavior-y:contain}
+#main.go-r>*{animation:gor .18s ease-out}#main.go-l>*{animation:gol .18s ease-out}#main.go-in>*{animation:goi .16s ease-out}
+@keyframes gor{from{opacity:.35;transform:translateX(14px)}}@keyframes gol{from{opacity:.35;transform:translateX(-14px)}}@keyframes goi{from{opacity:.35}}
+.btn,.ap-tr,.ap-ri,.ap-px a,.ap-team,.ap-row,.nb,.wf-r,.ap-chips button,.ap-set,.bnav a .ic,.m3-off .m3-l{transition:transform .12s ease-out,background-color .15s}
+.btn:active,.ap-tr:active,.ap-px a:active,.ap-team:active,.nb:active,.ap-chips button:active,.m3-off .m3-l:active,.bnav a:active .ic{transform:scale(.97)}
+.ap-row:active,.ap-set:active,.wf-r:active{background-color:var(--panel)}
+.ap-row{content-visibility:auto;contain-intrinsic-size:auto 66px}
+.ap-eq,.hat-r,.ev,.fl,.nb{font-variant-numeric:tabular-nums}
+/* hesap seyri */
+.eq{position:relative;margin:4px 0 14px}.eq svg{display:block;width:100%;height:110px;touch-action:pan-y;cursor:crosshair}
+.eq polyline{fill:none;stroke:var(--green);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.eq polygon{fill:var(--green);opacity:.1}.eq line{stroke:var(--dim);stroke-width:1;stroke-dasharray:3 4;vector-effect:non-scaling-stroke;opacity:.6}
+.eq.down polyline{stroke:var(--red)}.eq.down polygon{fill:var(--red)}
+.eq i{position:absolute;top:0;width:1px;height:110px;background:var(--text);pointer-events:none}
+.eq figcaption{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.eq figcaption b{color:var(--text)}
+/* piyasa nabzı */
+.nbs{display:grid}.nb{display:grid;grid-template-columns:104px minmax(0,1fr);gap:7px 16px;align-items:center;padding:13px 0;border-top:1px solid var(--line);text-decoration:none}.nb:first-child{border:0;padding-top:2px}
+.nb>span:first-child{grid-row:1/3}.nb>span:first-child b{display:block;font-size:16px}
+.nb-bar{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--panel)}.nb-bar i{transition:flex .5s ease-out}.nb-bar .u{background:var(--green)}.nb-bar .d{background:var(--red)}.nb-bar .e{background:#5b5944}
+.nb-t{display:flex;justify-content:space-between;font-size:12.5px}.nb-t b{font-weight:600}.nb-w{grid-row:1/3;grid-column:2}
+.ap-sort{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:12px 0 2px}.ap-sort button{min-height:44px;padding:0;border:0;background:none;color:var(--muted);font:600 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:inset 0 0 0 var(--yellow)}.ap-sort button[aria-pressed=true]{color:var(--text);box-shadow:inset 0 -2px 0 var(--yellow)}
+/* takvim */
+.cal h3,.wf h3{text-transform:none;letter-spacing:0}.cal h3{margin:14px 0 2px;font:600 13px/1.3 inherit;font-family:inherit;color:var(--muted)}.cal h3:first-child{margin-top:0}
+.ev{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;min-height:58px;padding:8px 0;border-top:1px solid var(--line)}.cal h3+.ev{border:0}
+.ev time{font-size:15px;font-weight:700}.ev b{display:block;color:var(--text);font-size:14.5px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}.ev small{display:block;line-height:1.35}.ev em{font-style:normal;color:var(--amber)}
+.ev-v{min-width:50px;text-align:right}.ev-v.p b{color:var(--muted)}.ev .ev-v.p b,.ev.past time,.ev.past .ev-n b{color:var(--muted)}
+.ev.nx{margin:0 -12px;padding:10px 12px;border:0!important;border-radius:10px;background:var(--panel)}.ev.nx time{color:var(--yellow)}.ev.nx+.ev{border:0}
+/* hareket çizgisi */
+.fls{margin-top:14px}.fl{position:relative;display:flex;gap:13px;padding:0 0 14px 2px}.fl i{flex:none;width:9px;height:9px;margin-top:6px;border-radius:50%;background:var(--dim);z-index:1}.fl.ok i{background:var(--green)}.fl.wait i{background:var(--amber)}
+.fl:not(:last-child)::before{content:"";position:absolute;left:6px;top:14px;bottom:-6px;width:1px;background:var(--line)}.fl b{display:block;font-size:14px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+/* masa: iş akışı */
+.wf section{margin:0 0 14px}.wf h3{margin:0 0 2px;font:600 13px/1.4 inherit;font-family:inherit;color:var(--t)}
+.wf-r{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:60px;padding:9px 8px;border:0;border-radius:10px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.wf-i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--panel);color:var(--t);box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--c);z-index:1;transition:box-shadow .25s}.wf-i .ik{width:19px;height:19px}
+.wf-r::before{content:"";position:absolute;left:26.5px;top:50%;height:100%;width:1px;background:var(--line)}.wf section .wf-r:last-child::before{display:none}
+.wf-t b{display:block;font-size:15px;line-height:1.25}.wf-t small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.wf-r em{font-style:normal;font-size:12px;font-weight:600;color:var(--c);white-space:nowrap}.wf-r.now{background:var(--panel)!important}.wf-r.now .wf-i{animation:wfp 1s ease-in-out infinite alternate}@keyframes wfp{to{box-shadow:0 0 0 2px var(--bg),0 0 0 6px color-mix(in srgb,var(--yellow) 55%,transparent)}}
+.hb-row .hb-chips:not(:last-child){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+/* dar ekranda 3D sahnede yalnız çalışan ajanın adı yazar, ötekiler nokta olur; adların hepsi alttaki akışta */
+@media (max-width:860px){
+.m3-lab:not(.on):not(.pick):not(:focus-visible){width:14px;height:14px;padding:0;border:2px solid rgba(16,16,11,.9);border-radius:50%;background:var(--tc)}.m3-lab:not(.on):not(.pick):not(:focus-visible) *{display:none!important}
+.m3-lab:not(.on):not(.pick)::after{content:"";position:absolute;inset:-12px}
+.m3-lab.on span:not(:empty){max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (min-width:861px){.ap-home .ap-nbs{grid-column:1}.ap-home .ap-cals{grid-column:2}}
+@media (max-width:380px){.ev{gap:4px 10px}.ev-v{min-width:42px}}
+@media (prefers-reduced-motion:reduce){#main>*,.wf-r .wf-i{animation:none!important}.btn,.ap-tr,.ap-ri,.nb,.nb-bar i,.wf-i{transition:none}}

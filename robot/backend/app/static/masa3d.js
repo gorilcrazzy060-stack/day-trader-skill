@@ -94,7 +94,7 @@ function m3Side() {
   if (R && fin && R.ticket) { const t = R.ticket; html += `<div class="m3-tick"><div class="m3-tt"><b>AL ${esc(t.symbol)}</b><span>sanal hesap</span></div><dl><dt>Adet</dt><dd>${num(t.qty, t.qty % 1 ? 4 : 0)}</dd><dt>Giriş</dt><dd>${price(t.entry)}</dd><dt>Stop</dt><dd class="down">${price(t.stop)}</dd><dt>Hedef</dt><dd class="up">${price(t.target)}</dd><dt>En çok kayıp</dt><dd>${num(t.max_loss)} ${esc(t.currency)}</dd><dt>Son saat</dt><dd>${esc(R.flat_by)}</dd></dl>${M3.opened ? `<div class="m3-okd">Sanal pozisyon açıldı. <a href="#/trades">Açık işlemlere git</a></div>` : R.can_approve ? `<button type="button" class="btn primary m3-wide" id="m3-ok">Sanal alışı onayla</button>` : `<button type="button" class="btn m3-wide" disabled>Bu bilet onaylanamaz</button>`}</div>`; }
   if (M3.sel && !m3Phone()) html += `<div class="m3-card">${m3Card(M3.sel)}</div>`;
   else {
-    html += `<h2 class="m3-gh">Masadaki ajanlar</h2><div class="m3-tiles">${M3.ros.agents.map((a) => `<button type="button" class="m3-l" data-id="${a.id}" style="--c:${M3_COL[m3Stat(a.id)]};--t:${m3Team(a.team).color}">${ik(M3_IC[a.id])}<b>${esc(a.name)}</b><i></i></button>`).join("")}</div>
+    html += `<h2 class="m3-gh">İş akışı</h2>${flowHtml()}
     <h2 class="m3-gh">Arka ofis</h2><div class="m3-off">${M3.ros.back.map((b) => { const s = m3Stn(b.id), st = m3Stat(b.id); return `<button type="button" class="m3-l" data-id="${b.id}" style="--c:${M3_COL[st]};--t:${b.color}"><span>${ik(M3_IC[b.id])}<em>${b.count}</em></span><b>${esc(b.name)}</b><small>${esc(s ? s.headline : st === "work" ? "Çalışıyor…" : b.role)}</small></button>`; }).join("")}</div>`;
   }
   const rank = { block: 5, warn: 4, work: 3, wait: 2, off: 1, ok: 0, idle: 0 };
@@ -150,7 +150,7 @@ async function m3Run() {
   }
 }
 /* ajan düğmelerinin renkleri; liste baştan çizilmez ki dokunuş ve kaydırma bozulmasın */
-function m3Dot() { document.querySelectorAll("#m3-side .m3-tiles .m3-l, #m3-side .m3-off .m3-l").forEach((b) => { const st = m3Stat(b.dataset.id); b.style.setProperty("--c", M3_COL[st]); b.classList.toggle("now", st === "work"); }); }
+function m3Dot() { flowDot(); document.querySelectorAll("#m3-side .wf-r, #m3-side .m3-off .m3-l").forEach((b) => { const st = m3Stat(b.dataset.id); b.style.setProperty("--c", M3_COL[st]); b.classList.toggle("now", st === "work"); }); }
 /* her saniye: son fiyat planın seviyeleriyle karşılaştırılır; biri aşılırsa tam tur beklemeden başlar */
 function m3Price() {
   const R = M3.run; if (!R || M3.shown.alerts !== "done") return null; const q = DOCK.px[R.market + ":" + R.symbol], live = q && q[0] > 0, px = live ? q[0] : R.bars.at(-1)?.[4]; if (!(px > 0)) return null;

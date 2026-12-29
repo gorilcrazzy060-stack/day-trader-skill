@@ -114,7 +114,7 @@ class Monitor:
             self.t.add_alert("signal", "signal", f"{rep['symbol']} ({rep['name']}): {rep['action_label']} sinyali — güven %{rep['confidence'] * 100:.0f}"
                              + (" [SİMÜLASYON verisi]" if rep["data"].get("is_simulated") else ""), rep["market"], rep["symbol"], dedup=f"sig:{key}:{rep['action']}", ttl=3600)
         if rep.get("manipulation", {}).get("alarm"):
-            self.t.add_alert("warn", "manipulation", f"{rep['symbol']}: manipülasyon alarmı — " + "; ".join(f["text"] for f in rep["manipulation"]["findings"][:2]), rep["market"], rep["symbol"], dedup=f"manip:{key}")
+            self.t.add_alert("warn", "manipulation", f"{rep['symbol']}: olağan dışı hareket. " + "; ".join(f["text"] for f in rep["manipulation"]["findings"][:2]), rep["market"], rep["symbol"], dedup=f"manip:{key}")
         d = rep.get("data", {})
         if rep.get("ok") and d.get("market_open") and not d.get("fresh"):
             self.t.add_alert("warn", "stale", f"{rep['symbol']}: veri eski, sinyal üretimi durduruldu — {d.get('freshness_note')}", rep["market"], rep["symbol"], dedup=f"stale:{key}", ttl=3600)
