@@ -55,7 +55,7 @@ const sph = (r, s = 24) => new T.SphereGeometry(r, s, Math.round(s * 0.7));
 
 export class Sahne {
   constructor(agents, teams, hooks, back = []) {
-    this.hooks = hooks; this.teams = Object.fromEntries(teams.map((t) => [t.id, t])); this.clock = 0; this.last = 0; this.units = []; this.fly = []; this.sel = null; this.active = null; this.cam = null; this.follow = true;
+    this.hooks = hooks; this.teams = Object.fromEntries(teams.map((t) => [t.id, t])); this.clock = 0; this.last = 0; this.units = []; this.sel = null; this.active = null; this.cam = null; this.follow = true;
     const R = (this.r = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }));
     R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false;
     this.el = R.domElement; this.el.className = "m3-gl"; this.el.setAttribute("aria-hidden", "true");
@@ -66,9 +66,10 @@ export class Sahne {
     this.ctl.addEventListener("start", () => { this.cam = null; hooks.onManual?.(); });
     this.mats(); this.room(); this.lights(); this.templates();
     agents.forEach((a, i) => this.units.push(this.unit(a, i))); if (back.length) this.buildBack(back);
-    this.paper = this.makePaper(); this.home(true); this.pointer();
+    this.coffeeBar(); this.safe(); this.home(true); this.pointer();
     this.comp = new T.EffectComposer(R, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
-    this.comp.addPass(new T.RenderPass(this.scene, this.camera)); this.bloom = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.3, 0.45, 1.3); this.comp.addPass(this.bloom); this.comp.addPass(new T.OutputPass());
+    this.comp.addPass(new T.RenderPass(this.scene, this.camera)); this.bloom = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.3, 0.45, 1.3);
+    this.comp.addPass(this.bloom); this.comp.addPass(new T.OutputPass());
     this.q = 2; this.ft = []; this.reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   }
   mats() {
@@ -87,10 +88,13 @@ export class Sahne {
   room() {
     const s = this.scene, m = this.m, add = (g, mat, x, y, z, rx = 0, ry = 0) => { const k = new T.Mesh(g, mat); k.position.set(x, y, z); k.rotation.set(rx, ry, 0); k.receiveShadow = true; s.add(k); return k; };
     const W = 21, D = 16, H = 4.3;
-    add(new T.PlaneGeometry(W, D), new T.MeshPhysicalMaterial({ map: tex(woodFloor(), 5, 3.8), roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.28 }), 0, 0, 0, -Math.PI / 2);
+    add(new T.PlaneGeometry(W, D), new T.MeshPhysicalMaterial({ map: tex(woodFloor(), 5, 3.8), roughness: 0.55, clearcoat: 0.18, clearcoatRoughness: 0.4, envMapIntensity: 0.4 }), 0, 0, 0, -Math.PI / 2);
     const wall = new T.MeshStandardMaterial({ color: "#272620", roughness: 0.92 });
     add(new T.PlaneGeometry(8.6, H), wall, 0, H / 2, -D / 2); for (const sd of [-1, 1]) add(new T.PlaneGeometry(6.2, 1.02), wall, sd * 7.4, H - 0.51, -D / 2);      // ekran duvarı; iki yanı cam, arkası arka ofis
     add(new T.PlaneGeometry(W, D), new T.MeshStandardMaterial({ color: "#1a1915", roughness: 1 }), 0, H, 0, Math.PI / 2);
+    // ön duvar: yalnız içeriden görünür; ahşap çıtalar ve ışık şeridi
+    add(new T.PlaneGeometry(W, H), wall, 0, H / 2, D / 2, 0, Math.PI); { const sl = new T.PlaneGeometry(0.09, 2.9), sm = new T.MeshStandardMaterial({ color: "#5b4028", roughness: 0.7 }), im = new T.InstancedMesh(sl, sm, 92), q = new T.Matrix4(); for (let i = 0; i < 92; i++) { q.makeRotationY(Math.PI); q.setPosition(-6.8 + i * 0.15, 1.95, D / 2 - 0.03); im.setMatrixAt(i, q); } im.frustumCulled = false; s.add(im); }
+    add(new T.PlaneGeometry(W, 0.03), new T.MeshStandardMaterial({ color: "#000", emissive: "#e8953a", emissiveIntensity: 1.5 }), 0, 3.6, D / 2 - 0.04, 0, Math.PI);
     // duvar ekranı
     this.wallCv = document.createElement("canvas"); this.wallCv.width = 1792; this.wallCv.height = 704; this.wallTx = tex(this.wallCv);
     add(box(7.86, 3.14, 0.1, 0.03), m.plastic, 0, 2.18, -D / 2 + 0.08); this.wallMesh = add(new T.PlaneGeometry(7.66, 3.01), new T.MeshBasicMaterial({ map: this.wallTx, toneMapped: false }), 0, 2.18, -D / 2 + 0.135);
@@ -153,10 +157,18 @@ export class Sahne {
     b.add(m.accent, box(0.2, 0.024, 0.006, 0.003), M4(0, 0.33, 0.151, 0.02));
     for (const x of [-1, 1]) {
       b.add(m.shell, sph(0.084), M4(x * 0.2, 0.452, 0, 0, 0, 0, 1, 0.98, 1.02));
+    }
+    this.gBodyUp = b.geos();
+    for (const x of [-1, 1]) {
       b.add(m.shell, cap(0.08, 0.27), M4(x * 0.112, 0, -0.2, Math.PI / 2 - 0.03)).add(m.shell, sph(0.078), M4(x * 0.12, 0, -0.42)).add(m.shell, cap(0.063, 0.25), M4(x * 0.122, -0.2, -0.43, 0.02)).add(m.shell, new T.TorusGeometry(0.052, 0.014, 10, 26), M4(x * 0.122, -0.37, -0.43, Math.PI / 2));
       b.add(m.dark, box(0.094, 0.066, 0.2, 0.03), M4(x * 0.124, -0.432, -0.475)).add(m.sole, box(0.102, 0.028, 0.232, 0.013), M4(x * 0.124, -0.474, -0.482)).add(m.accent, box(0.097, 0.011, 0.07, 0.004), M4(x * 0.124, -0.416, -0.487));
     }
     this.gBody = b.geos();
+    // yürüyen bacak: uyluk, baldır, ayakkabı (eklem noktası 0,0,0; uzunluk +z)
+    this.TH = 0.43; this.SH = 0.41;
+    this.gThigh = new Kit().add(m.shell, cap(0.083, this.TH - 0.1), M4(0, 0, this.TH / 2, Math.PI / 2)).add(m.shell, sph(0.076), M4(0, 0, this.TH)).geos();
+    this.gShin = new Kit().add(m.shell, new T.CylinderGeometry(0.07, 0.054, this.SH - 0.03, 24), M4(0, 0, this.SH / 2 - 0.02, -Math.PI / 2)).add(m.shell, new T.TorusGeometry(0.05, 0.014, 10, 26), M4(0, 0, this.SH - 0.05)).geos();
+    this.gShoe = new Kit().add(m.dark, box(0.094, 0.066, 0.2, 0.03), M4(0, -0.03, -0.045)).add(m.sole, box(0.102, 0.028, 0.232, 0.013), M4(0, -0.068, -0.052)).add(m.accent, box(0.097, 0.011, 0.07, 0.004), M4(0, -0.012, -0.057)).geos();
     // baş: kafatası + tepe, kabarık tüy, yüz plakası, kaş kemeri, ağız-burun, kulaklar
     const h = new Kit(); h.add(m.fur, sph(0.114, 36), M4(0, 0.132, 0.014, 0, 0, 0, 0.94, 1.02, 1.04)).add(m.fur, sph(0.074, 24), M4(0, 0.212, 0.03, 0.2, 0, 0, 0.86, 0.62, 1.15)).add(m.fur, sph(0.082, 24), M4(0, 0.045, 0, 0, 0, 0, 1.12, 0.8, 0.95));
     const tuft = new T.ConeGeometry(0.0095, 0.03, 4, 1, true), up = V3(0, 1, 0), q = new T.Quaternion(), one = V3(1, 1, 1);
@@ -190,7 +202,8 @@ export class Sahne {
     // goril: hepsi siyah kapüşonlu; ekip rengi ip, bant, kulaklık ve ayakkabıda
     const shell = this.m.shell.clone(); shell.color.set(["#121214", "#1b1a18", "#0f1113", "#1f1d1a"][i % 4]); const furM = this.m.fur.clone(); furM.color.set(["#241c17", "#1b1817", "#33251b", "#2a2725"][(i * 5 + 1) % 4]); const skinM = this.m.skin.clone(); skinM.color.set(["#7a4937", "#5f3a2d", "#8a5641", "#4f342b"][(i * 3) % 4]);
     const acc = this.m.accent.clone(); acc.color.set(team.color); acc.emissive.set(team.color); acc.emissiveIntensity = 0.25; const sw = { shell, accent: acc, fur: furM, skin: skinM };
-    const R = (U.r = new T.Group()); R.position.set(0, 0.52, 0.63); g.add(R); U.torso = inst(this.gBody, new T.Group(), sw); R.add(U.torso);
+    const R = (U.r = new T.Group()); R.position.set(0, 0.52, 0.63); g.add(R); R.userData.u = U; U.sit = inst(this.gBody, new T.Group(), sw); U.up = inst(this.gBodyUp, new T.Group(), sw); U.up.visible = false; U.torso = new T.Group(); U.torso.add(U.sit, U.up); R.add(U.torso);
+    U.legs = [-1, 1].map((sd) => { const L = { sd, th: inst(this.gThigh, new T.Group(), sw), sh: inst(this.gShin, new T.Group(), sw), ft: inst(this.gShoe, new T.Group(), sw) }; for (const o of [L.th, L.sh, L.ft]) { o.visible = false; R.add(o); } return L; });
     U.head = inst(this.gHead, new T.Group(), sw); U.head.position.set(0, 0.61, -0.005); if (i % 4 === 2) inst(this.gHood, U.head, sw); else { inst(this.gEars, U.head, sw); if (i % 2 === 0) inst(this.gHeadset, U.head, sw); } R.add(U.head);
     U.eyeM = this.eyeM || (this.eyeM = new T.MeshStandardMaterial({ color: "#c97a16", emissive: "#a85c08", emissiveIntensity: 0.55, roughness: 0.15 })); U.eyes = [-0.036, 0.036].map((x) => { const e = new T.Mesh(sph(0.0115, 16), U.eyeM), p = new T.Mesh(sph(0.0055, 12), this.m.visor); e.position.set(x, 0.1285, -0.1085); p.position.set(x > 0 ? -0.001 : 0.001, 0, -0.0085); e.add(p); U.head.add(e); return e; });
     U.arms = [-1, 1].map((sd) => { const A = { sd, up: inst(this.gUp, new T.Group(), sw), fo: inst(this.gFore, new T.Group(), sw), ha: inst(this.gHand, new T.Group(), sw), t: V3(0, 0, 0) }; if (sd > 0) A.ha.scale.x = -1; R.add(A.up, A.fo, A.ha); return A; });
@@ -237,11 +250,11 @@ export class Sahne {
     x.fillStyle = "#12110c"; x.fillRect(0, 0, 768, 256); x.fillStyle = u.a.color; x.fillRect(0, 0, 14, 256); x.fillStyle = "#f4f2eb"; x.font = "900 84px 'Big Shoulders',system-ui,sans-serif"; x.fillText(u.a.name, 44, 96, 540); x.textAlign = "right"; x.fillStyle = u.a.color; x.fillText(String(u.a.count), 740, 96); x.textAlign = "left"; x.fillStyle = st === "idle" ? "#bdb8ab" : c; x.font = "600 36px system-ui,sans-serif"; const ws = (txt || u.a.role).split(" "); let l = "", y = 160, n = 0; for (const w of ws) { if (x.measureText(l + w).width > 690) { x.fillText(l, 44, y); y += 46; l = ""; if (++n > 1) break; } l += w + " "; } if (n < 2) x.fillText(l, 44, y); u.gtx.needsUpdate = true;
     const z = u.scr.getContext("2d"), s0 = id.length * 7 + (txt || "").length; z.fillStyle = "#0e1210"; z.fillRect(0, 0, 320, 200); z.strokeStyle = "#26302c"; for (let g = 1; g < 5; g++) { z.beginPath(); z.moveTo(0, g * 40); z.lineTo(320, g * 40); z.stroke(); } z.fillStyle = u.a.color; z.font = "700 20px system-ui,sans-serif"; z.fillText(u.a.name, 12, 28); z.lineWidth = 4; [u.a.color, "#5f6d67"].forEach((q, j) => { z.strokeStyle = q; z.beginPath(); for (let k = 0; k <= 320; k += 8) z.lineTo(k, 115 + j * 30 + Math.sin(k * 0.03 + s0 + j) * 24 + Math.sin(k * 0.11 + s0 * 2) * 9); z.stroke(); }); u.stx.needsUpdate = true;
   }
-  makePaper() { const g = new T.Group(), p = new T.Mesh(new T.BoxGeometry(0.21, 0.004, 0.297), new T.MeshStandardMaterial({ color: "#fff", emissive: "#8fd0ff", emissiveIntensity: 0.7 })); g.add(p); g.visible = false; this.scene.add(g); return g; }
   by(id) { return this.units.find((u) => u.a.id === id); }
 
   /* ---------- düzen: gruplar -> adalar. Aynı gruptaki masalar yan yana / sırt sırta birleşir ---------- */
   layout(groups, instant) {
+    this.units.forEach((u) => this.seat(u));
     const isl = groups.map((ids) => {
       const n = ids.length, two = n > 2, cols = two ? Math.ceil(n / 2) : n, pos = ids.map((id, k) => { const back = two && k >= cols, c = back ? k - cols : k, cn = back ? n - cols : cols; return { id, x: (c - (cn - 1) / 2) * DESK_W, z: two ? (back ? -DESK_D / 2 : DESK_D / 2) : 0, r: back ? Math.PI : 0 }; });
       return { pos, w: cols * DESK_W, d: two ? 4.05 : 2.5, single: n === 1 };
@@ -255,7 +268,7 @@ export class Sahne {
   }
 
   /* ---------- kamera ---------- */
-  goto(p, t, d = 1.3) { this.cam = { p0: this.camera.position.clone(), t0: this.ctl.target.clone(), p, t, k: 0, d: this.reduced ? 0.01 : d }; }
+  goto(p, t, d = 1.3) { this.trk = null;  this.cam = { p0: this.camera.position.clone(), t0: this.ctl.target.clone(), p, t, k: 0, d: this.reduced ? 0.01 : d }; }
   home(now) {      // bütün masalar kadraja sığana kadar geri çekil
     this.sel = this.eye = null; const pts = []; let x0 = 99, x1 = -99, z0 = 99, z1 = -99; this.units.forEach((u) => { const c = u.to || { x: 0, z: 0 }; x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); for (const a of [-0.95, 0.95]) for (const b of [-0.95, 0.95]) pts.push(V3(c.x + a, 0, c.z + b), V3(c.x + a, 1.75, c.z + b)); });
     const cam = this.camera.clone(), dir = V3(0.36, 0.5, 0.92).normalize(), t = V3((x0 + x1) / 2, 0.85, (z0 + z1) / 2 - 0.5), v = V3(0, 0, 0); let k = 5;
@@ -265,7 +278,7 @@ export class Sahne {
   backView() { this.eye = null; this.sel = "b"; this.goto(V3(-10.1, 2.6, -8.3), V3(-0.5, 0.95, -11.9)); }
   focus(id, close) {      // omuz üstünden ekrana ya da ajana 3/4 açı
     const b = this.backBy(id); if (b) { const sd = b.to.x < 0 ? 1 : -1, nar = (this.camera.aspect || 1.7) < 1.3 ? 0.25 : 0; this.sel = id; this.eye = null; return this.goto(V3(b.to.x + sd * 1.35, 2.3, -7.75 + nar), V3(b.to.x, 1.62, -11.4)); }
-    const u = this.by(id); if (!u) return; this.sel = id; const f = u.to || { x: 0, z: 0, r: 0 }, w = (x, y, z) => V3(x, y, z).applyMatrix4(M4(f.x, 0, f.z, 0, f.r)); const nar = (this.camera.aspect || 1.7) < 1 ? 1.45 : 1;
+    const u = this.by(id); if (!u) return; this.sel = id; this.lens(u); if (u.w && !close) { this.goto(V3(u.r.position.x - Math.sin(u.r.rotation.y) * 2.3 + 0.5, 1.75, u.r.position.z - Math.cos(u.r.rotation.y) * 2.3), u.r.position.clone().setY(1.2), 0.8); this.trk = u; this.eye = null; return; } const f = u.to || { x: 0, z: 0, r: 0 }, w = (x, y, z) => V3(x, y, z).applyMatrix4(M4(f.x, 0, f.z, 0, f.r)); const nar = (this.camera.aspect || 1.7) < 1 ? 1.45 : 1;
     this.eye = close ? id : null; close ? this.goto(w(-0.17, 1.16, (this.camera.aspect || 1.7) < 1 ? 1.15 : 0.62), w(-0.17, 1.04, -0.2)) : this.goto(w(-1.35 * nar, 1.78, 1.55 * nar), w(0.02, 0.98, 0.15));
   }
   wallView() { this.eye = null; this.goto(V3(0, 2.3, (this.camera.aspect || 1.7) < 1 ? 5 : -1.2), V3(0, 2.15, -7.9)); }
@@ -273,19 +286,20 @@ export class Sahne {
   setStatus(id, st) { const u = this.by(id); if (!u) return; u.status = st; u.led.emissive.set(STATUS[st] || STATUS.idle); u.led.emissiveIntensity = st === "idle" ? 0.9 : 2.2; u.lab.dataset.st = st; }
   setActive(id) { this.active = id; const u = this.by(id); this.units.forEach((x) => x.lab.classList.toggle("on", x === u)); if (u) { this.spot.intensity = 26; this.spot.position.set(u.to.x, 4.1, u.to.z + 0.4); this.spot.target.position.set(u.to.x, 0.7, u.to.z); u.look.set(0, 0, 0); } else this.spot.intensity = 0; }
   label(id, txt) { const u = this.by(id); if (u) u.lab.lastChild.textContent = txt || ""; }
-  pass(a, b) { const A = this.by(a) || this.backBy(a), B = this.by(b); if (!A || !B || this.reduced) return; const w = (u) => V3(u.to.x, 0.95, u.to.z); this.fly = { a: w(A), b: w(B), t: 0 }; this.paper.visible = true; }
+  /* iş teslimi: ajan kalkar, evrakı sıradaki masaya elden götürür */
+  pass(a, b) { const A = this.by(a), B = this.by(b); if (A && B) this.walk(A, { u: B, carry: "paper" }); }
   screens(id) { const u = this.by(id); if (u) { u.tx.needsUpdate = true; u.tx2.needsUpdate = true; } }
 
   pointer() {
     const ray = new T.Raycaster(), p = new T.Vector2(); let dn = null;
-    const hit = (e) => { const r = this.el.getBoundingClientRect(); p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(p, this.camera); const h = ray.intersectObjects([...this.units.map((u) => u.g), this.wallMesh, ...(this.team || []).map((u) => u.hit)], true)[0]; if (!h) return null; if (h.object === this.wallMesh) return "#wall"; let o = h.object; while (o && !o.userData.u) o = o.parent; return o ? o.userData.u.a.id : null; };
+    const hit = (e) => { const r = this.el.getBoundingClientRect(); p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(p, this.camera); const h = ray.intersectObjects([...this.units.map((u) => u.g), ...this.units.filter((u) => u.w).map((u) => u.r), this.wallMesh, ...(this.team || []).map((u) => u.hit)], true)[0]; if (!h) return null; if (h.object === this.wallMesh) return "#wall"; let o = h.object; while (o && !o.userData.u) o = o.parent; return o ? o.userData.u.a.id : null; };
     this.el.addEventListener("pointerdown", (e) => { dn = [e.clientX, e.clientY, e.timeStamp]; });
     this.el.addEventListener("pointerup", (e) => { if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 6 || e.timeStamp - dn[2] > 500) return; const h = hit(e); if (h === "#wall") this.wallView(); else if (h) this.hooks.onPick?.(h); });
     let last = 0; this.el.addEventListener("pointermove", (e) => { if (e.buttons || e.timeStamp - last < 90) return; last = e.timeStamp; this.el.style.cursor = hit(e) ? "pointer" : "grab"; });
   }
 
   mount(host, labels) { this.host = host; this.labHost = labels; host.prepend(this.el); this.units.forEach((u) => labels.append(u.lab)); this.team?.forEach((u) => labels.append(u.lab)); this.size(); if (!this.ro) this.ro = new ResizeObserver(() => this.size()); this.ro.disconnect(); this.ro.observe(host); this.r.shadowMap.needsUpdate = true; this.shadowT = 1; this.last = 0; cancelAnimationFrame(this.raf); const f = (t) => { if (!this.el.isConnected || this.host !== host) return; this.raf = requestAnimationFrame(f); if (!document.hidden) this.frame(t); }; this.raf = requestAnimationFrame(f); }
-  size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.w = w; this.h = h; const dpr = Math.min(devicePixelRatio || 1, [0.8, 1.15, 1.75][this.q]); this.r.setPixelRatio(dpr); this.r.setSize(w, h); this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); const pa = this.camera.aspect; this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 52 : 42; this.camera.updateProjectionMatrix(); if (!this.sel && this.units.length && Math.abs(pa - w / h) > 0.05) this.home(true); }
+  size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.w = w; this.h = h; const dpr = Math.min(devicePixelRatio || 1, [0.9, 1.35, 2][this.q]); this.r.setPixelRatio(dpr); this.r.setSize(w, h); this.comp.setPixelRatio(dpr); this.comp.setSize(w, h); const pa = this.camera.aspect; this.camera.aspect = w / h; this.camera.fov = w / h < 1 ? 52 : 42; this.camera.updateProjectionMatrix(); if (!this.sel && this.units.length && Math.abs(pa - w / h) > 0.05) this.home(true); }
   setQuality(q) { this.q = q; this.qLock = true; this.bloom.enabled = q > 0; this.size(); }
 
   arm(A, tx, ty, tz) {      // iki kemikli ters kinematik; hedef R uzayında
@@ -293,7 +307,130 @@ export class Sahne {
     const a = (this.LU * this.LU - this.LF * this.LF + L * L) / (2 * L), hh = Math.sqrt(Math.max(0, this.LU * this.LU - a * a)), pole = V3(A.sd * 0.55, -1, 0.25); pole.addScaledVector(d, -pole.dot(d)).normalize(); const E = S.clone().addScaledVector(d, a).addScaledVector(pole, hh);
     const aim = (o, f, t) => { o.position.copy(f); o.quaternion.setFromUnitVectors(V3(0, 0, 1), t.clone().sub(f).normalize()); }; aim(A.up, S, E); aim(A.fo, E, H); A.ha.position.copy(H); A.ha.rotation.set(0.12, Math.PI + A.sd * 0.12, 0);
   }
+  /* kabartma hesabı kenar piksellerinde bozuk sayı üretebiliyor; tek böyle piksel parlama efektiyle bütün ekranı beyazlatır */
+  safe() {
+    const seen = new Set(); this.scene.traverse((o) => [].concat(o.material || []).forEach((m) => { if (seen.has(m) || !/Standard|Physical/.test(m.type)) return; seen.add(m); m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ float nn = dot(normal, normal); if (!(nn > 0.5 && nn < 2.0)) normal = nonPerturbedNormal; }")
+        .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n{ float mx = gl_FragColor.r + gl_FragColor.g + gl_FragColor.b; if (!(mx >= 0.0)) gl_FragColor.rgb = vec3(0.0); else if (mx > 24.0) gl_FragColor.rgb *= 24.0 / mx; }"); }; m.customProgramCacheKey = () => "safe"; m.needsUpdate = true; }));
+  }
+  /* ---------- yürüyen ajanlar ---------- */
+  coffeeBar() {
+    const s = this.scene, m = this.m, k = new Kit(), X = 9.75, Z = 2.6;
+    k.add(m.wood, box(0.62, 0.04, 2.1, 0.012), M4(X, 0.93, Z)).add(m.metal, box(0.56, 0.9, 2, 0.01), M4(X, 0.46, Z));
+    k.add(m.plastic, box(0.36, 0.4, 0.3, 0.03), M4(X + 0.05, 1.15, Z - 0.45)).add(m.chrome, box(0.3, 0.05, 0.24, 0.01), M4(X - 0.06, 0.97, Z - 0.45)).add(m.chrome, cyl(0.016, 0.016, 0.07), M4(X - 0.12, 1.2, Z - 0.45));
+    this.gMug = [[0, 0], [0.036, 0], [0.04, 0.095], [0.036, 0.095], [0.033, 0.01], [0, 0.01]].map((p) => new T.Vector2(...p)); const mug = () => new T.LatheGeometry(this.gMug, 24);
+    for (let i = 0; i < 6; i++) k.add(m.mug, mug(), M4(X - 0.12 + (i % 2) * 0.13, 0.95, Z + 0.15 + (i >> 1) * 0.14));
+    k.geos().forEach(([mat, g]) => { const q = new T.Mesh(g, mat); q.castShadow = q.receiveShadow = true; s.add(q); });
+    this.props = { paper: () => new T.Mesh(new T.BoxGeometry(0.21, 0.004, 0.297), this.m.sheet || (this.m.sheet = new T.MeshStandardMaterial({ color: "#efece4", roughness: 0.85 }))), mug: () => new T.Mesh(mug(), m.mug) };
+  }
+  local(u, x, z) { const c = Math.cos(u.to.r), s = Math.sin(u.to.r); return { x: u.to.x + x * c + z * s, z: u.to.z - x * s + z * c }; }
+  /* yer haritası: masalar ve sandalyeler dolu, gerisi serbest (0,25 m kareler) */
+  grid(skip) {
+    const G = { c: 0.25, w: 84, h: 64, b: new Uint8Array(84 * 64) }, R = 0.25;
+    for (let j = 0; j < G.h; j++) for (let i = 0; i < G.w; i++) {
+      const x = -10.5 + (i + 0.5) * G.c, z = -8 + (j + 0.5) * G.c; let bad = Math.abs(x) > 10 || Math.abs(z) > 7.5 || (x > 9.2 && z > 1.3 && z < 3.9) || (Math.abs(x) > 9.2 && z > 5.9) || (z < -6.8 && Math.abs(Math.abs(x) - 4.25) < 0.55);
+      for (const u of this.units) { if (bad) break; const dx = x - u.to.x, dz = z - u.to.z, c = Math.cos(u.to.r), s = Math.sin(u.to.r), lx = dx * c - dz * s, lz = dx * s + dz * c; bad = (Math.abs(lx) < DESK_W / 2 + R && Math.abs(lz) < DESK_D / 2 + R) || (u !== skip && Math.abs(lx) < 0.3 + R && lz > 0.3 && lz < 0.98 + R); }
+      G.b[j * G.w + i] = bad ? 1 : 0;
+    }
+    return G;
+  }
+  route(G, a, b) {
+    const { w, h, c } = G, ix = (p) => [Math.max(0, Math.min(w - 1, Math.floor((p.x + 10.5) / c))), Math.max(0, Math.min(h - 1, Math.floor((p.z + 8) / c)))];
+    const free = (p) => { const [i, j] = ix(p); let best = -1, bd = 1e9; for (let y = Math.max(0, j - 7); y <= Math.min(h - 1, j + 7); y++) for (let x = Math.max(0, i - 7); x <= Math.min(w - 1, i + 7); x++) if (!G.b[y * w + x]) { const d = (x - i) ** 2 + (y - j) ** 2; if (d < bd) { bd = d; best = y * w + x; } } return best; };
+    const S = free(a), E = free(b); if (S < 0 || E < 0) return null; const g = new Float32Array(w * h).fill(1e9), from = new Int32Array(w * h).fill(-1), done = new Uint8Array(w * h), open = [S], ex = E % w, ey = (E / w) | 0, H = (n) => Math.hypot((n % w) - ex, ((n / w) | 0) - ey); g[S] = 0;
+    while (open.length) {
+      let k = 0; for (let q = 1; q < open.length; q++) if (g[open[q]] + H(open[q]) < g[open[k]] + H(open[k])) k = q; const n = open.splice(k, 1)[0]; if (n === E) break; if (done[n]) continue; done[n] = 1; const x = n % w, y = (n / w) | 0;
+      for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy, m = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y >= h || G.b[m] || done[m] || (dx && dy && (G.b[y * w + X] || G.b[Y * w + x]))) continue; const d = g[n] + (dx && dy ? 1.414 : 1); if (d < g[m]) { g[m] = d; from[m] = n; open.push(m); } }
+    }
+    if (g[E] > 1e8) return null; const cell = [], P = (n) => ({ x: -10.5 + ((n % w) + 0.5) * c, z: -8 + (((n / w) | 0) + 0.5) * c }); for (let n = E; n >= 0; n = from[n]) cell.unshift(P(n));
+    const see = (p, q) => { const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.ceil(L / 0.1); for (let i = 1; i < n; i++) { const [X, Y] = ix({ x: p.x + ((q.x - p.x) * i) / n, z: p.z + ((q.z - p.z) * i) / n }); if (G.b[Y * w + X]) return false; } return true; };
+    const out = [a, cell[0]]; let i = 0; while (i < cell.length - 1) { let j = cell.length - 1; while (j > i + 1 && !see(cell[i], cell[j])) j--; out.push(cell[j]); i = j; } out.push(b); return out;
+  }
+  /* hedef: { u: ajan } | { spot: "kahve" | "duvar" } */
+  walk(u, to) {
+    if (this.reduced || !u?.to || u.w || u.from || this.sel === u.a.id || (to.u && (to.u === u || to.u.w)) || this.units.filter((x) => x.w).length >= (this.q > 1 ? 4 : 2)) return false;
+    const sd = to.u && this.local(u, 1, 0) && (to.u.to.x - u.to.x) * Math.cos(u.to.r) - (to.u.to.z - u.to.z) * Math.sin(u.to.r) < 0 ? -1 : 1, G = this.grid(u), exit = this.local(u, sd * 0.56, 0.98); let end, face;
+    if (to.u) { const opt = [-0.66, 0.66].map((x) => this.local(to.u, x, 0.92)).sort((a, b) => Math.hypot(a.x - exit.x, a.z - exit.z) - Math.hypot(b.x - exit.x, b.z - exit.z)); end = opt[0]; face = this.local(to.u, 0, 0.45); }
+    else if (to.spot === "kahve") { end = { x: 9, z: 2.15 }; face = { x: 10, z: 2.15 }; } else { end = { x: (rnd() - 0.5) * 5, z: -5.9 }; face = { x: end.x * 0.7, z: -8 }; }
+    const path = this.route(G, exit, end); if (!path) return false;
+    const w = (u.w = { to, sd, st: "kalk", t: 0, path: [this.local(u, 0, 0.74), ...path], i: 0, ph: 0, v: 0, face, yaw: u.to.r, arm: [V3(0, 0, 0), V3(0, 0, 0)], prop: null });
+    u.lp = null; this.scene.attach(u.r); u.sit.visible = false; u.up.visible = true; u.legs.forEach((L) => (L.th.visible = L.sh.visible = L.ft.visible = true)); u.arms.forEach((A, k) => w.arm[k].copy(A.t)); if (to.carry) this.give(u, to.carry); this.hooks.onWalk?.(u.a, to); return true;
+  }
+  give(u, k) { const w = u.w; if (w.prop) u.r.remove(w.prop); w.prop = k ? this.props[k]() : null; w.kind = k; if (w.prop) { w.prop.castShadow = true; u.r.add(w.prop); } }
+  seat(u) { if (!u.w) return; this.give(u, null); u.w = null; u.g.add(u.r); u.r.position.set(0, 0.52, 0.63); u.r.rotation.set(0, 0, 0); u.torso.rotation.set(0, 0, 0); u.torso.position.set(0, 0, 0); u.chair.position.z = 0.66; u.chair.rotation.y = 0; u.sit.visible = true; u.up.visible = false; u.legs.forEach((L) => (L.th.visible = L.sh.visible = L.ft.visible = false)); this.shadowT = 0.3; }
+  leg(L, y, z, toe) {      // iki kemikli bacak: diz hep öne kırılır; y,z ayak bileği (R uzayında)
+    const S = V3(L.sd * 0.1, -0.02, 0), H = V3(L.sd * 0.092, y, z), d = H.clone().sub(S), D = Math.min(d.length(), this.TH + this.SH - 0.003); d.normalize(); H.copy(S).addScaledVector(d, D);
+    const a = (this.TH * this.TH - this.SH * this.SH + D * D) / (2 * D), hh = Math.sqrt(Math.max(0, this.TH * this.TH - a * a)), pole = V3(L.sd * 0.1, 0, -1); pole.addScaledVector(d, -pole.dot(d)).normalize(); const K = S.clone().addScaledVector(d, a).addScaledVector(pole, hh), aim = (o, f, t) => { o.position.copy(f); o.quaternion.setFromUnitVectors(V3(0, 0, 1), t.clone().sub(f).normalize()); };
+    aim(L.th, S, K); aim(L.sh, K, H); L.ft.position.copy(H); L.ft.rotation.set(toe, 0, 0);
+  }
+  /* duruş: k 0 = otururken, 1 = ayakta; adım boyu yola kilitli olduğu için ayak kaymaz */
+  pose(u, k, dt, t) {
+    const w = u.w, R = u.r, go = Math.min(1, w.v / 0.9), AN = 0.085, C = 1.06, ST = 0.62, HIP = 0.52 + (0.925 - 0.03 * go - 0.52) * k; let bob = 0;
+    if (k >= 1) bob = -Math.cos(w.ph * Math.PI * 4) * 0.02 * go; const y0 = (R.position.y = HIP + bob);
+    u.legs.forEach((L) => { const p = (w.ph + (L.sd > 0 ? 0.5 : 0)) % 1; let z = 0, y = 0, toe = 0; if (p < ST) { z = -C * ST * (0.5 - p / ST); toe = p < 0.1 ? 0.28 * (1 - p / 0.1) : p > 0.48 ? -0.55 * ((p - 0.48) / 0.14) : 0; if (p > 0.48) y = 0.05 * ((p - 0.48) / 0.14); } else { const q = (p - ST) / (1 - ST), e = q * q * (3 - 2 * q); z = C * ST * (0.5 - e); y = 0.05 * (1 - q) + Math.sin(q * Math.PI) * 0.085; toe = -0.55 * (1 - q) * (1 - q) + 0.28 * q; }
+      const g = go * (k < 1 ? 0 : 1); this.leg(L, AN - y0 + y * g, z * g + (1 - k) * -0.43, toe * g); });
+    const sw = Math.sin(w.ph * Math.PI * 2) * go, lean = (1 - k) * k * 1.7; u.torso.rotation.set(-0.045 - 0.05 * go - lean * 0.6, sw * 0.09, Math.sin(w.ph * Math.PI * 2 + 0.6) * 0.022 * go); const hz = Math.sin(u.torso.rotation.x) * 0.6;
+    if (t > u.next) { u.next = t + 1.2 + Math.random() * 2.6; u.goal = V3((Math.random() - 0.6) * 0.16, w.st === "konus" ? (Math.random() - 0.5) * 0.3 : (Math.random() - 0.5) * 0.9, 0); }
+    if (u.goal) u.look.lerp(u.goal, 1 - Math.exp(-dt * 4)); const nod = w.st === "konus" ? Math.max(0, Math.sin(t * 5.2 + u.ph)) * 0.07 * (Math.sin(t * 0.9) > 0 ? 1 : 0) : 0; u.head.position.set(0, 0.61 + bob * 0.3, hz - 0.005); u.head.rotation.set(u.look.x - nod - lean * 0.3, u.look.y - sw * 0.06, 0);
+    const bl = (t + u.ph) % 4.3 < 0.11 ? 0.12 : 1; u.eyes.forEach((e) => (e.scale.y = bl));
+    u.arms.forEach((A, n) => { const s = A.sd, q = w.arm[n], mug = w.kind === "mug", pap = w.kind === "paper"; let x = s * 0.25, y = -0.05 + Math.abs(sw) * 0.05, z = -0.02 + s * sw * 0.23;
+      if (pap && k > 0.5) { x = s * 0.1; y = 0.22; z = -0.32; if (w.st === "konus") z = -0.4; } else if (mug && s > 0) { const sip = w.st === "konus" ? Math.max(0, Math.sin(w.t * 1.7 - 0.6)) : 0; x = 0.17 - sip * 0.12; y = 0.2 + sip * 0.3; z = -0.29 + sip * 0.07; } else if (w.st === "konus" && !w.kind) { x = s * 0.2; y = 0.16 + Math.sin(t * 2.3 + s) * 0.05; z = -0.22 - Math.max(0, Math.sin(t * 1.7 + s * 2)) * 0.08; }
+      if (k < 1) { x += (s * 0.16 - x) * (1 - k); y += (0.22 - y) * (1 - k); z += (-0.3 - z) * (1 - k); } q.lerp(V3(x, y, z), 1 - Math.exp(-dt * 11)); this.arm(A, q.x, q.y, q.z + hz * 0.7); A.t.copy(q); if (w.prop) { if (pap && s > 0) { w.prop.position.set(0, q.y + 0.035, q.z - 0.05); w.prop.rotation.set(0.5, 0, 0); } else if (mug && s > 0) w.prop.position.set(q.x - 0.03, q.y - 0.01, q.z - 0.09); } });
+  }
+  walkers(t, dt) {
+    const on = this.units.filter((u) => u.w), turn = (w, y, sp) => { const d = ((y - w.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; w.yaw += d * (1 - Math.exp(-dt * sp)); return Math.abs(d); };
+    for (const u of on) {
+      const w = u.w, R = u.r; w.t += dt;
+      if (w.st === "kalk" || w.st === "otur") {      // sandalyeyi iter, kalkar; dönüşte tersi
+        const k0 = Math.min(1, w.t / (w.st === "kalk" ? 0.95 : 1.05)), k = w.st === "kalk" ? ease(k0) : 1 - ease(k0), p = this.local(u, 0, 0.63 + 0.11 * k); R.position.x = p.x; R.position.z = p.z; w.yaw = u.to.r; w.v = 0; u.chair.position.z = 0.66 + 0.36 * k; R.rotation.y = w.yaw; this.pose(u, k, dt, t);
+        if (k0 >= 1) { if (w.st === "otur") { this.seat(u); continue; } w.st = "git"; w.t = 0; }
+        continue;
+      }
+      if (w.st === "yerles") { w.v = Math.max(0, w.v - dt * 3); if (turn(w, u.to.r, 7) < 0.1) { w.st = "otur"; w.t = 0; } R.rotation.y = w.yaw; this.pose(u, 1, dt, t); continue; }
+      if (w.st === "konus") {
+        w.v = Math.max(0, w.v - dt * 3); if (turn(w, Math.atan2(-(w.face.x - R.position.x), -(w.face.z - R.position.z)), 6) < 0.1 && w.to.u && !w.to.u.w) { const a = Math.atan2(-(R.position.x - w.to.u.to.x), -(R.position.z - w.to.u.to.z)) - w.to.u.to.r, y = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; w.to.u.goal = V3(0.1, Math.max(-1, Math.min(1, y)), 0); w.to.u.next = t + 0.5; }
+        if (w.kind === "paper" && w.t > 1.3) this.give(u, null); if (w.to.spot === "kahve" && !w.kind && w.t > 1.2) this.give(u, "mug");
+        if (w.t > (w.to.spot === "kahve" ? 5.4 : w.to.u ? 3.4 : 4.6)) { const back = this.route(this.grid(u), { x: R.position.x, z: R.position.z }, this.local(u, w.sd * 0.56, 0.98)); if (!back) { this.seat(u); continue; } w.path = [...back, this.local(u, 0, 0.74)]; w.i = 0; w.st = "don"; w.t = 0; }
+        R.rotation.y = w.yaw; this.pose(u, 1, dt, t); continue;
+      }
+      // yürü: yolun az ilerisine bakar, köşeleri yuvarlar
+      while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i].x - R.position.x, w.path[w.i].z - R.position.z) < (w.i >= w.path.length - 2 ? 0.1 : 0.24)) w.i++;
+      const g = w.path[w.i], last = w.i === w.path.length - 1, dx = g.x - R.position.x, dz = g.z - R.position.z, L = Math.hypot(dx, dz), off = turn(w, Math.atan2(-dx, -dz), 7), want = (off > 1.1 ? 0.15 : 1.12) * (last ? Math.min(1, 0.25 + L * 1.4) : 1); w.v += Math.max(-dt * 3, Math.min(dt * 2.2, want - w.v));
+      const m = Math.min(L, w.v * dt); if (L > 1e-4) { R.position.x += (dx / L) * m; R.position.z += (dz / L) * m; } w.ph = (w.ph + m / 1.06) % 1;
+      for (const o of on) if (o !== u && o.w && !["kalk", "otur"].includes(o.w.st)) { const ax = R.position.x - o.r.position.x, az = R.position.z - o.r.position.z, D = Math.hypot(ax, az) || 1; if (D < 0.8) { const f = ((0.8 - D) * dt * 3.2) / D; R.position.x += (ax - az * 0.6) * f; R.position.z += (az + ax * 0.6) * f; } }
+      R.rotation.y = w.yaw; this.pose(u, 1, dt, t);
+      if (last && L < 0.07) { if (w.st === "git") { w.st = "konus"; w.t = 0; } else { w.st = "yerles"; w.t = 0; if (w.kind) this.give(u, null); } }
+    }
+    if (on.length) { this.sf = (this.sf || 0) + 1; if (this.sf % (this.q > 1 ? 2 : 5) === 0) this.r.shadowMap.needsUpdate = true; }
+    if (t > (this.nw || 1.2) && !this.reduced) {      // ofis kendi hayatını yaşar: kahve, duvar ekranı, komşu masa
+      this.nw = t + 2.6 + Math.random() * 3.2; const f = this.units.filter((u) => !u.w && this.active !== u.a.id && u.status !== "work"), u = f[(Math.random() * f.length) | 0], r = Math.random(); if (u) { const o = f.filter((x) => x !== u); r < 0.3 && !on.some((x) => x.w?.to.spot === "kahve") ? this.walk(u, { spot: "kahve" }) : r < 0.45 && !on.some((x) => x.w?.to.spot === "duvar") ? this.walk(u, { spot: "duvar" }) : o.length && this.walk(u, { u: o[(Math.random() * o.length) | 0], carry: Math.random() < 0.6 ? "paper" : null }); }
+    }
+  }
+  /* ---------- mercek: odak çekme ve pozlama, telefon kamerası gibi ---------- */
+  lens(u, dark) { this.ex = this.reduced ? 1 : dark ? 0.28 : 1.75; this.fo = this.reduced ? 0 : 1; this.hooks.onFocus?.(u || null); }
+  expo(dt) {
+    if (this.ex == null) return; this.ex += (1 - this.ex) * (1 - Math.exp(-dt * 3.1)); this.fo = Math.max(0, this.fo - dt / 0.8); if (Math.abs(this.ex - 1) < 0.004 && !this.fo) this.ex = 1; this.r.toneMappingExposure = this.ex;
+    const b = this.fo > 0 ? (0.5 - 0.5 * Math.cos(this.fo * Math.PI)) * 9 + (this.fo < 0.35 ? Math.sin((this.fo / 0.35) * Math.PI) * 1.6 : 0) : 0, f = b > 0.15 ? `blur(${b.toFixed(1)}px)` : ""; if (this.el.style.filter !== f) this.el.style.filter = f; if (this.ex === 1 && !f) this.ex = null;
+  }
+  screen(u) { const v = u.r.getWorldPosition(V3(0, 0, 0)); v.y += 0.75; v.project(this.camera); return v.z < 1 ? { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h } : null; }
+  /* ---------- giriş ekranı: kamera kendi kendine çekim yapar ---------- */
+  setCine(on) { this.cine = on ? { k: -1, end: 0 } : null; this.ctl.enabled = !on; this.sel = this.eye = this.trk = null; this.el.style.pointerEvents = on ? "none" : ""; if (!on) this.el.style.filter = ""; }
+  shoot(t, dt) {
+    const c = this.cine, cam = this.camera, nar = cam.aspect < 1.1; c.t = (c.t || 0) + dt;
+    if (c.t > c.end || (c.kind === "takip" && !c.u.w)) {
+      c.k++; c.t = 0; const wk = this.units.filter((u) => u.w && u.w.st === "git"), sit = this.units.filter((u) => !u.w); c.kind = c.k % 4 === 0 ? "genis" : c.k % 2 && wk.length ? "takip" : c.k % 4 === 2 || !sit.length ? "ofis" : "yakin";
+      c.u = c.kind === "takip" ? wk[(rnd() * wk.length) | 0] : c.kind === "yakin" ? sit[(rnd() * sit.length) | 0] : null; c.end = c.kind === "takip" ? 7 : c.kind === "yakin" ? 6 : 9; c.d = rnd() < 0.5 ? -1 : 1; c.look = null; c.pos = null; this.lens(c.u, c.k === 0);
+    }
+    const s = c.t / c.end; let p, l;
+    if (c.kind === "takip") { const q = c.u.r.position, y = c.u.w.yaw; c.y = c.look ? c.y + (((y - c.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * (1 - Math.exp(-dt * 1.3)) : y; const a = c.y + c.d * 0.42, D = nar ? 2.7 : 2.2; p = V3(q.x - Math.sin(a) * D, 1.62, q.z - Math.cos(a) * D); l = V3(q.x, 1.12, q.z); }
+    else if (c.kind === "yakin") { const w = (x, y, z) => V3(x, y, z).applyMatrix4(M4(c.u.to.x, 0, c.u.to.z, 0, c.u.to.r)); p = w(c.d * (1.55 - s * 0.25), 1.42, nar ? -0.35 : -0.1); l = w(0, 1.05, 0.5); }
+    else if (c.kind === "ofis") { p = V3(c.d * (5.6 - s * 2.2), 1.9, 6.6 - s * 0.7); l = V3(c.d * -0.6, 1.1, -0.5); }
+    else { p = V3(-3.2 + s * 3.4, 3.7 - s * 0.7, 7.2 - s * 0.8); l = V3(0, 0.9, -1.6); }
+    p.x = Math.max(-10.1, Math.min(10.1, p.x)); p.z = Math.max(-7.4, Math.min(7.6, p.z)); const f = 1 - Math.exp(-dt * 5); if (!c.look) { c.pos = p.clone(); c.look = l.clone(); } else { c.pos.lerp(p, f); c.look.lerp(l, f); }
+    cam.position.copy(c.pos); cam.position.y += Math.sin(t * 0.9) * 0.006; cam.lookAt(c.look);
+  }
   robot(u, t, dt) {
+    if (u.w) return;
     const act = this.active === u.a.id, sel = this.sel === u.a.id, typing = act || (Math.sin(t * 0.31 + u.ph * 2.1) > -0.2 && u.status !== "off"), sp = act ? 15 : 9, k = this.reduced ? 0 : 1;
     const br = Math.sin(t * 1.5 + u.ph) * 0.004 * k; u.torso.rotation.x = (act ? -0.09 : -0.045) + br * 1.5; u.head.position.set(0, 0.61 + br, act ? -0.06 : -0.03);
     if (t > u.next) { u.next = t + 1.6 + Math.random() * 3.4; const r = Math.random(); u.goal = act ? V3(-0.12, 0.12 + Math.random() * 0.1, 0) : r < 0.45 ? V3(0, 0.22, 0) : r < 0.65 ? V3(-0.05, -0.65, 0) : r < 0.8 ? V3(-0.32, 0.1, 0) : V3(0.04, (Math.random() - 0.5) * 1.5, 0); }
@@ -309,17 +446,18 @@ export class Sahne {
     if (this.cam) { const c = this.cam; c.k = Math.min(1, c.k + rd / c.d); const k = ease(c.k); this.camera.position.lerpVectors(c.p0, c.p, k); this.ctl.target.lerpVectors(c.t0, c.t, k); if (c.k >= 1) this.cam = null; }
     this.units.forEach((u) => { const near = this.eye === u.a.id && this.camera.position.distanceTo(u.r.getWorldPosition(this.tmp || (this.tmp = V3(0, 0, 0)))) < 1.35; u.r.visible = u.chair.visible = !near; if (this.eye === u.a.id) this.labHost.style.opacity = near ? 0 : 1; });      // ajanın gözünden bakış: gövde ekranı kapatmasın
     if (!this.eye) this.labHost.style.opacity = 1;
-    this.ctl.update(); const P = this.camera.position; P.x = Math.max(-10.2, Math.min(10.2, P.x)); P.y = Math.max(0.3, P.y); P.z = Math.max(String(this.sel).startsWith("b") || this.cam ? -12.9 : -7.4, P.z); const low = P.y < 3.3; this.lamps.forEach((l) => (l.visible = low));      // yukarıdan bakışta lambalar ekranı kesmesin
-    if (this.paper.visible) { const f = this.fly; f.t += rd / 0.6; const k = ease(Math.min(1, f.t)); this.paper.position.lerpVectors(f.a, f.b, k); this.paper.position.y = 0.95 + Math.sin(k * Math.PI) * 0.75; this.paper.rotation.set(0.5 * Math.sin(k * 6), k * 6.3, 0.2); if (f.t >= 1) this.paper.visible = false; }
+    if (this.trk) { const u = this.trk, q = u.r.position; if (!u.w) { this.trk = null; if (this.sel === u.a.id) this.focus(u.a.id); } else { if (u.lp) { const dx = q.x - u.lp.x, dz = q.z - u.lp.z; for (const c of this.cam ? [this.cam.p, this.cam.p0, this.cam.t, this.cam.t0] : [this.camera.position, this.ctl.target]) { c.x += dx; c.z += dz; } } u.lp = q.clone(); } }
+    this.expo(rd); if (this.cine) this.shoot(t, rd); else this.ctl.update(); const P = this.camera.position; P.x = Math.max(-10.2, Math.min(10.2, P.x)); P.y = Math.max(0.3, P.y); if (!this.cine) P.z = Math.max(String(this.sel).startsWith("b") || this.cam ? -12.9 : -7.4, P.z); const low = P.y < 3.3; this.lamps.forEach((l) => (l.visible = low));      // yukarıdan bakışta lambalar ekranı kesmesin
+    this.walkers(t, dt);
     if (((t * 6) | 0) !== this.lt) { this.lt = (t * 6) | 0; this.rackLeds.forEach((l) => (l.visible = Math.random() > 0.22)); this.hooks.onTick?.(this.lt); }
     if (this.team && !this.reduced) this.nod(t);
-    this.labels(); this.q > 0 ? this.comp.render(dt) : this.r.render(this.scene, this.camera);
+    if (!this.cine) this.labels(); this.q > 0 ? this.comp.render(dt) : this.r.render(this.scene, this.camera);
     // yavaş cihazda kaliteyi kendisi düşürür
     if (!this.qLock) { this.ft.push(raw); if (this.ft.length >= 50) { const m = this.ft.sort((a, b) => a - b)[25]; this.ft = []; if (m > 42 && this.q > 0) { this.q--; this.bloom.enabled = this.q > 0; this.size(); this.hooks.onQuality?.(this.q); } } }
   }
   labels() {
     const v = V3(0, 0, 0), D = this.camera.position, put = [], vis = [];
-    this.units.forEach((u) => { v.set(0, 1.62, 0.6).applyMatrix4(u.g.matrixWorld); const dist = v.distanceTo(D); v.project(this.camera); const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 && dist > 2.1; u.lab.style.display = on ? "" : "none"; if (on) vis.push({ u, dist, x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }); });
+    this.units.forEach((u) => { if (u.w) v.copy(u.r.position).setY(u.r.position.y + 1.02); else v.set(0, 1.62, 0.6).applyMatrix4(u.g.matrixWorld); const dist = v.distanceTo(D); v.project(this.camera); const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 && dist > 2.1; u.lab.style.display = on ? "" : "none"; if (on) vis.push({ u, dist, x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }); });
     this.team?.forEach((u) => { v.set(u.to.x, 2, u.to.z); const dist = v.distanceTo(D); v.project(this.camera); const on = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1 && dist > 5; u.lab.style.display = on ? "" : "none"; if (on) vis.push({ u, dist, x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }); });
     vis.sort((a, b) => a.dist - b.dist).forEach((o) => {      // yakındaki yerinde kalır, arkadaki çakışırsa yukarı kayar
       const L = o.u.lab, key = L.className + "|" + L.textContent + "|" + (this.w | 0); if (L._k !== key || this.lt % 12 === 0 && L._t !== this.lt) { L._k = key; L._t = this.lt; L._w = L.offsetWidth; L._h = L.offsetHeight; } const w = L._w + 4, h = L._h + 3,      // ölçü her karede değil, yazı değişince alınır

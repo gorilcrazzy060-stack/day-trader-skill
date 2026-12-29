@@ -334,6 +334,13 @@ def test_horizon_scanner_covers_all_markets_and_is_json_safe():
     assert hs.snapshot(tier="confirmed")["rows"] is not None
 
 
+def test_loss_reasons_and_costs():
+    from app.services import robots
+    assert [robots.why_closed({"reason": r}) for r in ("stop-loss (canlı)", "hedef (canlı)", "ters sinyal (robot)", "elle kapatıldı", None)] == ["stop", "hedef", "ters", "elle", "elle"]
+    # iki yönde 5 bps fark/kayma + komisyon
+    assert abs(robots.trade_cost({"entry": 100, "exit": 110, "qty": 2, "exit_bps": 5, "fees": 0.4}) - (0.4 + 210 * 2 * 5 / 1e4)) < 1e-9
+
+
 def test_trades_report_aggregates():
     import time
     from app.services import robots

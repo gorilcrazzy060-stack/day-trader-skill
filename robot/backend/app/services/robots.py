@@ -228,6 +228,17 @@ def overview(terminal) -> dict:
             "max_position_pct": runtime.CFG.max_position_pct, "max_loss_pct": MAX_LOSS_PCT}
 
 
+def why_closed(p: dict) -> str:
+    """Kapanış nedeni tek sözcükle: stop, hedef, ters (sinyal döndü), elle."""
+    t = str(p.get("reason") or "").lower()
+    return "stop" if "stop" in t else "hedef" if "hedef" in t else "ters" if "ters" in t else "elle"
+
+
+def trade_cost(p: dict) -> float:
+    """İşlemin tüm masrafı: iki yöndeki komisyon + alış satış farkı ve kayma (dolum fiyatına eklenmişti)."""
+    return float(p.get("fees") or 0) + (p["entry"] + p.get("exit", p["entry"])) * p["qty"] * float(p.get("exit_bps") or 0) / 1e4
+
+
 def trades_report(terminal, status: str = "all", market: str = "", source: str = "", horizon: str = "", since: float = 0.0) -> dict:
     """İşlem geçmişi + özet: açık (canlı K/Z) ve kapanan işlemler, piyasa/vade/kaynak kırılımı, kümülatif K/Z."""
     acc = terminal.account_view()
@@ -246,6 +257,8 @@ def trades_report(terminal, status: str = "all", market: str = "", source: str =
     for r in rows:
         r["market_name"] = names.get(r["market"], r["market"])
         r["source"] = "robot" if r.get("robot") else "elle"
+        if r["status"] == "closed":
+            r["why"], r["cost"] = why_closed(r), trade_cost(r)
         r["held_s"] = (r.get("closed_ts") or time.time()) - r["opened_ts"]
     rows.sort(key=lambda r: -r["ts"])
     closed = sorted([r for r in rows if r["status"] == "closed"], key=lambda r: r["closed_ts"])
@@ -261,10 +274,12 @@ def trades_report(terminal, status: str = "all", market: str = "", source: str =
     stats = {"closed": len(closed), "open": sum(1 for r in rows if r["status"] == "open"), "realized": sum(r["pnl"] for r in closed),
              "unrealized": sum(r["pnl"] for r in rows if r["status"] == "open"), "win_rate": (len(wins) / len(closed) * 100) if closed else None,
              "profit_factor": (sum(wins) / -sum(losses)) if losses and sum(losses) < 0 else None, "avg_win": (sum(wins) / len(wins)) if wins else None,
-             "avg_loss": (sum(losses) / len(losses)) if losses else None, "gross_win": sum(wins), "gross_loss": sum(losses), "best": max((r["pnl"] for r in closed), default=None), "worst": min((r["pnl"] for r in closed), default=None)}
+             "avg_loss": (sum(losses) / len(losses)) if losses else None, "gross_win": sum(wins), "gross_loss": sum(losses), "best": max((r["pnl"] for r in closed), default=None), "worst": min((r["pnl"] for r in closed), default=None),
+             "costs": sum(r["cost"] for r in closed)}
     return {"rows": rows[:300], "stats": stats, "cum": cum,
             "by_market": [{**a, "key": names.get(a["key"], a["key"])} for a in agg(lambda r: r["market"])],
             "by_horizon": agg(lambda r: HLABEL.get((r.get("robot") or {}).get("tf"), "elle (robot dışı)")),
+            "by_reason": agg(lambda r: r["why"]),
             "by_source": agg(lambda r: r["source"]), "equity": acc["equity"],
             "account": {"balance": acc["initial"] + acc["realized_pnl"], "equity": acc["equity"], "unrealized": acc["unrealized_pnl"], "exposure": acc["gross_exposure"],
                         "free": acc["equity"] - acc["gross_exposure"], "initial": acc["initial"], "day_pnl": acc["day_pnl"]}}

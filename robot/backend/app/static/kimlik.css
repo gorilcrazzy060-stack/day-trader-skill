@@ -30,7 +30,8 @@ h1,h2,.card>h3,.modal-card h3,.nav-m,.m3-verd b,.m3-ch b,.m3-gh,.m3-tm summary,.
 .ch-fab{padding:0;overflow:hidden;border:2px solid var(--yellow);background:#0c0c09;box-shadow:0 6px 18px rgba(0,0,0,.5)}.ch-fab img{width:100%;height:100%;object-fit:cover;display:block}
 /* giriş */
 .login{background:var(--bg)}
-.login-bg{right:42%;background:#5b5a49 url(goril-kapi.jpg) center 12%/cover no-repeat;filter:none;transform:none;animation:none}
+.login-bg{right:42%;background:#12120d;overflow:hidden;filter:none;transform:none;animation:none}
+.login-bg::before{content:"";position:absolute;inset:0;background:url(goril-kapi.jpg) center 12%/cover no-repeat;transform-origin:52% 20%}
 .login-bg::after{background:linear-gradient(180deg,transparent 48%,rgba(12,12,9,.88) 100%)}
 .login-wrap{width:100%;max-width:none;margin:0;padding:0;gap:0;grid-template-columns:58% 42%;align-items:stretch}
 .login-hero{justify-content:flex-end;padding:0 0 44px 48px;gap:10px}
@@ -41,9 +42,19 @@ h1,h2,.card>h3,.modal-card h3,.nav-m,.m3-verd b,.m3-ch b,.m3-gh,.m3-tm summary,.
 .login .login-card input:focus{border-color:var(--yellow);box-shadow:0 0 0 3px rgba(232,149,58,.2)}
 .login .btn.wide{min-height:50px;font-size:21px}
 @media (max-width:860px){
-.login-bg{right:0;bottom:auto;height:54vh;height:54svh;position:absolute;background-position:center 8%}.login-bg::after{background:linear-gradient(180deg,transparent 40%,rgba(18,18,13,.75) 78%,var(--bg) 100%)}
+.login-bg{right:0;bottom:auto;height:54vh;height:54svh;position:absolute}.login-bg::before{background-position:center 8%}.login-bg::after{background:linear-gradient(180deg,transparent 40%,rgba(18,18,13,.75) 78%,var(--bg) 100%)}
 .login-wrap{grid-template-columns:1fr;gap:0;padding:0;align-content:start}.login-hero{height:54vh;height:54svh;padding:0 20px 4px}.brand-xl{font-size:clamp(66px,21vw,104px)}.hero-p{font-size:16px}
 .login .login-card{padding:20px 20px 40px;max-width:520px}.login .login-card h1{font-size:32px}
 .brand-sm{gap:7px}.brand-sm img{width:28px;height:28px}.brand-sm .brand-big{font-size:19px}.page-head h2{font-size:29px}
 .m3-verd b{font-size:25px}}
 @media (max-width:360px){.brand-sm img{display:none}}
+
+/* odak karesi ve giriş fotoğrafında netleme + pozlama */
+.fsq{position:absolute;left:0;top:0;z-index:3;width:0;height:0;pointer-events:none}
+.fsq b{position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:3px;border:1.5px solid #f5c542;-webkit-mask:conic-gradient(#000 0 0) 0 0/22px 22px,conic-gradient(#000 0 0) 100% 0/22px 22px,conic-gradient(#000 0 0) 0 100%/22px 22px,conic-gradient(#000 0 0) 100% 100%/22px 22px;-webkit-mask-repeat:no-repeat;mask:conic-gradient(#000 0 0) 0 0/22px 22px,conic-gradient(#000 0 0) 100% 0/22px 22px,conic-gradient(#000 0 0) 0 100%/22px 22px,conic-gradient(#000 0 0) 100% 100%/22px 22px;mask-repeat:no-repeat;animation:fsq 1.9s ease-out both}
+@keyframes fsq{0%{transform:scale(1.7);opacity:0}18%{transform:scale(1);opacity:1}30%{opacity:.45}42%{opacity:1}78%{opacity:1}100%{opacity:0}}
+.login-bg.cek::before{animation:netle 2.2s cubic-bezier(.3,.1,.2,1) both,nefes 9s ease-in-out 2.2s infinite alternate}
+.login-bg>.fsq{left:52%;top:27%}.login-bg:not(.cek)>.fsq{display:none}
+@keyframes netle{0%{filter:blur(16px) brightness(.25);transform:scale(1.13)}35%{filter:blur(5px) brightness(1.5);transform:scale(1.08)}58%{filter:blur(2.5px) brightness(.9);transform:scale(1.05)}72%{filter:blur(0) brightness(1.08);transform:scale(1.04)}100%{filter:blur(0) brightness(1);transform:scale(1.03)}}
+@keyframes nefes{from{transform:scale(1.03)}to{transform:scale(1.065) translateY(-.6%)}}
+@media (prefers-reduced-motion:reduce){.login-bg.cek::before{animation:none}.fsq{display:none}}

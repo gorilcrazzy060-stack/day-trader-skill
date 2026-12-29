@@ -177,10 +177,26 @@ async function m3Approve() {
   M3.appr = false;
   if (m3Here()) m3Side();
 }
+async function m3Init() {
+  const ros = M3.ros || (M3.ros = await api("/workdesk/roster"));
+  if (!M3.groups) { let s = {}; try { s = JSON.parse(localStorage.getItem("gat-masa3d") || "{}"); } catch { /* bozuk kayıt */ } const all = ros.agents.map((a) => a.id).sort().join(); M3.groups = Array.isArray(s.groups) && s.groups.flat().sort().join() === all ? s.groups : m3Preset("ekip"); if (s.f) Object.keys(M3.f).forEach((k) => { if (typeof s.f[k] === typeof M3.f[k]) M3.f[k] = s.f[k]; }); M3.follow = s.fol === true; }
+  return ros;
+}
+async function m3Engine() {      // sahne bir kez kurulur; Bugün ve Masa sayfaları aynı ofisi gösterir
+  const ros = await m3Init(); if (M3.eng) return M3.eng;
+  return (M3.making = M3.making || (async () => { await Promise.race([document.fonts?.load("900 40px 'Big Shoulders'", "Gİ"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); const mod = await import("./masa_sahne.js"); return (M3.eng = new mod.Sahne(ros.agents, ros.teams, { onPick: m3Select, onFocus: m3Focus, onTick: (n) => { Object.keys(M3.shown).forEach((id) => m3Stat(id) === "work" && m3Screen(id, n)); if (n % 60 === 0) M3.eng.clocks(); } }, ros.back)); })().finally(() => { M3.making = null; }));
+}
+function m3Dress() {      // ekranlar, tabelalar ve durum ışıkları son rapordan
+  const ros = M3.ros; M3.eng.layout(M3.groups, true); ros.agents.forEach((a) => { M3.eng.setStatus(a.id, m3Stat(a.id)); M3.eng.label(a.id, m3Stn(a.id)?.headline || ""); m3Screen(a.id); }); ros.back.forEach((b) => M3.eng.backSay(b.id, m3Stat(b.id), m3Stn(b.id)?.headline || "")); M3.eng.setActive(null); m3Wall(); M3.eng.clocks();
+}
+/* odak karesi: kamera bir ajana netleyince köşeli çerçeve ve ışık simgesi belirir */
+function m3Focus(u) {
+  const st = M3.eng?.el.parentElement; if (!st) return; st.querySelector(".fsq")?.remove(); const cap = st.querySelector(".hero-c"); if (cap) cap.innerHTML = u ? `<b>${esc(u.a.name)}</b> ${esc(m3Stn(u.a.id)?.headline || u.a.role)}` : ""; if (!u || M3.eng.reduced) return;
+  const q = document.createElement("i"); q.className = "fsq"; q.innerHTML = "<b></b>"; st.append(q); const t0 = performance.now(), go = () => { const v = q.isConnected && M3.eng.screen(u); if (!v || performance.now() - t0 > 1900) return q.remove(); q.style.transform = `translate(${v.x}px,${v.y}px)`; requestAnimationFrame(go); }; go();
+}
 async function pageMasa3d() {
   clearInterval(M3.tm); M3.tm = 0; M3.play++; M3.busy = M3.appr = false; M3.cur = null; M3.side = null; M3.pick = null;
-  const ros = M3.ros || (M3.ros = await api("/workdesk/roster")); if (state.route !== "#/masa3d") return;
-  if (!M3.groups) { let s = {}; try { s = JSON.parse(localStorage.getItem("gat-masa3d") || "{}"); } catch { /* bozuk kayıt */ } const all = ros.agents.map((a) => a.id).sort().join(); M3.groups = Array.isArray(s.groups) && s.groups.flat().sort().join() === all ? s.groups : m3Preset("ekip"); if (s.f) Object.keys(M3.f).forEach((k) => { if (typeof s.f[k] === typeof M3.f[k]) M3.f[k] = s.f[k]; }); M3.follow = s.fol === true; }
+  const ros = await m3Init(); if (state.route !== "#/masa3d") return;
   if (!state.markets.some((m) => m.id === M3.f.market)) M3.f.market = state.markets[0]?.id || "crypto";
   const f = M3.f, opt = (v, t, c) => `<option value="${esc(v)}" ${String(v) === String(c) ? "selected" : ""}>${esc(t)}</option>`;
   setMain(`<div class="m3">
@@ -201,8 +217,7 @@ async function pageMasa3d() {
   $("#m3-full").onclick = () => { const s = $("#m3-stage"); document.fullscreenElement ? document.exitFullscreen() : s.requestFullscreen ? s.requestFullscreen().catch(() => s.classList.toggle("big")) : s.classList.toggle("big"); };
   if (M3.run && M3.shown.alerts !== "done") { M3.shown = {}; M3.run = null; } m3Paint();
   try {
-    if (!M3.eng) { await Promise.race([document.fonts?.load("900 40px 'Big Shoulders'", "Gİ"), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}); const mod = await import("./masa_sahne.js"); if (!m3Here()) return; M3.eng = new mod.Sahne(ros.agents, ros.teams, { onPick: m3Select, onTick: (n) => { Object.keys(M3.shown).forEach((id) => m3Stat(id) === "work" && m3Screen(id, n)); if (n % 60 === 0) M3.eng.clocks(); } }, ros.back); }
-    M3.eng.layout(M3.groups, true); ros.agents.forEach((a) => { M3.eng.setStatus(a.id, m3Stat(a.id)); M3.eng.label(a.id, m3Stn(a.id)?.headline || ""); m3Screen(a.id); }); ros.back.forEach((b) => M3.eng.backSay(b.id, m3Stat(b.id), m3Stn(b.id)?.headline || "")); M3.eng.setActive(null); m3Wall(); M3.eng.clocks(); M3.eng.mount($("#m3-stage"), $("#m3-labs")); M3.eng.home(true); m3Bar(); m3Rail(); $("#m3-load").remove();
+    await m3Engine(); if (!m3Here()) return; M3.eng.setCine(false); m3Dress(); M3.eng.mount($("#m3-stage"), $("#m3-labs")); M3.eng.home(true); m3Bar(); m3Rail(); $("#m3-load").remove();
   } catch (e) { console.warn("3D sahne açılamadı:", e); const l = $("#m3-load"); if (l) l.textContent = "Bu cihazda 3D açılamadı (WebGL gerekli). Ajanlar yine çalışır; sonuçlar yandaki listede."; }
   if (!m3Here()) return; if (!M3.run) M3.n = 0; M3.next = 0; M3.tm = setInterval(m3Tick, 1000); m3Tick();   // düğmesiz: sayfa açılınca başlar
 }

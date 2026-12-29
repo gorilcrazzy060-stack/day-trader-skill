@@ -30,7 +30,7 @@ function appFill() {
   const r = state.route; clearTimeout(APP.t);
   if (!["#/bugun", "#/robotlar", "#/islemler", "#/piyasa"].includes(r) || !state.token) return;
   if (!document.hidden) {
-    if (r === "#/bugun") { bugunMoney(); bugunRobots(); bugunPrices(); bugunPulse(); bugunCal(); }
+    if (r === "#/bugun") { bugunMoney(); bugunState(); bugunCal(); }
     if (r === "#/robotlar" && !$("#ap-sheet")) robPaint();
     if (r === "#/islemler" && !$("#ap-sheet")) islPaint();
     if (r === "#/piyasa") piyPaint();
@@ -59,39 +59,27 @@ function tradeSheet(id) {
 /* ---------- Bugün ---------- */
 async function pageBugun() {
   setMain(`<div class="ap ap-home"><h1 class="m3-h1">Bugün</h1>
+  <a class="hero3" id="hero3" href="#/masa3d" aria-label="Çalışma Masası'nı aç"><img src="goril-ekip.jpg" alt="" width="1000" height="848"><span class="hero-t"><span class="hero-c"></span><b>12 ajan iş başında</b><small id="hero-s">Masaya girmek için dokun</small></span></a>
   <div id="yd-ban" class="yd-ban" hidden></div>
   <section class="ap-money" id="ap-money">${loading}</section>
-  <a class="ap-desk" href="#/masa3d"><img src="goril-ekip.jpg" alt="" width="1000" height="848"><span><b>Çalışma Masası</b><small>12 ajan masada, 4 ekip arka ofiste. Açtığın anda kendiliğinden çalışır.</small></span></a>
-  <section class="ap-a"><header><h2>Fiyatlar</h2><a href="#/piyasa">Hepsi</a></header><div class="ap-px" id="ap-px">${loading}</div></section>
-  <section class="ap-nbs"><header><h2>Piyasa nabzı</h2><a href="#/piyasa">Hepsi</a></header><div class="nbs" id="ap-nb">${loading}</div></section>
-  <section class="ap-cals"><header><h2>Ekonomik takvim</h2><small>Türkiye saati</small></header><div id="ap-cal">${loading}</div></section>
-  <section class="ap-b"><header><h2>Robotlar</h2><a href="#/robotlar">Yönet</a></header><div id="ap-rb">${loading}</div></section>
+  <section class="ap-go"><a href="#/alsat">${ik("arrows-down-up")}<b>Al / Sat</b><small>Altın, Bitcoin, S&P 500</small></a><a href="#/history">${ik("notebook")}<b>Geçmiş</b><small>Kâr, zarar ve nedeni</small></a><a href="#/news">${ik("newspaper")}<b>Haberler</b><small>Canlı akış</small></a><a href="#/egitim">${ik("graduation-cap")}<b>Eğitim</b><small>Sıfırdan dersler</small></a></section>
   <section class="ap-c"><header><h2>Açık işlemler</h2><a href="#/islemler">Hepsi</a></header><div id="ap-tr">${loading}</div></section>
-  <section class="ap-d"><header><h2>Haberler</h2><a href="#/news">Hepsi</a></header><div id="ap-nw">${loading}</div></section></div>`);
-  yedekBanner(); bugunNews(); appFill();
+  <section class="ap-cals"><header><h2>Ekonomik takvim</h2><small>Türkiye saati</small></header><div id="ap-cal">${loading}</div></section></div>`);
+  yedekBanner(); appFill(); setTimeout(heroStart, M3.eng ? 0 : 700);
 }
+/* giriş ekranındaki canlı ofis: Masa'daki sahnenin aynısı, kamera kendi gezer. 3D açılmazsa fotoğraf kalır. */
+async function heroStart() {
+  const h = $("#hero3"); if (!h || !here("#/bugun") || h.querySelector("canvas")) return;
+  try { await m3Engine(); if (!h.isConnected || !here("#/bugun")) return; if (M3.run && M3.shown.alerts !== "done") { M3.shown = {}; M3.run = null; } m3Dress(); M3.eng.setCine(true); M3.eng.mount(h, document.createElement("div")); h.classList.add("on"); } catch (e) { console.warn("canlı ofis açılamadı:", e); }
+}
+const bugunState = () => swr("rb", "#hero-s", appRobots, (d) => { APP.rb = d; state.live = d.live; const lv = $("#ap-lv"); if (lv) lv.innerHTML = stateNote(d.live); const on = d.robots.filter((r) => r.enabled).length, op = d.robots.reduce((n, r) => n + r.open, 0); put("#hero-s", `${on ? `${on} robot çalışıyor` : "Robotlar kapalı"}, ${op ? `${op} açık işlem` : "açık işlem yok"}`); }, () => {});
 function bugunMoney() {
   return swr("tr", "#ap-money", appTrades, (d) => { APP.tr = d; const a = d.account, all = a.equity - a.initial, op = d.rows.filter((r) => r.status === "open");
     const was = $("#ap-eq")?._v; if (put("#ap-money", `<small>Sanal hesabın</small><b class="ap-eq" id="ap-eq">${num(a.equity)}</b><div class="ap-day"><span>Bugün <b class="${cls(a.day_pnl)}">${signed(a.day_pnl)}</b></span><span>Toplam <b class="${cls(all)}">${signed(all)}</b></span></div>${eqCurve(d)}<div id="ap-lv">${stateNote(state.live)}</div>`)) { eqBind(); const e = $("#ap-eq"); if (was != null) { e._v = was; e.textContent = num(was); } roll(e, a.equity, num); }
     if (put("#ap-tr", op.length ? op.slice(0, 3).map(tradeCard).join("") : `<div class="ap-empty">Açık işlem yok. Robotları başlat ya da masadan bir plan onayla.</div>`)) bindTrades("#ap-tr");
   }, bugunMoney);
 }
-function bugunRobots() {
-  return swr("rb", "#ap-rb", appRobots, (d) => { APP.rb = d; state.live = d.live; const lv = $("#ap-lv"); if (lv) lv.innerHTML = stateNote(d.live); const on = d.robots.filter((r) => r.enabled), pn = d.robots.reduce((s, r) => s + r.pnl, 0);
-    put("#ap-rb", `<a class="ap-team" href="#/robotlar"><span class="ap-faces">${d.robots.map((r, i) => `<img src="${rFace(r, i)}" alt="" width="46" height="46" class="${TONE[r.state][0]}">`).join("")}</span><span class="ap-tl"><b>${on.length ? `${on.length} robot çalışıyor` : "Robotlar bekliyor"}</b><small>${on.length ? `Robotların kâr/zararı ${signed(pn)}` : "Başlatmak için dokun."}</small></span></a>${d.log.length ? `<div class="fls">${d.log.slice(0, 4).map(flowRow).join("")}</div>` : ""}`);
-  }, bugunRobots);
-}
 async function appSparks(mk) { try { APP.sp[mk] = (await api("/app/sparks?market=" + encodeURIComponent(mk))).sparks; } catch { APP.sp[mk] = APP.sp[mk] || {}; } return APP.sp[mk]; }
-function bugunPrices() {
-  return swr("px", "#ap-px", async () => { const d = await quotes("crypto"); let ok = d.rows, sp = d.sparks; if (!ok.length) { ok = (await scanRows("crypto")).filter((r) => r.price != null); sp = await appSparks("crypto"); } return { ok, sp }; }, ({ ok, sp }) => {
-    put("#ap-px", ok.length ? ok.slice(0, 8).map((r) => `<a href="#/market/crypto/${encodeURIComponent(r.symbol)}"><small>${esc(r.name || r.symbol)}</small>${spark(sp[r.symbol], 118, 34)}<b data-px="crypto:${esc(r.symbol)}">${price(r.price)}</b>${chgPill("crypto", r.symbol, r.change_pct)}</a>`).join("") : `<div class="ap-empty">Fiyat kaynağı şu an yanıt vermiyor. Kendiliğinden yeniden denenecek.</div>`);
-  }, bugunPrices);
-}
-function bugunNews() {
-  return swr("nw", "#ap-nw", () => api("/live-news?limit=4"), (d) => {
-    put("#ap-nw", d.items.length ? d.items.map((n) => `<a class="ap-nw" ${/^https?:/.test(n.link) ? `href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"` : 'href="#/news"'}><b>${esc(n.title)}</b><small>${esc(n.source)}, ${ago(n.ts)}</small></a>`).join("") : `<div class="ap-empty">Haber kaynaklarından henüz başlık gelmedi.</div>`);
-  }, bugunNews);
-}
 
 /* ---------- Piyasa ---------- */
 async function pagePiyasa() {

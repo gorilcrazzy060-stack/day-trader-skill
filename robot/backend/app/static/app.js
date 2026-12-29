@@ -45,7 +45,7 @@ async function boot() {
   } catch { showLogin(false); $("#lf-err").textContent = "Sunucuya ulaşılamadı."; }
 }
 function showLogin(setup) {
-  $("#app").classList.add("hidden"); $("#login").classList.remove("hidden");
+  $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); const lb = $(".login-bg"); lb.classList.remove("cek"); void lb.offsetWidth; lb.classList.add("cek");
   $("#login-title").textContent = setup ? "İlk kurulum" : "Giriş"; $("#login-sub").textContent = setup ? "Yönetici hesabını oluştur." : "Hesabınla oturum aç.";
   $("#lf-hint").classList.toggle("hidden", !setup); $("#lf-btn").textContent = setup ? "Hesabı oluştur ve gir" : "Giriş yap";
   $("#lf-pass").autocomplete = setup ? "new-password" : "current-password";
@@ -91,7 +91,7 @@ const NAVG = [
   ["Piyasa", [["#/piyasa", "chart-bar", "Piyasa"]]],
   ["Masa", [["#/masa3d", "desktop", "3D Masa"]]],
   ["Robotlar", [["#/robotlar", "robot", "Robotlar"]]],
-  ["İşlemler", [["#/islemler", "swap", "İşlemler"], ["#/alsat", "arrows-down-up", "Al / Sat"], ["#/portfolio", "briefcase", "Portföy"], ["#/history", "notebook", "Geçmiş"], ["#/overview", "house-line", "Radar"]]],
+  ["İşlemler", [["#/islemler", "swap", "İşlemler"], ["#/alsat", "arrows-down-up", "Al / Sat"], ["#/history", "notebook", "Geçmiş"]]],
   ["Ayarlar", [["#/ayarlar", "gear-six", "Ayarlar"], ["#/phone", "device-mobile", "Telefona Kur"], ["#/yedek", "clock-counter-clockwise", "Yedek"], ["#/risk", "shield-check", "Risk & Kurallar"], ["#/notify", "bell-ringing", "Bildirimler"]]],
 ];
 const DESKG = [
@@ -103,7 +103,7 @@ const DESKG = [
   ["council", "Karar Kurulu", [["#/ai", "detective", "AI Analist"], ["#/beceri", "sparkle", "Beceriler"], ["#/agents", "users-three", "Ajan Masası"]]],
   ["exit", "Çıkış Planlayıcı", [["#/strategies", "trophy", "Stratejiler"]]],
   ["timemachine", "Time Machine", [["#/backtest", "clock-counter-clockwise", "Backtest"], ["#/replay", "rewind", "Replay"]]],
-  ["budget", "Bütçeci", [], ["#/portfolio", "#/overview"]],
+  ["budget", "Bütçeci", [["#/portfolio", "briefcase", "Portföy"], ["#/overview", "house-line", "Radar"]]],
   ["risk", "Risk Müdürü", [["#/ready", "graduation-cap", "Hazırlık Karnesi"]], ["#/risk"]],
   ["broker", "Emir Masası", [["#/desk", "terminal-window", "Terminal"], ["#/trades", "trend-up", "İşlem Tablosu"]]],
   ["alerts", "Alarmcı", [["#/critical", "lightning", "Kritik Veri"]], ["#/notify"]],
@@ -140,7 +140,7 @@ async function route(back) {
     await run({ "#/bugun": pageBugun, "#/piyasa": pagePiyasa, "#/robotlar": pageRobotlar, "#/islemler": pageIslemler, "#/alsat": pageAlsat, "#/egitim": pageEgitim, "#/beceri": pageBeceri, "#/ayarlar": pageAyarlar, "#/yedek": pageYedek, "#/bulletin": pageBulletin, "#/overview": pageHome, "#/dj": pageDJ, "#/markets": pageMarkets, "#/crypto": pageCrypto, "#/tv": pageTV, "#/ready": pageReady, "#/replay": pageReplay, "#/screener": pageScreener, "#/dip": pageDip, "#/desk": pageDesk, "#/agents": pageAgents, "#/swarm": pageSwarm, "#/robo3d": pageRobo3d, "#/masa3d": pageMasa3d, "#/studio": pageStudio, "#/newsroom": pageNewsroom, "#/floor": pageFloor, "#/updown": pageUpDown, "#/intraday": pageIntraday, "#/daytrader": pageDayTrader, "#/countries": pageCountries, "#/ind": pageInd, "#/portfolio": pagePortfolio, "#/backtest": pageBacktest, "#/strategies": pageStrategies, "#/signals": pageSignals, "#/auto": pageAuto, "#/global": pageGlobal, "#/critical": pageCritical, "#/phone": pagePhone, "#/trades": pageOpenTrades, "#/history": pageHistory, "#/context": pageContext, "#/ai": pageAI, "#/notify": pageNotify, "#/news": pageNews, "#/intel": pageIntel, "#/risk": pageRisk }[h] || pageOverview);
   } catch (e) { if (nav === state.nav) main.innerHTML = `<div class="banner crit">${esc(e.message)}</div>`; }
 }
-const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && state.route !== "#/masa3d" && !/^#\/market\/[^/]+\/./.test(state.route) && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
+const setMain = (html) => { $("#main").innerHTML = (navGroup(state.route || "") && !["#/masa3d", "#/bugun"].includes(state.route) && !/^#\/market\/[^/]+\/./.test(state.route) && hubBarHtml() ? `<div id="hubbar" class="hubbar">${hubBarHtml()}</div>` : "") + html; hubBarBind(); hubBarShow(); };
 /* açık sekme telefonda şeridin dışında kalmasın */
 const hubBarShow = () => { const c = $("#hubbar .hb-chips"), o = c?.querySelector(".on"); if (o) c.scrollLeft = o.offsetLeft - (c.clientWidth - o.offsetWidth) / 2; };
 /* Üst şerit: masaya bağlı sayfada "Masaya dön" + o ajanın sayfaları; Hesabım ve Ayarlar'da bölümün sekmeleri; masanın kendisinde boş. */
@@ -1220,33 +1220,37 @@ async function pageOpenTrades() {
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = async () => { if (!confirm("Bu paper pozisyon şu anki fiyattan kapatılsın mı?")) return; try { await api("/paper/close/" + b.dataset.close, { method: "POST" }); toast("Pozisyon kapatıldı", "ok"); pageOpenTrades(); } catch (e) { toast(e.message, "err"); } }));
   state.pageTimer = setTimeout(() => state.route === "#/trades" && !["SELECT"].includes(document.activeElement?.tagName) && pageOpenTrades(), 2000);
 }
-/* ---- GEÇMİŞ: yalnız kapanan işlemler, dönem seçimi, kâr/zarar özeti (MT5 "Geçmiş" sekmesi gibi) */
+/* ---- GEÇMİŞ: kapanan işlemler; önce sonuç, sonra zararın nedeni, sonra liste */
+const htRow = (k, n, v, max, sub) => `<div class="ht-r"><span><b>${esc(k)}</b><small>${sub || n + " işlem"}</small></span><i><u class="${v < 0 ? "d" : "u"}" style="width:${Math.max(2, (Math.abs(v) / (max || 1)) * 100).toFixed(1)}%"></u></i><b class="${cls(v)}">${v > 0 ? "+" : ""}${num(v)}</b></div>`;
+/* zararı düz cümleyle anlatır; her sayı kapanan işlemlerden hesaplanır */
+function htWhy(d) {
+  const s = d.stats, out = [], w = d.by_market.filter((x) => x.pnl < 0).sort((a, b) => a.pnl - b.pnl)[0], los = d.by_reason.filter((x) => x.pnl < 0).sort((a, b) => a.pnl - b.pnl)[0], lost = s.closed - Math.round((s.win_rate / 100) * s.closed);
+  if (w) out.push(`En çok zarar <b>${esc(w.key)}</b> tarafında: ${w.n} işlemde ${num(w.pnl)}.`);
+  if (los) out.push({ stop: `Zararın en büyük kısmı stoptan geldi: ${los.n} işlem, toplam ${num(los.pnl)}. Robot girdikten sonra fiyat ters gitti.`, ters: `Zararın en büyük kısmı erken çıkıştan geldi: sinyal ters dönünce kapanan ${los.n} işlem, toplam ${num(los.pnl)}.`, hedef: `Hedefte kapanan ${los.n} işlem bile masraf yüzünden ekside kaldı: ${num(los.pnl)}.`, elle: `Elle kapatılan ${los.n} işlem toplam ${num(los.pnl)}.` }[los.key]);
+  if (s.costs > 0) out.push(`Komisyon ve alış satış farkı toplam ${num(s.costs)} tuttu. Masraf olmasaydı sonuç ${num(s.realized + s.costs)} olurdu.`);
+  if (s.avg_win && s.avg_loss) { const need = (-s.avg_loss / (s.avg_win - s.avg_loss)) * 100; out.push(`Kazanınca ortalama ${num(s.avg_win)}, kaybedince ${num(-s.avg_loss)}. Bu oranla zarar etmemek için 100 işlemin ${num(need, 0)} tanesi kazanmalı, şu an ${num(s.win_rate, 0)} tanesi kazanıyor.`); }
+  if (s.closed < 30) out.push(`${s.closed} işlem kesin hüküm için az. 30 işlemden sonra tablo daha güvenilir olur.`);
+  return lost > 0 ? out : out.filter((x) => !/zarar/i.test(x));
+}
 async function pageHistory() {
   const f = state.htr = state.htr || { period: "all", market: "", source: "", horizon: "" };
   const d0 = new Date(); d0.setHours(0, 0, 0, 0);
   const since = { today: d0.getTime() / 1000, week: Date.now() / 1000 - 7 * 86400, month: Date.now() / 1000 - 30 * 86400, all: 0 }[f.period];
   const q = new URLSearchParams({ status: "closed" }); if (since) q.set("since", since); ["market", "source", "horizon"].forEach((k) => f[k] && q.set(k, f[k]));
-  const [d, o] = await Promise.all([api("/trades?" + q), state.overview ? Promise.resolve(state.overview) : api("/overview")]), st = d.stats, mk = o.markets || [];
-  const brk = (title, arr) => `<div class="card scroll-x"><h3>${title}</h3>${arr.length ? `<table class="tbl"><thead><tr><th></th><th class="r">İşlem</th><th class="r">İsabet</th><th class="r">Net K/Z</th></tr></thead><tbody>${arr.map((a) => `<tr><td><b>${esc(a.key)}</b></td><td class="r mono">${a.n}</td><td class="r mono">%${num(a.win_rate, 0)}</td><td class="r mono ${cls(a.pnl)}"><b>${a.pnl > 0 ? "+" : ""}${num(a.pnl)}</b></td></tr>`).join("")}</tbody></table>` : `<div class="muted small">Bu dönemde kapanan işlem yok.</div>`}</div>`;
-  const sg = (v) => (v > 0 ? "+" : "") + num(v);
-  setMain(`<div class="page-head"><div><h2>Geçmiş · kapanan işlemler</h2><div class="muted">Robotun ve elle kapanan tüm paper işlemler · kâr/zarar komisyon, spread ve kayma dahil · açık pozisyonlar "İşlemler" sayfasında · gerçek para yok</div></div></div>
-  <div class="tabs">${[["today", "Bugün"], ["week", "Son 7 gün"], ["month", "Son 30 gün"], ["all", "Tümü"]].map(([id, n]) => `<button class="tab ${f.period === id ? "active" : ""}" data-p="${id}">${n}</button>`).join("")}</div>
-  <div class="tiles">
-   <div class="tile"><div class="t-l">Net kâr / zarar</div><div class="t-v ${cls(st.realized)}">${sg(st.realized)}</div><div class="t-s">${st.closed} işlem</div></div>
-   <div class="tile"><div class="t-l">Toplam kâr</div><div class="t-v up">${sg(st.gross_win || 0)}</div><div class="t-s">ort. ${st.avg_win == null ? "—" : sg(st.avg_win)} · en iyi ${st.best == null ? "—" : sg(st.best)}</div></div>
-   <div class="tile"><div class="t-l">Toplam zarar</div><div class="t-v down">${num(st.gross_loss || 0)}</div><div class="t-s">ort. ${st.avg_loss == null ? "—" : num(st.avg_loss)} · en kötü ${st.worst == null ? "—" : num(st.worst)}</div></div>
-   <div class="tile"><div class="t-l">İsabet oranı</div><div class="t-v">${st.win_rate == null ? "—" : "%" + num(st.win_rate, 0)}</div><div class="t-s">kâr faktörü ${st.profit_factor == null ? "—" : num(st.profit_factor, 2)}</div></div></div>
-  <div class="card"><h3>Kümülatif net K/Z</h3>${cumSvg(d.cum)}</div>
-  <div class="grid g3" style="margin-top:14px;align-items:start">${brk("Piyasaya göre", d.by_market)}${brk("Vadeye göre (robot)", d.by_horizon)}${brk("Kaynağa göre", d.by_source)}</div>
-  <div class="sec">Kapanan işlemler</div>
-  <div class="card scroll-x"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-   ${trSel("h-m", [["", "Tüm piyasalar"], ...mk.map((m) => [m.id, m.name])], f.market)}${trSel("h-s", [["", "Robot + elle"], ["robot", "Yalnız robot"], ["elle", "Yalnız elle"]], f.source)}${trSel("h-h", [["", "Tüm vadeler"], ["15m", "Kısa"], ["1h", "Orta"], ["1d", "Uzun"]], f.horizon)}</div>
-  ${d.rows.length ? `<table class="tbl"><thead><tr><th>Açılış</th><th>Kapanış</th><th>Sembol</th><th>Tür</th><th class="r">Hacim</th><th class="r">Giriş</th><th class="r">Çıkış</th><th class="r">Kâr / Zarar</th><th class="r">%</th><th class="r">Süre</th><th>Sonuç · neden</th><th>Vade · kaynak</th></tr></thead><tbody>${d.rows.map((p) => { const L = p.side === "long";
-   return `<tr class="row" onclick="go('#/market/${esc(p.market)}/${encodeURIComponent(p.symbol)}')"><td class="small mono dim">${dt2(p.opened_ts)}</td><td class="small mono dim">${dt2(p.closed_ts)}</td><td><b>${esc(p.symbol)}</b><div class="small dim">${esc(p.market_name)}</div></td><td>${bdg(L ? "up" : "down", L ? "AL" : "SAT")}</td><td class="r mono">${num(p.qty, 4)}</td><td class="r mono">${price(p.entry)}</td><td class="r mono">${price(p.exit)}</td><td class="r mono ${cls(p.pnl)}"><b>${sg(p.pnl)}</b></td><td class="r mono ${cls(p.pnl)}">${pct(p.pnl_pct)}</td><td class="r small">${fmtDur(p.held_s)}</td><td>${bdg(p.pnl > 0 ? "up" : "down", p.pnl > 0 ? "KÂR" : "ZARAR")}<div class="small dim">${esc(p.reason || "")}</div></td><td class="small">${p.robot ? esc(p.robot.horizon) + " vade · robot" : "elle"}</td></tr>`; }).join("")}
-   <tr><td colspan="7" class="r"><b>Toplam (${d.rows.length} işlem)</b></td><td class="r mono ${cls(st.realized)}"><b>${sg(st.realized)}</b></td><td colspan="4"></td></tr></tbody></table>` : `<div class="muted">Bu dönemde kapanan işlem yok.</div>`}</div>`);
+  const [d, o] = await Promise.all([api("/trades?" + q), state.overview ? Promise.resolve(state.overview) : api("/overview")]), st = d.stats, mk = o.markets || [], won = d.rows.filter((r) => r.pnl > 0).length; if (state.route !== "#/history") return;
+  const mx = (a) => Math.max(...a.map((x) => Math.abs(x.pnl)), 1), asc = (a) => [...a].sort((x, y) => x.pnl - y.pnl), RN = { stop: "Stop oldu", hedef: "Hedefe ulaştı", ters: "Sinyal ters döndü", elle: "Elle kapatıldı" }, g = st.gross_win || 0, l = -(st.gross_loss || 0), fon = f.market || f.source || f.horizon;
+  setMain(`<div class="ap gcm"><div class="ap-top"><h1>Geçmiş</h1></div>
+  <div class="ap-seg p4">${[["today", "Bugün"], ["week", "7 gün"], ["month", "30 gün"], ["all", "Tümü"]].map(([id, n]) => `<button type="button" data-p="${id}" aria-pressed="${f.period === id}">${n}</button>`).join("")}</div>
+  ${!st.closed ? `<div class="ap-empty">Bu dönemde kapanan işlem yok.</div>` : `<section><small>Net sonuç, sanal hesap</small><b class="ap-eq ${cls(st.realized)}">${st.realized > 0 ? "+" : ""}${num(st.realized)}</b><div class="ap-day"><span>${st.closed} işlem</span><span><b class="up">${won}</b> kazandı</span><span><b class="down">${st.closed - won}</b> kaybetti</span></div>
+   <div class="nb-bar ht-b"><i class="u" style="flex:${g || 0.001}"></i><i class="d" style="flex:${l || 0.001}"></i></div><div class="nb-t"><b class="up">+${num(g)}</b><b class="down">−${num(l)}</b></div></section>
+  <section><h2>${st.realized < 0 ? "Zarar neden oldu?" : "Sonuç nereden geldi?"}</h2><ul class="ht-w">${htWhy(d).map((x) => `<li>${x}</li>`).join("")}</ul></section>
+  <section><h2>Piyasaya göre</h2>${asc(d.by_market).map((a) => htRow(a.key, a.n, a.pnl, mx(d.by_market), `${a.n} işlem, ${a.wins} kazandı`)).join("")}</section>
+  <section><h2>Nasıl kapandı?</h2>${asc(d.by_reason).map((a) => htRow(RN[a.key] || a.key, a.n, a.pnl, mx(d.by_reason))).join("")}</section>
+  <section><h2>Vadeye göre</h2>${asc(d.by_horizon).map((a) => htRow(a.key[0].toLocaleUpperCase("tr") + a.key.slice(1), a.n, a.pnl, mx(d.by_horizon), `${a.n} işlem, ${a.wins} kazandı`)).join("")}</section>`}
+  <section><h2>İşlemler</h2><details class="ht-f" ${fon ? "open" : ""}><summary>Süz${fon ? " (açık)" : ""}</summary><div>${trSel("h-m", [["", "Tüm piyasalar"], ...mk.map((m) => [m.id, m.name])], f.market)}${trSel("h-s", [["", "Robot ve elle"], ["robot", "Yalnız robot"], ["elle", "Yalnız elle"]], f.source)}${trSel("h-h", [["", "Tüm vadeler"], ["15m", "Kısa"], ["1h", "Orta"], ["1d", "Uzun"]], f.horizon)}</div></details>
+  ${d.rows.map((p) => `<a class="ap-row c" href="#/market/${esc(p.market)}/${encodeURIComponent(p.symbol)}"><span class="n"><b>${esc(p.symbol)}</b><small>${p.side === "long" ? "Alış" : "Satış"} ${price(p.entry)} → ${price(p.exit)}</small><small>${esc(RN[p.why] || p.reason || "")}, ${dt2(p.closed_ts)}</small></span><span class="p"><b class="${cls(p.pnl)}">${p.pnl > 0 ? "+" : ""}${num(p.pnl)}</b><small>${pct(p.pnl_pct)}</small></span></a>`).join("")}</section></div>`);
   document.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { f.period = b.dataset.p; pageHistory(); }));
   [["h-m", "market"], ["h-s", "source"], ["h-h", "horizon"]].forEach(([id, k]) => { $("#" + id).onchange = (e) => { f[k] = e.target.value; pageHistory(); }; });
-  state.pageTimer = setTimeout(() => state.route === "#/history" && !["SELECT"].includes(document.activeElement?.tagName) && pageHistory(), 8000);
 }
 
 /* ---------------------------------------------------------------- otomatik al/sat (paper) */
