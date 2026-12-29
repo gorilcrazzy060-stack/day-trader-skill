@@ -131,3 +131,10 @@ def test_morning_calendar_once(tg, monkeypatch):
     a = P.PublicDesk().tick(lambda: [], t0, TZ)
     assert len(a) == 1 and "16:30" in a[0] and "beklenti %0,3" in a[0]
     assert P.PublicDesk().tick(lambda: [], t0 + 60, TZ) == []
+
+
+def test_hourly_list_survives_restart(tg):
+    two(tg); t0 = at(2027, 1, 11, 18, 5)
+    a = P.PublicDesk().tick(lambda: ROWS, t0, TZ, True)
+    assert len(a) == 1 and "18:05" in a[0] and "Goril" not in a[0] and P.durum()["giden"] and "-1002" not in str(P.durum())
+    assert P.PublicDesk().tick(lambda: ROWS, t0 + 60, TZ, True) == [] and len(P.PublicDesk().tick(lambda: ROWS, t0 + 3600, TZ, True)) == 1

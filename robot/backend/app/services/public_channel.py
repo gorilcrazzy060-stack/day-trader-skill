@@ -102,6 +102,7 @@ def send(text: str, quiet: bool = False) -> None:
     if DIRECTION.search(_URL.sub("", text.replace(f"@{who}", "") if who else text)):
         raise tl.TgError("Yön söyleyen mesaj herkese açık kanala gönderilmez")
     tl.call("sendMessage", chat_id=chat, text=text[:4000], disable_web_page_preview="true", **({"disable_notification": "true"} if quiet else {}))
+    ST.update(giden=ST["giden"] + 1, son=round(time.time()), hata=None)
 
 
 def _next() -> int:
@@ -116,6 +117,14 @@ def send_lesson() -> dict:
     send(lesson_text(i))
     tl.mark(ders_no=i + 1, ders_ts=time.time())
     return {"ok": True, "title": LESSONS[i % len(LESSONS)][0]}
+
+
+ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığından beri
+
+
+def durum() -> dict:
+    """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
+    return {"bagli": bool(tl.public()), **ST}
 
 
 class PublicDesk:
@@ -150,7 +159,7 @@ class PublicDesk:
                     self._q.remove(q)
         return done
 
-    def tick(self, live, now: float, tz: str) -> list[str]:
+    def tick(self, live, now: float, tz: str, hourly: bool = False) -> list[str]:
         if now < self._at or not tl.public():
             return []
         self._at = now + (3 if self._q else 20)
@@ -166,6 +175,12 @@ class PublicDesk:
                 send(t := price_text(rows, d.hour))
                 tl.mark(acik_fiyat=slot)
                 done.append(t)
+            if d.hour not in PRICE_HOURS and hourly and m.get("acik_liste") != slot and (rows := live()):       # kendi işareti var: sunucu yeniden başlasa da saat atlanmaz
+                from app.services.market_pulse import list_text
+                if t := clean(list_text(rows, d, now)):
+                    send("\n".join([t, *_foot()]), True)
+                    tl.mark(acik_liste=slot)
+                    done.append(t)
             if d.hour == CAL_HOUR and m.get("acik_takvim") != f"{d:%Y-%m-%d}":
                 try:
                     t = calendar_text(now)
@@ -178,6 +193,7 @@ class PublicDesk:
             done += self._flush(now)
         except tl.TgError as e:
             self._at = now + max(RETRY, e.wait)
+            ST["hata"] = str(e)
             raise
         return done
 

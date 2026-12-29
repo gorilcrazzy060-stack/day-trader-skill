@@ -289,10 +289,8 @@ class Notifier:
         from app.services.ticker import get_ticker
         got, slot = self._pulse.tick(get_ticker().ticks, time.time(), telegram_link.marks().get("piyasa"), _env("REPORT_TZ") or "Europe/Istanbul")
         self._queue += [{"text": t, "quiet": q, "due": 0, "tries": 0} for t, q in got]
-        from app.services.public_channel import PRICE_HOURS
-        for t, q in got:
-            if not (slot and t is got[-1][0] and int(slot.split("/")[1]) in PRICE_HOURS):      # o saatlerde kanalın kendi fiyat mesajı var
-                self._public.mirror(t, True if slot and t is got[-1][0] else q)
+        for t, q in got[:-1] if slot else got:       # saatlik listeyi kanal kendi işaretiyle yollar
+            self._public.mirror(t, q)
         if slot:
             telegram_link.mark(piyasa=slot)
 
@@ -314,7 +312,7 @@ class Notifier:
         from app.services.ticker import get_ticker
         now = time.time()
         try:
-            got = self._public.tick(lambda: self._pulse.live(get_ticker().ticks, now), now, _env("REPORT_TZ") or "Europe/Istanbul")
+            got = self._public.tick(lambda: self._pulse.live(get_ticker().ticks, now), now, _env("REPORT_TZ") or "Europe/Istanbul", self.settings()["piyasa"])
         except telegram_link.TgError as e:
             self.status["errors"] = (self.status["errors"] + [f"telegram: Herkese açık kanal: {e}"])[-5:]
             return
