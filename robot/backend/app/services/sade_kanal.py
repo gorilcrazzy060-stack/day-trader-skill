@@ -361,6 +361,23 @@ def post(t: str, quiet: bool = False) -> None:
     _put(lambda: (s, _table(s)), quiet=quiet)
 
 
+def history(rows: list[tuple[float, str]]) -> int:
+    """[(zaman, metin)] bugünün mesajları; tek tek değil, uzun mesajlarda toplanarak yalnız gizli kanala gider."""
+    out, cur = [], f"Bugünün mesajları, {_when(time.time())}\nSaatler Türkiye saatidir. Fiyatlar mesajın kendi saatindeki fiyattır, giriş yeri geçmiş olabilir."
+    for ts, t in rows:
+        b = f"{_hm(ts)}  " + plain(t).replace(FOOT, "").strip()
+        if len(cur) + len(b) > 3500:
+            out.append(cur)
+            cur = b
+        else:
+            cur += "\n\n" + b
+    if not rows:
+        return 0
+    out.append(cur)
+    _K.extend({"got": (x + f"\n\n{FOOT}", None), "quiet": i > 0, "due": 0.0, "tries": 0} for i, x in enumerate(out))
+    return len(out)
+
+
 def post_card(r: dict, pos: dict | None) -> None:
     if linked():
         _put(lambda: card(r, pos))

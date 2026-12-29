@@ -242,9 +242,9 @@ class Notifier:
         for d in self._late(m):
             self.handle({"type": "fill", "data": d})
 
-    def _late(self, m: float) -> list[dict]:
+    def _late(self, m: float, day: bool = False) -> list[dict]:
         from app.services.terminal import get_terminal
-        m, late = max(m, time.time() - 6 * 3600), []
+        m, late = m if day else max(m, time.time() - 6 * 3600), []
         for p in get_terminal().store.list("position", 200):
             late += [{"what": w, "id": p["id"], "ts": p[k]} for w, k in (("open", "opened_ts"), ("close", "closed_ts")) if (p.get(k) or 0) > m]
         for p in get_terminal().store.list("lot", 200):
@@ -255,6 +255,21 @@ class Notifier:
         opens, shut = list((led.get("open") or {}).values()), led.get("closed") or []
         late += [{"what": "open", "id": p["id"], "ts": p["opened"], "agent": True} for p in opens if p["opened"] > m] + [{"what": "close", "id": p["id"], "ts": p["closed"], "agent": True} for p in shut if p["closed"] > m]
         return sorted(late, key=lambda x: x["ts"])
+
+    def _history(self) -> None:
+        """Bota yeni bağlanan gizli kanala bugünün işlem ve sinyalleri bir kez, saatleriyle ve toplu gider."""
+        to = sade_kanal.kanal()
+        if not to or sade_kanal._doc().get("gecmis") == to or not ready():
+            return
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from app.services.terminal import get_terminal
+        t0 = datetime.now(ZoneInfo(_env("REPORT_TZ") or "Europe/Istanbul")).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        got = [(d["ts"], t) for d in self._late(t0, day=True) if (p := self._row(d)) and (t := sade_kanal.text(d["what"], p))]
+        if self.settings()["signals"]:
+            got += [(a["ts"], t) for a in get_terminal().store.list("alert", 1000) if a["ts"] >= t0 and (t := format_event("alert", a))]
+        sade_kanal.history(sorted(got, key=lambda x: x[0]))
+        sade_kanal._save(gecmis=to)
 
     def _flush(self) -> None:
         while self._queue and time.time() >= self._queue[0]["due"]:
@@ -407,6 +422,7 @@ class Notifier:
                 self.status["errors"] = (self.status["errors"] + [f"rapor: {type(e).__name__}"])[-5:]
             try:                                    # sade kanal ayrı: ana kanaldaki hata onu, onunki ana kanalı durdurmaz
                 sade_kanal.auto()
+                self._history()
                 self.status["sent"] += self._sade.flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"işlem kanalı: {type(e).__name__}"])[-5:]
