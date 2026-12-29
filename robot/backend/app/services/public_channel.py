@@ -1,10 +1,11 @@
-"""Herkese açık Telegram kanalı: haftada bir ders, günde üç kez canlı fiyatlar. BUY / SELL buraya HİÇ gitmez.
+"""Herkese açık Telegram kanalı: ders, fiyat, sert hareket, haber ve ekonomik takvim. BUY / SELL ve kâr / zarar buraya HİÇ gitmez.
 
-İşlem mesajlarının tamamı telegram_link.creds() ile özel kanala gider; bu dosya yalnız kendi metinlerini gönderir ve
-yön söyleyen metni göndermeyi reddeder (send)."""
+İşlem mesajlarının tamamı telegram_link.creds() ile özel kanala gider; bu dosyaya yalnız bilgi mesajları gelir (mirror),
+yön söyleyen satırlar çıkarılır (clean) ve kalan metinde yine yön varsa gönderilmez (send)."""
 from __future__ import annotations
 
 import re
+import threading
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -13,7 +14,7 @@ from app.services import telegram_link as tl
 
 LESSON_DAY, LESSON_HOUR = 6, 19             # pazar 19:00
 PRICE_HOURS = {9: "Günaydın", 15: "Öğleden sonra", 21: "İyi akşamlar"}
-RETRY = 300
+RETRY, CAL_HOUR = 300, 9
 DIRECTION = re.compile(r"(?<!kâr )\b(buy|sell|long|short|al|sat|alış|satış|sinyal\w*)\b", re.I)
 
 LESSONS = (
@@ -64,14 +65,43 @@ def price_text(rows: list[tuple], hour: int) -> str:
     return "\n".join([*out, "", "Yüzde, günlük değişimdir.", *_foot()])
 
 
-def send(text: str) -> None:
+_URL = re.compile(r"https?://\S+")              # bağlantının içindeki "-al-" yön sayılmaz
+_SIG = re.compile(r"^(?:🟢 BUY|🔴 SELL|⚪ HOLD|Goril |Beklentiden \w+ gelirse:|Olası etki:)")
+
+
+def clean(text: str) -> str | None:
+    """Ana kanalın bilgi mesajından yön, Goril görüşü ve imza çıkar. Geriye yalnız başlık kalırsa None."""
+    from app.services.trade_messages import SIGN
+    t = re.sub(r", Goril: \w+", "", text).replace(" Olası etki:", "").replace(", yönler kesin değildir.", ".")
+    t = "\n".join(x for x in t.split("\n") if x.strip() not in (SIGN, tl.NOTE) and not _SIG.match(x))
+    got = [b.strip() for b in re.split(r"\n\s*\n", t) if b.strip()]
+    out = [b for b in got if not DIRECTION.search(_URL.sub("", b))]      # yön söyleyen haber başlığı listeden düşer
+    if not out or out[0] != got[0] or len(got) > 1 and len(out) == 1:
+        return None
+    return "\n\n".join(out)
+
+
+def calendar_text(now: float) -> str | None:
+    """Bugün kalan önemli veriler: saat, beklenti, önceki."""
+    from app.services import econ_alert as E
+    day = lambda t: datetime.fromtimestamp(t, ZoneInfo("Europe/Istanbul"))  # noqa: E731
+    gs = [g for g in E.groups(E.rows(now)) if g["ts"] > now and day(g["ts"]).date() == day(now).date()]
+    if not gs:
+        return None
+    out = ["📅 Bugünün önemli verileri"]
+    for g in gs[:8]:
+        out += ["", f"{E.FLAG[g['country']]} {day(g['ts']):%H:%M}, {g['ctry']}", *map(E._line, g["items"][:4])]
+    return clean("\n".join([*out, "", "Saatler Türkiye saatidir."]))
+
+
+def send(text: str, quiet: bool = False) -> None:
     chat = tl.public()
     if not chat:
         raise tl.TgError("Önce herkese açık kanalı bağla")
     who = tl.contact()
-    if DIRECTION.search(text.replace(f"@{who}", "") if who else text):
+    if DIRECTION.search(_URL.sub("", text.replace(f"@{who}", "") if who else text)):
         raise tl.TgError("Yön söyleyen mesaj herkese açık kanala gönderilmez")
-    tl.call("sendMessage", chat_id=chat, text=text, disable_web_page_preview="true")
+    tl.call("sendMessage", chat_id=chat, text=text[:4000], disable_web_page_preview="true", **({"disable_notification": "true"} if quiet else {}))
 
 
 def _next() -> int:
@@ -93,11 +123,37 @@ class PublicDesk:
 
     def __init__(self) -> None:
         self._at = 0.0
+        self._q: list[tuple[str, bool, float]] = []
+        self._last: dict[str, float] = {}
+        self._lock = threading.Lock()               # takvim mesajları ayrı iş parçacığından gelir
+
+    def mirror(self, text: str, quiet: bool = False) -> None:
+        """Ana kanala giden bilgi mesajı buraya da gider. Aynı yazı yarım saat içinde ikinci kez gitmez."""
+        if not tl.public() or not (t := clean(text)):
+            return
+        now = time.time()
+        with self._lock:
+            self._last = {k: v for k, v in self._last.items() if now - v < 1800}
+            if t not in self._last:
+                self._last[t] = now
+                self._q = [*self._q, (t, quiet, now)][-20:]
+
+    def _flush(self, now: float) -> list[str]:
+        done = []
+        while self._q:
+            t, quiet, at = q = self._q[0]
+            if now - at < 1800:                     # Telegram uzun süre kapalı kaldıysa bayat fiyat gitmez
+                send("\n".join([t, *_foot()]), quiet)
+                done.append(t)
+            with self._lock:
+                if q in self._q:
+                    self._q.remove(q)
+        return done
 
     def tick(self, live, now: float, tz: str) -> list[str]:
         if now < self._at or not tl.public():
             return []
-        self._at = now + 20
+        self._at = now + (3 if self._q else 20)
         d, m, done = datetime.fromtimestamp(now, ZoneInfo(tz)), tl.marks(), []
         week, slot = f"{d:%G-%V}", f"{d:%Y-%m-%d}/{d.hour}"
         try:
@@ -110,6 +166,16 @@ class PublicDesk:
                 send(t := price_text(rows, d.hour))
                 tl.mark(acik_fiyat=slot)
                 done.append(t)
+            if d.hour == CAL_HOUR and m.get("acik_takvim") != f"{d:%Y-%m-%d}":
+                try:
+                    t = calendar_text(now)
+                except Exception:  # noqa: BLE001 (takvim okunamadı: sonraki turda yine)
+                    t = None
+                if t:
+                    send("\n".join([t, *_foot()]))
+                    tl.mark(acik_takvim=f"{d:%Y-%m-%d}")
+                    done.append(t)
+            done += self._flush(now)
         except tl.TgError as e:
             self._at = now + max(RETRY, e.wait)
             raise

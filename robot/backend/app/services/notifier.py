@@ -289,6 +289,10 @@ class Notifier:
         from app.services.ticker import get_ticker
         got, slot = self._pulse.tick(get_ticker().ticks, time.time(), telegram_link.marks().get("piyasa"), _env("REPORT_TZ") or "Europe/Istanbul")
         self._queue += [{"text": t, "quiet": q, "due": 0, "tries": 0} for t, q in got]
+        from app.services.public_channel import PRICE_HOURS
+        for t, q in got:
+            if not (slot and t is got[-1][0] and int(slot.split("/")[1]) in PRICE_HOURS):      # o saatlerde kanalın kendi fiyat mesajı var
+                self._public.mirror(t, True if slot and t is got[-1][0] else q)
         if slot:
             telegram_link.mark(piyasa=slot)
 
@@ -301,9 +305,10 @@ class Notifier:
         t = news_push.tick(news_feed.get_feed().snapshot(300)["items"])
         if t:
             self._queue.append({"text": t, "quiet": True, "due": 0, "tries": 0})
+            self._public.mirror(t, True)
 
     def _maybe_public(self) -> None:
-        """Herkese açık kanal: haftalık ders ve günde üç kez fiyat; yön bilgisi içermez."""
+        """Herkese açık kanal: ders, fiyat, haber ve takvim; yön bilgisi içermez."""
         if not ready():
             return
         from app.services.ticker import get_ticker

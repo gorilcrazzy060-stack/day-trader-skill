@@ -595,6 +595,7 @@ def _send(key: str, text: str, now: float) -> bool:
     from app.services import notifier, telegram_link as tl
     if "ok" not in notifier.get_notifier().deliver(text).values():
         return False
+    notifier.get_notifier()._public.mirror(text)
     tl._store.put("meta", "econ_sent", {**{k: t for k, t in _sent().items() if now - t < 10 * DAY}, key: now})
     return True
 

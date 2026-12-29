@@ -146,7 +146,7 @@ def choose(chat_id: str) -> dict:
     return view()
 
 
-# ---- ikinci, herkese açık kanal: yalnız ders ve fiyat (public_channel). BUY / SELL hep creds() kanalına gider.
+# ---- ikinci, herkese açık kanal: ders, fiyat, haber ve takvim (public_channel). BUY / SELL hep creds() kanalına gider.
 def public() -> str:
     return "" if from_env() or not _L.get("chat") else str(_L.get("pub") or "")
 
@@ -179,7 +179,7 @@ def choose_public(chat_id: str) -> dict:
     if c["id"] == str((_store.get("meta", "telegram_sade") or {}).get("chat") or ""):
         raise TgError("Bu senin işlem kanalın, oraya BUY / SELL gidiyor. Dersler için başka bir kanal seç.")
     main_open = _is_open(str(_L["chat"]))
-    call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA eğitim kanalı\nHer pazar bir ders, her gün üç kez canlı fiyatlar.\n" + NOTE)
+    call("sendMessage", _L["token"], chat_id=c["id"], text="🦍 CRAZZYGORİLLA eğitim kanalı\nCanlı fiyatlar, haberler, ekonomik takvim ve her pazar bir ders.\n" + NOTE)
     _save(pub=c["id"], pub_title=c["title"], main_open=main_open)
     return view()
 

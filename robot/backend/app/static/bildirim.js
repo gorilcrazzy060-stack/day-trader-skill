@@ -10,12 +10,12 @@ function bdGoril(g) {
   if (g.busy) BD.g = setTimeout(async () => { try { const r = await api("/notify"); bdGoril(r.goril); } catch { bdGoril(g); } }, 8000);
   b.onclick = async () => { b.disabled = true; try { await api("/notify/telegram/video", { method: "POST", body: {} }); bdGoril({ busy: true, last: l }); } catch (e) { b.disabled = false; s.textContent = e.message; } };
 }
-/* ikinci, herkese açık kanal: yalnız ders ve fiyat gider */
+/* ikinci, herkese açık kanal: ders, fiyat, haber ve takvim gider */
 const bdPub = (body) => api("/notify/telegram/public", { method: "POST", body });
 function bdPubHtml(r) {
   const g = r.telegram; if (g.env) return "";
-  if (!g.pub) return `<h2>Ders kanalı</h2><p class="muted">İkinci bir kanal bağla. Oraya yalnız dersler ve fiyatlar gider, BUY ve SELL gitmez.</p><button type="button" class="btn primary yd-w" id="bd-p0">Ders kanalı bağla</button>`;
-  return `<h2>Ders kanalı: ${esc(g.pub_title)}</h2><p class="muted">Her pazar 19:00'da bir ders; her gün 09:00, 15:00 ve 21:00'de fiyatlar. BUY ve SELL bu kanala gitmez.</p>
+  if (!g.pub) return `<h2>Ders kanalı</h2><p class="muted">İkinci bir kanal bağla. Oraya fiyatlar, haberler, ekonomik takvim ve dersler gider. BUY, SELL ve kâr zarar gitmez.</p><button type="button" class="btn primary yd-w" id="bd-p0">Ders kanalı bağla</button>`;
+  return `<h2>Ders kanalı: ${esc(g.pub_title)}</h2><p class="muted">Bot buraya da yazıyor: saat başı fiyatlar, sert hareketler, haberler, ekonomik takvim ve sonuçları, her pazar 19:00'da bir ders. BUY, SELL ve kâr zarar bu kanala gitmez.</p>
   <form id="bd-pf"><label for="bd-pn">Öğrenciler kime yazsın?</label><input id="bd-pn" value="${g.contact ? "@" + esc(g.contact) : ""}" placeholder="@kullaniciadin" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn yd-w">Kaydet</button></form>
   <p class="muted">Sıradaki ders: ${esc(r.ders.next)}</p><button type="button" class="btn primary yd-w" id="bd-pd">Dersi şimdi paylaş</button><button type="button" class="btn yd-w" id="bd-ps">İki kanalın yerini değiştir</button><button type="button" class="bd-re" id="bd-px">Ders kanalını ayır</button>`;
 }

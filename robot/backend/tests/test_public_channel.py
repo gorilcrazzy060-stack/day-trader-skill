@@ -93,3 +93,41 @@ def test_open_main_channel_is_flagged(tg):
     tl.swap(); assert tl.view()["main_open"] is False
     from app.services import backup
     assert "-1001" not in __import__("json").dumps(backup.export(tg["store"]))
+
+
+def test_info_is_mirrored_without_direction(tg):
+    from app.services import econ_alert as E, market_pulse as mp, news_push
+    two(tg); now = time.time(); d = P.PublicDesk()
+    E._yon["Bitcoin"] = (now, "LONG")
+    e = {"ts": now + 3500, "title": "CPI m/m", "impact": "High", "forecast": "0.3%", "previous": "0.2%", "actual": "", "country": "USD", "ctry": "ABD"}
+    g = E.groups([e])[0]
+    try:
+        for t in (mp.list_text(ROWS, datetime.now(ZoneInfo(TZ)), now), mp.move_text([("Bitcoin", 90000.0, 2.1, 12, "$")], now), E.pre_text(g, now), E.result_text(g, {"CPI m/m": "0.5%"}),
+                  news_push.text([{"title": "Fed faizi sabit tuttu", "source": "AA Ekonomi", "link": "https://x.test/simdi-al-sat"}, {"title": "Analist: altında al zamanı", "source": "Dünya", "link": "https://x.test/2"}], now)):
+            d.mirror(t); d.mirror(t)
+        sent = d._flush(now)
+    finally:
+        E._yon.pop("Bitcoin", None)
+    all_ = "\n".join(to(tg, "-1002")[1:])
+    assert len(sent) == 5 and "Goril" not in all_ and "BUY" not in all_ and "SELL" not in all_ and "gelirse" not in all_ and "etki" not in all_
+    for want in ("Bitcoin: 90.000", "sert yükseliyor", "beklenti %0,3", "beklentinin üstünde", "Fed faizi sabit tuttu", "simdi-al-sat"):
+        assert want in all_, want
+    assert "Analist" not in all_
+
+
+def test_signals_and_results_never_mirrored(tg):
+    from app.services import trade_messages as M
+    two(tg)
+    for bad in ("🟢 BUY 0,10 lot Altın", "Goril sinyali", "📈 BTC/USDT: SELL sinyali"):
+        assert P.clean(bad) is None
+    n = notifier.Notifier()
+    n.deliver(M.FOOT + "\nToplam kâr +500"); assert not n._public._q
+
+
+def test_morning_calendar_once(tg, monkeypatch):
+    from app.services import econ_alert as E
+    two(tg); t0 = at(2027, 1, 11, 9, 1)
+    monkeypatch.setattr(E, "rows", lambda now: [{"ts": at(2027, 1, 11, 16, 30), "title": "CPI m/m", "impact": "High", "forecast": "0.3%", "previous": "0.2%", "actual": "", "country": "USD", "ctry": "ABD"}])
+    a = P.PublicDesk().tick(lambda: [], t0, TZ)
+    assert len(a) == 1 and "16:30" in a[0] and "beklenti %0,3" in a[0]
+    assert P.PublicDesk().tick(lambda: [], t0 + 60, TZ) == []
