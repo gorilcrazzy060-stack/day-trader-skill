@@ -266,11 +266,11 @@ class Notifier:
         from zoneinfo import ZoneInfo
         from app.services.terminal import get_terminal
         doc = sade_kanal._doc()
-        h = doc.get("gecmis_tek") or {}
+        h = doc.get("gecmis_sade") or {}
         if h.get("to") != to:
             t0 = datetime.now(ZoneInfo(_env("REPORT_TZ") or "Europe/Istanbul")).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
             h = {"to": to, "ts": t0 - 0.001, "end": doc.get("kanal_ts") or time.time()}
-            sade_kanal._save(gecmis_tek=h)
+            sade_kanal._save(gecmis_sade=h)
 
         def trade(d):
             p = self._row(d)

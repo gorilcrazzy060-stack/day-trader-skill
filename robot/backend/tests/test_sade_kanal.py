@@ -160,7 +160,7 @@ def test_own_chat_and_private_channel_together(tg):
     tg["updates"] = [dm(), chan(-1009, title="Sinyal")]; S._AUTO["at"] = 0; assert S.auto() and S.kanal() == "-1009" and S.view()["kanal_ad"] == "Sinyal"
     at = lambda c: [x["text"] for x in tg["sent"] if x["chat_id"] == c and "text" in x]
     n = notifier.Notifier(); n.deliver("🟢 BUY yönü: Bitcoin\n\nGoril sinyali · Sanal hesap"); n._sade.flush()
-    assert at("77")[-1] == "BUY yönü: Bitcoin" and at("-1009")[-1].startswith("BUY yönü: Bitcoin") and S.FOOT in at("-1009")[-1]
+    assert at("77")[-1] == "BUY yönü: Bitcoin" and at("-1009")[-1].startswith("BUY yönü: Bitcoin") and S.FOOT not in at("-1009")[-1]
     p = pt.open_position(tg["store"], dec()); go(n, {"what": "open", "id": p["id"], "ts": p["opened_ts"]})
     got = lambda c: [x for x in tg["sent"] if x["chat_id"] == c][-1]
     assert got("77").get("caption", got("77").get("text")).startswith("BUY BTC/USDT") and got("-1009").get("caption", got("-1009").get("text")).startswith("BUY BTC/USDT")
@@ -202,7 +202,7 @@ def test_new_channel_gets_todays_messages_one_by_one(tg, monkeypatch):
     drain(2); assert len(got()) == 3
     n = notifier.Notifier(); S._H.clear(); n._history(); drain(9)              # yeniden başlayınca kaldığı yerden
     j = "\n".join(got())
-    assert len(got()) == 7 and all(x.startswith("Bugün saat ") and S.FOOT in x for x in got())
+    assert len(got()) == 7 and all(x.startswith("Bugün saat ") and "anışmanlığı" not in x and "Sanal hesap" not in x for x in got())
     assert all(j.count(f"TLT{i} ") == 1 for i in range(6)) and j.count("BUY BTC/USDT") == 1 and not any(w in j for w in ("DÜN", "gizli", "SONRA")) and p["id"]
     assert "TLT" not in "".join(x.get("text", "") for x in tg["sent"] if x["chat_id"] == "77")
     notifier.Notifier()._history(); assert not S._H

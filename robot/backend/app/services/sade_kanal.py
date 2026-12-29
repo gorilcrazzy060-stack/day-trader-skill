@@ -391,7 +391,7 @@ def _safe(f, *a) -> bytes | None:
 
 def _deliver(doc: dict, t: str, png: bytes | None, quiet: bool) -> None:
     kw = {"disable_notification": "true"} if quiet else {}
-    if not str(doc["chat"]).startswith("-"):         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
+    if not str(doc["chat"]).startswith("-") or doc["chat"] == kanal():         # kendi sohbeti ve kullanıcının gizli kanalı: alt satır yazılmaz (kullanıcı istedi)
         t, kw["note"] = t.replace(FOOT, "").replace(tl.NOTE, "").rstrip(), False
     if png:
         tl.call("sendPhoto", doc["token"], timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=doc["chat"], caption=t[:1000], **kw)
@@ -461,7 +461,7 @@ class Desk:
             if q["got"]:
                 _HN["due"] = time.time() + GAP_S
                 t, png = q["got"]
-                _deliver({**doc, "chat": to}, f"Bugün saat {_hm(q['ts'])}\n\n" + plain(t).replace(FOOT, "").strip() + f"\n\n{FOOT}", png, True)
+                _deliver({**doc, "chat": to}, f"Bugün saat {_hm(q['ts'])}\n\n" + plain(t.replace(FOOT, "")).replace(FOOT, "").strip(), png, True)
                 _HN["giden"] += 1
         except tl.TgError as e:
             if q["tries"] < len(RETRY_S):
@@ -472,7 +472,7 @@ class Desk:
             _H.pop(0)                                # bozuk kayıt sırayı tıkamaz
             raise
         _H.pop(0)
-        _save(gecmis_tek={**(doc.get("gecmis_tek") or {}), "ts": q["ts"]})
+        _save(gecmis_sade={**(doc.get("gecmis_sade") or {}), "ts": q["ts"]})
 
     def _flush_bot(self) -> int:
         sent = 0
