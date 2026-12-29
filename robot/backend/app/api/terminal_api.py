@@ -1767,6 +1767,36 @@ def ai_confirm(ctx):
         raise ApiError(exc.code, str(exc)) from exc
 
 
+def _skill(fn):
+    from app.services import llm_analyst
+    try:
+        return clean(fn())
+    except LookupError as exc:
+        raise ApiError(404, str(exc)) from exc
+    except llm_analyst.AIError as exc:
+        raise ApiError(exc.code, str(exc)) from exc
+
+
+@route("GET", "/skills")
+def skills_list(ctx):
+    from app.services import skill_library
+    return _skill(skill_library.listing)
+
+
+@route("GET", "/skills/{sid}")
+def skills_detail(ctx):
+    from app.services import skill_library
+    return _skill(lambda: skill_library.detail(ctx.path["sid"]))
+
+
+@route("POST", "/skills/{sid}/run")
+def skills_run(ctx):
+    from app.services import skill_library
+    b = ctx.body or {}
+    market, symbol = _market_symbol({"market": b.get("market"), "symbol": b.get("symbol")})
+    return _skill(lambda: skill_library.run(T(), ctx.user, ctx.path["sid"], market, symbol, b.get("question")))
+
+
 @route("POST", "/ai/ask")
 def ai_ask(ctx):
     from app.services import llm_analyst
