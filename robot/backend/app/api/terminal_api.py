@@ -283,9 +283,10 @@ def notify_tg_public(ctx):
 @route("POST", "/notify/telegram/sade")
 def notify_tg_sade(ctx):
     """İkinci bot (sade işlem kanalı): anahtar, kanal ara, seç, ayır."""
-    from app.services import notifier, sade_kanal as S
+    from app.services import notifier, sade_kanal as S, telegram_link as L_
     b = ctx.body
-    acts = {"bot": lambda: S.connect(str(b.get("token", ""))[:2000]), "ara": lambda: {"chats": [] if S.linked() else S.chats(), "durum": S.view()}, "sec": lambda: S.choose(str(b.get("id", ""))), "ayir": S.unlink}
+    acts = {"bot": lambda: S.connect(str(b.get("token", ""))[:2000]), "ara": lambda: {"chats": [] if S.linked() else S.chats(), "durum": S.view()}, "sec": lambda: S.choose(str(b.get("id", ""))), "ayir": S.unlink,
+            "kanal_ara": lambda: {"chats": [] if S.kanal() else [c for c in S.chats() if c["type"] != "private" and c["id"] not in (L_.creds()[1], L_.public())], "durum": S.view()}, "kanal_sec": lambda: S.add_channel(str(b.get("id", ""))), "kanal_ayir": S.drop_channel}
     if b.get("act") not in acts:
         raise ApiError(400, "Bilinmeyen istek")
     out = _tg(lambda L: acts[b["act"]]())

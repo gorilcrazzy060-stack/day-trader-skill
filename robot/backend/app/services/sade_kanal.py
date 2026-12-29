@@ -33,6 +33,11 @@ def own_chat() -> bool:
     return bool(c := str(_doc().get("chat") or "")) and not c.startswith("-")
 
 
+def kanal() -> str:
+    """Botun kendi sohbetine ek olarak yazdığı gizli kanal; aynı mesajlar oraya da gider."""
+    return str(_doc().get("kanal") or "") if own_chat() else ""
+
+
 def linked() -> bool:
     d = _doc()
     return bool(d.get("token") and d.get("chat"))
@@ -40,13 +45,14 @@ def linked() -> bool:
 
 def view() -> dict:
     d = _doc()
-    return {"has_token": bool(d.get("token")), "bot": d.get("bot", ""), "chat": bool(d.get("chat")), "title": d.get("title") or "", "open": bool(d.get("open")), "error": d.get("error") or ""}
+    return {"has_token": bool(d.get("token")), "bot": d.get("bot", ""), "chat": bool(d.get("chat")), "title": d.get("title") or "", "open": bool(d.get("open")), "error": d.get("error") or "",
+            "own": own_chat(), "kanal": bool(kanal()), "kanal_ad": (d.get("kanal_ad") or "") if kanal() else "", "kanal_hata": d.get("kanal_hata") or ""}
 
 
 def durum() -> dict:
     """Açık durum sayfası için: adım, son mesajın saati ve hata. Anahtar, bot ve kanal adı yazılmaz."""
     d = _doc()
-    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None, "neden": None if linked() or not d.get("token") else _AUTO["why"]}
+    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None, "kanal": {"bagli": bool(kanal()), "giden": _N["kanal"], "sirada": len(_K), "hata": d.get("kanal_hata") or None} if own_chat() else None, "neden": None if linked() or not d.get("token") else _AUTO["why"]}
 
 
 def connect(text: str) -> dict:
@@ -56,7 +62,7 @@ def connect(text: str) -> dict:
     if m.group(0) == tl.creds()[0]:
         raise tl.TgError("Bu bot zaten ana kanalda çalışıyor. BotFather'dan yeni bir bot aç.")
     me = tl.call("getMe", m.group(0))
-    _save(token=m.group(0), bot=me.get("username", ""), chat=None, title=None, open=False, error="")
+    _save(token=m.group(0), bot=me.get("username", ""), chat=None, title=None, open=False, error="", kanal=None, kanal_ad=None, kanal_hata="")
     return view()
 
 
@@ -79,6 +85,45 @@ def choose(chat_id: str) -> dict:
     return view()
 
 
+def add_channel(chat_id: str) -> dict:
+    """Kendi sohbetin yanına gizli bir kanal: bota gelen her mesaj oraya da gider."""
+    if not own_chat():
+        raise tl.TgError("Bu bot zaten bir kanala yazıyor")
+    c = next((x for x in chats() if x["id"] == str(chat_id)), None)
+    if not c or c["type"] == "private":
+        raise tl.TgError("Bu kanal artık listede yok, yeniden ara")
+    if c["id"] == tl.public():
+        raise tl.TgError("Bu senin ders kanalın, oraya BUY ve SELL gitmez. Sinyaller için gizli bir kanal aç.")
+    if c["id"] == tl.creds()[1]:
+        raise tl.TgError("Bu kanala ana bot zaten yazıyor. Başka bir kanal seç.")
+    if c["public"]:
+        raise tl.TgError("Bu kanal herkese açık. BUY ve SELL için kanalın türünü Telegram'dan gizli yap.")
+    tl.call("sendMessage", _doc()["token"], chat_id=c["id"], text="Bağlandı. Bota gelen işlemler, sinyaller ve piyasa bilgisi bu kanala da gelecek.")
+    _save(kanal=c["id"], kanal_ad=c["title"], kanal_hata="")
+    return view()
+
+
+def drop_channel() -> dict:
+    _K.clear()
+    _save(kanal=None, kanal_ad=None, kanal_hata="", kanal_yok=_doc().get("kanal") or _doc().get("kanal_yok"))      # ayrılan kanal kendiliğinden geri bağlanmaz
+    return view()
+
+
+def _auto_channel(now: float) -> bool:
+    """Bot tek bir gizli kanala eklenmişse o kanal kendiliğinden bağlanır."""
+    _AUTO["at"] = now + 30
+    no = {tl.creds()[1], tl.public(), str(_doc().get("kanal_yok") or "")}
+    try:
+        got = [c for c in chats() if c["type"] == "channel" and not c["public"] and c["id"] not in no]
+        if len(got) != 1:
+            return False
+        add_channel(got[0]["id"])
+        return True
+    except tl.TgError as e:
+        _AUTO["at"] = now + max(60, e.wait)
+        return False
+
+
 _AUTO: dict = {"at": 0.0, "why": None}
 
 
@@ -86,8 +131,10 @@ def auto(now: float | None = None) -> bool:
     """Anahtar girilmiş ama yer seçilmemişse kendiliğinden bağlanır: botu başlatan tek kişi, o yoksa eklendiği tek kanal.
     Birden çok aday varsa seçim uygulamada kullanıcıya kalır."""
     now = now or time.time()
-    if now < _AUTO["at"] or not _doc().get("token") or linked():
+    if now < _AUTO["at"] or not _doc().get("token") or linked() and (not own_chat() or kanal()):
         return False
+    if linked():
+        return _auto_channel(now)
     _AUTO["at"] = now + 15
     taken = {x for x in (tl.creds()[1], tl.public()) if x and x.startswith("-")}      # özel sohbetin numarası her botta aynıdır
     try:
@@ -243,7 +290,7 @@ def card(r: dict, pos: dict | None) -> tuple[str, bytes | None] | None:
     sym, nm = mc.label(r), ins.name if ins.name != r["symbol"] else ""
     agree = next((a["metrics"].get("agree") for a in r["agents"] if a["id"] == "taker"), None)
     st = "İşlem açık" if pos else "Şu anki yön" if r["go"] else "Zayıf yön, işlem açılmadı" if weak else "Şu anki yön, işlem açılmadı" + (f" ({agree}/5 onay)" if agree is not None else "")
-    if own_chat() and not pos:                       # kullanıcı istedi: kendi sohbetinde onay satırı yok. "İşlem açık" kalır, kanalda satır hep yazar.
+    if own_chat() and not kanal() and not pos:                       # kullanıcı istedi: kendi sohbetinde onay satırı yok. "İşlem açık" kalır, kanalda satır hep yazar.
         st = ""
     foot = "SİMÜLASYON: fiyatlar gerçek değil" if r["simulated"] else mc.state(r)
     if not L:
@@ -289,7 +336,8 @@ def _table(t: str) -> bytes | None:
 
 # ---------------------------------------------------------------- sıra
 _Q: list[dict] = []
-_N: dict = {"sent": 0, "last": None}          # sunucu açıldığından beri
+_K: list[dict] = []                            # gizli kanala gidecek kopyalar: orası kapalıysa bota gelen mesajlar beklemez
+_N: dict = {"sent": 0, "last": None, "kanal": 0}          # sunucu açıldığından beri
 _LOCK = threading.Lock()
 _LAST: dict[str, float] = {}
 
@@ -332,7 +380,7 @@ def _safe(f, *a) -> bytes | None:
 
 def _deliver(doc: dict, t: str, png: bytes | None, quiet: bool) -> None:
     kw = {"disable_notification": "true"} if quiet else {}
-    if own_chat():         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
+    if not str(doc["chat"]).startswith("-"):         # botun kendi sohbetini yalnız kullanıcı okur: alt satır yazılmaz. Kanal ve grupta kalır.
         t, kw["note"] = t.replace(FOOT, "").replace(tl.NOTE, "").rstrip(), False
     if png:
         tl.call("sendPhoto", doc["token"], timeout=40, file=("photo", "islem.png", "image/png", png), chat_id=doc["chat"], caption=t[:1000], **kw)
@@ -360,6 +408,33 @@ class Desk:
         return True
 
     def flush(self) -> int:
+        try:
+            return self._flush_bot()
+        finally:
+            self._flush_channel()
+
+    @staticmethod
+    def _flush_channel() -> None:
+        while _K and time.time() >= _K[0]["due"]:
+            q, doc, to = _K[0], _doc(), kanal()
+            if not to:
+                _K.clear()
+                return
+            try:
+                _deliver({**doc, "chat": to}, *q["got"], q["quiet"])
+                _N["kanal"] += 1
+                if doc.get("kanal_hata"):
+                    _save(kanal_hata="")
+            except tl.TgError as e:
+                if doc.get("kanal_hata") != str(e):
+                    _save(kanal_hata=str(e))
+                if q["tries"] < len(RETRY_S):
+                    q["due"] = time.time() + max(RETRY_S[q["tries"]], e.wait)
+                    q["tries"] += 1
+                    return
+            _K.pop(0)
+
+    def _flush_bot(self) -> int:
         sent = 0
         while _Q and time.time() >= _Q[0]["due"]:
             q, doc = _Q[0], _doc()
@@ -373,6 +448,9 @@ class Desk:
                     _deliver(doc, *q["got"], q["quiet"])
                     sent += 1
                     _N.update(sent=_N["sent"] + 1, last=round(time.time()))
+                    if kanal():
+                        _K.append({"got": q["got"], "quiet": q["quiet"], "due": 0.0, "tries": 0})
+                        del _K[:-60]
             except tl.TgError as e:
                 if doc.get("error") != str(e):
                     _save(error=str(e))

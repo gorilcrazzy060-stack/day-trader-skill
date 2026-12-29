@@ -152,3 +152,31 @@ def test_every_detail_for_each_desk():
         b = S.text("close", {**P, "side": 1, "reason": "stop", "pnl": -5.0, "balance": 99.0, o: t, c: t + 5000})
         assert "Sonuç: -5,00 $" in b and "Süre: 1 sa 23 dk" in b and "Sanal bakiye: 99,00 $" in b
     assert "TRY" in S.text("open", {**P, "side": "long", "currency": "TRY"})
+
+
+def test_own_chat_and_private_channel_together(tg):
+    S._Q.clear(); S._K.clear(); S._LAST.clear(); link(tg); tg["tokens"] = [T2]; tg["updates"] = [dm()]; S.connect(T2); S._AUTO["at"] = 0; assert S.auto() and not S.kanal()
+    tg["updates"] = [dm(), chan(-1001)]; S._AUTO["at"] = 0; assert not S.auto()              # ana kanal kendiliğinden bağlanmaz
+    tg["updates"] = [dm(), chan(-1009, title="Sinyal")]; S._AUTO["at"] = 0; assert S.auto() and S.kanal() == "-1009" and S.view()["kanal_ad"] == "Sinyal"
+    at = lambda c: [x["text"] for x in tg["sent"] if x["chat_id"] == c and "text" in x]
+    n = notifier.Notifier(); n.deliver("🟢 BUY yönü: Bitcoin\n\nGoril sinyali · Sanal hesap"); n._sade.flush()
+    assert at("77")[-1] == "BUY yönü: Bitcoin" and at("-1009")[-1].startswith("BUY yönü: Bitcoin") and S.FOOT in at("-1009")[-1]
+    p = pt.open_position(tg["store"], dec()); go(n, {"what": "open", "id": p["id"], "ts": p["opened_ts"]})
+    got = lambda c: [x for x in tg["sent"] if x["chat_id"] == c][-1]
+    assert got("77").get("caption", got("77").get("text")).startswith("BUY BTC/USDT") and got("-1009").get("caption", got("-1009").get("text")).startswith("BUY BTC/USDT")
+    S.drop_channel(); S._AUTO["at"] = 0; assert not S.auto() and not S.kanal() and S.own_chat()          # ayrılan kanal geri gelmez
+    tl.load(tg["store"]); tl._save(pub="-1010")
+    tg["updates"] = [dm(), chan(-1010)]
+    with pytest.raises(tl.TgError, match="ders kanal"): S.add_channel("-1010")
+
+
+def test_channel_failure_never_delays_the_bot(tg, monkeypatch):
+    S._Q.clear(); S._K.clear(); S._LAST.clear(); link(tg); tg["tokens"] = [T2]; tg["updates"] = [dm()]; S.connect(T2); S._AUTO["at"] = 0; S.auto()
+    tg["updates"] = [dm(), chan(-1009)]; S.add_channel("-1009"); real, sent = S._deliver, []
+    def d(doc, t, png, quiet):
+        if doc["chat"] == "-1009": raise tl.TgError("Bot bu kanala yazamıyor")
+        sent.append(t)
+    monkeypatch.setattr(S, "_deliver", d); n = notifier.Notifier()
+    n.deliver("bir"); n._sade.flush(); n.deliver("iki"); n._sade.flush()
+    assert sent == ["bir", "iki"] and len(S._K) == 2 and S.view()["kanal_hata"] and not S.view()["error"]
+    S._K[0]["due"] = 0; monkeypatch.setattr(S, "_deliver", real); n._sade.flush(); assert not S._K and not S.view()["kanal_hata"]

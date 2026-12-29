@@ -25,7 +25,7 @@ def detect(f: Frame, ind: dict) -> dict:
     if f.has_volume:
         vz = [_z(v[-k], v[-k - 21:-k - 1]) for k in (1, 2, 3)]
         if max(vz) >= 5:
-            findings.append({"id": "volume_spike", "level": "high", "text": f"Hacim patlaması: son 3 mumda z={max(vz):.1f} (≥5)"})
+            findings.append({"id": "volume_spike", "level": "high", "text": f"İşlem hacmi son 3 mumda birden patladı"})
         elif max(vz) >= 3:
             findings.append({"id": "volume_spike", "level": "watch", "text": f"Yüksek hacim: z={max(vz):.1f}"})
         zero = float((v[-50:] <= 0).mean())

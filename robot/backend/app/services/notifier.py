@@ -181,6 +181,9 @@ class Notifier:
             self._seen = set(list(self._seen)[-1000:])
         self._hour.append(now)
         self.deliver(text)
+        k = str(d.get("kind") or "")
+        if k == "manipulation" or k.startswith("co_") and k not in ("co_pred_change", "co_target", "co_approve", "co_report"):
+            self._public.mirror(text)               # şirket haberi ve olağan dışı hareket; yön geçiyorsa clean eler
         return True
 
     # ---- işlemler ve özetler (sıralı, kaybolmadan)

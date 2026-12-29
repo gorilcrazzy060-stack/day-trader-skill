@@ -37,7 +37,15 @@ function bdSade(g) {
   const act = async (b, body, msg) => { b.disabled = true; try { bdSade(await bdS(body)); if (msg) toast(msg, "ok"); } catch (e) { toast(e.message, "bad"); b.disabled = false; } };
   const off = (id) => { $(id).onclick = (e) => act(e.currentTarget, { act: "ayir" }, "Bot ayrıldı"); };
   if (g.chat) {
-    h.innerHTML = `<h2>Sade bot: @${esc(g.bot)}</h2><p>Bilgiler buraya gidiyor: <b>${esc(g.title)}</b></p><p class="muted">İşlemler, piyasa listesi ve haberler buraya da gider: kısa yazı ve sade resim. Goril ve videolar gitmez.</p>${g.error ? `<div class="banner crit">${esc(g.error)}</div>` : ""}${g.open ? `<div class="banner crit">Bu kanal herkese açık ve BUY, SELL buraya gidiyor. Kanalın türünü Telegram'dan gizli yap.</div>` : ""}<button type="button" class="bd-re" id="bs-off">Bu botu ayır</button>`;
+    h.innerHTML = `<h2>Sade bot: @${esc(g.bot)}</h2><p>Bilgiler buraya gidiyor: <b>${esc(g.title)}</b></p><p class="muted">İşlemler, piyasa listesi ve haberler buraya da gider: kısa yazı ve sade resim. Goril ve videolar gitmez.</p>${g.error ? `<div class="banner crit">${esc(g.error)}</div>` : ""}${g.open ? `<div class="banner crit">Bu kanal herkese açık ve BUY, SELL buraya gidiyor. Kanalın türünü Telegram'dan gizli yap.</div>` : ""}${g.own ? g.kanal ? `<p>Gizli kanalına da gidiyor: <b>${esc(g.kanal_ad)}</b></p>${g.kanal_hata ? `<div class="banner crit">${esc(g.kanal_hata)}</div>` : ""}<button type="button" class="btn yd-w" id="bs-kx">Kanala göndermeyi durdur</button>` : `<p>Bota gelen her şey sinyal kanalına da gitsin:</p><p class="muted">1. Telegram'da yeni bir kanal aç, türünü <b>Gizli</b> seç.<br>2. Aşağıdaki düğmeyle botu o kanala ekle. Kendiliğinden bağlanır.</p><a class="btn primary yd-w" href="https://t.me/${encodeURIComponent(g.bot)}?startchannel&admin=post_messages" target="_blank" rel="noopener">Botu sinyal kanalına ekle</a><div id="bs-kc" role="status"></div>` : ""}<button type="button" class="bd-re" id="bs-off">Bu botu ayır</button>`;
+    if ($("#bs-kx")) $("#bs-kx").onclick = (e) => act(e.currentTarget, { act: "kanal_ayir" }, "Kanala gönderme durdu");
+    if ($("#bs-kc")) {
+      const find = async () => { const c = $("#bs-kc"); if (!c) return clearInterval(BD.s); if (document.hidden || BD.sb) return; BD.sb = true;
+        try { const { chats, durum } = await bdS({ act: "kanal_ara" }), k = JSON.stringify(chats); if (durum.kanal) { bdSade(durum); return toast("Kanal bağlandı", "ok"); } if (k !== BD.sk && c.isConnected) { BD.sk = k; c.innerHTML = chats.length ? `<p>Hangi kanala gitsin?</p>${chats.map((x) => `<button type="button" class="ap-set" data-id="${esc(x.id)}"><span><b>${esc(x.title)}</b><small>${x.public ? "Herkese açık, önce gizli yap" : "Gizli"}</small></span>${ik("caret-right")}</button>`).join("")}` : ""; } }
+        catch { /* sıradaki turda yeniden */ } finally { BD.sb = false; } };
+      $("#bs-kc").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) act(b, { act: "kanal_sec", id: b.dataset.id }, "Kanal bağlandı"); };
+      find(); BD.s = setInterval(find, 6000);
+    }
     return off("#bs-off");
   }
   if (g.has_token) {
