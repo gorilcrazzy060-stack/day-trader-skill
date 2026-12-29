@@ -52,7 +52,7 @@ def view() -> dict:
 def durum() -> dict:
     """Açık durum sayfası için: adım, son mesajın saati ve hata. Anahtar, bot ve kanal adı yazılmaz."""
     d = _doc()
-    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None, "kanal": {"bagli": bool(kanal()), "giden": _N["kanal"], "sirada": len(_K), "hata": d.get("kanal_hata") or None} if own_chat() else None, "neden": None if linked() or not d.get("token") else _AUTO["why"]}
+    return {"adim": "bagli" if linked() else "kanal bekliyor" if d.get("token") else "bot yok", "giden": _N["sent"], "son": _N["last"], "sirada": len(_Q), "hata": d.get("error") or None, "kanal": {"bagli": bool(kanal()), "giden": _N["kanal"], "sirada": len(_K), "gecmis": {"giden": _HN["giden"], "sirada": len(_H)}, "hata": d.get("kanal_hata") or None} if own_chat() else None, "neden": None if linked() or not d.get("token") else _AUTO["why"]}
 
 
 def connect(text: str) -> dict:
@@ -99,12 +99,13 @@ def add_channel(chat_id: str) -> dict:
     if c["public"]:
         raise tl.TgError("Bu kanal herkese açık. BUY ve SELL için kanalın türünü Telegram'dan gizli yap.")
     tl.call("sendMessage", _doc()["token"], chat_id=c["id"], text="Bağlandı. Bota gelen işlemler, sinyaller ve piyasa bilgisi bu kanala da gelecek.")
-    _save(kanal=c["id"], kanal_ad=c["title"], kanal_hata="")
+    _save(kanal=c["id"], kanal_ad=c["title"], kanal_hata="", kanal_ts=time.time())
     return view()
 
 
 def drop_channel() -> dict:
     _K.clear()
+    _H.clear()
     _save(kanal=None, kanal_ad=None, kanal_hata="", kanal_yok=_doc().get("kanal") or _doc().get("kanal_yok"))      # ayrılan kanal kendiliğinden geri bağlanmaz
     return view()
 
@@ -337,6 +338,9 @@ def _table(t: str) -> bytes | None:
 # ---------------------------------------------------------------- sıra
 _Q: list[dict] = []
 _K: list[dict] = []                            # gizli kanala gidecek kopyalar: orası kapalıysa bota gelen mesajlar beklemez
+_H: list[dict] = []                            # bugünün eski mesajları, tek tek
+_HN: dict = {"due": 0.0, "giden": 0}
+GAP_S = 3.5                                    # Telegram bir kanala dakikada en çok 20 mesaj kabul eder
 _N: dict = {"sent": 0, "last": None, "kanal": 0}          # sunucu açıldığından beri
 _LOCK = threading.Lock()
 _LAST: dict[str, float] = {}
@@ -361,21 +365,11 @@ def post(t: str, quiet: bool = False) -> None:
     _put(lambda: (s, _table(s)), quiet=quiet)
 
 
-def history(rows: list[tuple[float, str]]) -> int:
-    """[(zaman, metin)] bugünün mesajları; tek tek değil, uzun mesajlarda toplanarak yalnız gizli kanala gider."""
-    out, cur = [], f"Bugünün mesajları, {_when(time.time())}\nSaatler Türkiye saatidir. Fiyatlar mesajın kendi saatindeki fiyattır, giriş yeri geçmiş olabilir."
-    for ts, t in rows:
-        b = f"{_hm(ts)}  " + plain(t).replace(FOOT, "").strip()
-        if len(cur) + len(b) > 3500:
-            out.append(cur)
-            cur = b
-        else:
-            cur += "\n\n" + b
-    if not rows:
-        return 0
-    out.append(cur)
-    _K.extend({"got": (x + f"\n\n{FOOT}", None), "quiet": i > 0, "due": 0.0, "tries": 0} for i, x in enumerate(out))
-    return len(out)
+def history(rows: list[tuple]) -> int:
+    """[(zaman, üretici)] bugünün mesajları: her biri ayrı mesaj olarak, eskiden yeniye yalnız gizli kanala gider. üretici() -> (metin, resim) ya da None."""
+    _H[:] = [{"ts": ts, "make": make, "tries": 0} for ts, make in rows]
+    _HN["due"] = 0.0
+    return len(_H)
 
 
 def post_card(r: dict, pos: dict | None) -> None:
@@ -429,6 +423,7 @@ class Desk:
             return self._flush_bot()
         finally:
             self._flush_channel()
+            self._flush_history()
 
     @staticmethod
     def _flush_channel() -> None:
@@ -450,6 +445,34 @@ class Desk:
                     q["tries"] += 1
                     return
             _K.pop(0)
+
+    @staticmethod
+    def _flush_history() -> None:
+        """Eski mesajlardan bir tane. Yeni sinyal bekliyorsa önce o gider; kalınan yer saklanır, yeniden başlayınca baştan atmaz."""
+        if not _H or _K or time.time() < _HN["due"]:
+            return
+        q, doc, to = _H[0], _doc(), kanal()
+        if not to:
+            _H.clear()
+            return
+        try:
+            if "got" not in q:
+                q["got"] = q["make"]()
+            if q["got"]:
+                _HN["due"] = time.time() + GAP_S
+                t, png = q["got"]
+                _deliver({**doc, "chat": to}, f"Bugün saat {_hm(q['ts'])}\n\n" + plain(t).replace(FOOT, "").strip() + f"\n\n{FOOT}", png, True)
+                _HN["giden"] += 1
+        except tl.TgError as e:
+            if q["tries"] < len(RETRY_S):
+                _HN["due"] = time.time() + max(RETRY_S[q["tries"]], e.wait)
+                q["tries"] += 1
+                return
+        except Exception:
+            _H.pop(0)                                # bozuk kayıt sırayı tıkamaz
+            raise
+        _H.pop(0)
+        _save(gecmis_tek={**(doc.get("gecmis_tek") or {}), "ts": q["ts"]})
 
     def _flush_bot(self) -> int:
         sent = 0

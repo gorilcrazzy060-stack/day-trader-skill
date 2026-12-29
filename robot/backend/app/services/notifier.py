@@ -130,6 +130,7 @@ class Notifier:
         self._pulse = Pulse()
         from app.services.public_channel import PublicDesk
         self._public = PublicDesk()
+        self._hist = ""
         self._sade = sade_kanal.Desk(self._row)
         self._seen: set[str] = set()
         self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
@@ -257,19 +258,29 @@ class Notifier:
         return sorted(late, key=lambda x: x["ts"])
 
     def _history(self) -> None:
-        """Bota yeni bağlanan gizli kanala bugünün işlem ve sinyalleri bir kez, saatleriyle ve toplu gider."""
+        """Bota yeni bağlanan gizli kanala, bağlanmadan önceki bugünün işlem ve sinyalleri bir kez, tek tek ve saatiyle gider."""
         to = sade_kanal.kanal()
-        if not to or sade_kanal._doc().get("gecmis") == to or not ready():
+        if not to or self._hist == to or not ready():
             return
         from datetime import datetime
         from zoneinfo import ZoneInfo
         from app.services.terminal import get_terminal
-        t0 = datetime.now(ZoneInfo(_env("REPORT_TZ") or "Europe/Istanbul")).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        got = [(d["ts"], t) for d in self._late(t0, day=True) if (p := self._row(d)) and (t := sade_kanal.text(d["what"], p))]
+        doc = sade_kanal._doc()
+        h = doc.get("gecmis_tek") or {}
+        if h.get("to") != to:
+            t0 = datetime.now(ZoneInfo(_env("REPORT_TZ") or "Europe/Istanbul")).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            h = {"to": to, "ts": t0 - 0.001, "end": doc.get("kanal_ts") or time.time()}
+            sade_kanal._save(gecmis_tek=h)
+
+        def trade(d):
+            p = self._row(d)
+            t = sade_kanal.text(d["what"], p) if p else None
+            return (t, sade_kanal._safe(sade_kanal.picture, d["what"], p)) if t else None
+        got = [(d["ts"], lambda d=d: trade(d)) for d in self._late(h["ts"], day=True)]
         if self.settings()["signals"]:
-            got += [(a["ts"], t) for a in get_terminal().store.list("alert", 1000) if a["ts"] >= t0 and (t := format_event("alert", a))]
-        sade_kanal.history(sorted(got, key=lambda x: x[0]))
-        sade_kanal._save(gecmis=to)
+            got += [(a["ts"], lambda t=t: (t, None)) for a in get_terminal().store.list("alert", 1000) if (t := format_event("alert", a))]
+        sade_kanal.history(sorted((x for x in got if h["ts"] < x[0] <= h["end"]), key=lambda x: x[0]))
+        self._hist = to
 
     def _flush(self) -> None:
         while self._queue and time.time() >= self._queue[0]["due"]:

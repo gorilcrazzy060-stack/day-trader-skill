@@ -182,19 +182,27 @@ def test_channel_failure_never_delays_the_bot(tg, monkeypatch):
     S._K[0]["due"] = 0; monkeypatch.setattr(S, "_deliver", real); n._sade.flush(); assert not S._K and not S.view()["kanal_hata"]
 
 
-def test_new_channel_gets_todays_messages_once(tg, monkeypatch):
+def test_new_channel_gets_todays_messages_one_by_one(tg, monkeypatch):
     from app.services import terminal
-    S._Q.clear(); S._K.clear(); S._LAST.clear(); link(tg); tg["tokens"] = [T2]; tg["updates"] = [dm()]; S.connect(T2); S._AUTO["at"] = 0; S.auto()
+    S._Q.clear(); S._K.clear(); S._H.clear(); S._LAST.clear(); link(tg); tg["tokens"] = [T2]; tg["updates"] = [dm()]; S.connect(T2); S._AUTO["at"] = 0; S.auto()
     s = tg["store"]; monkeypatch.setattr(terminal, "get_terminal", lambda: type("T", (), {"store": s})())
     now = time.time(); p = pt.open_position(s, dec())
-    for i in range(80):
-        s.put("alert", str(i), {"id": i, "ts": now, "level": "signal", "kind": "signal", "message": f"TLT{i} (Tahvil): SAT sinyali — güven %55"})
+    for i in range(6):
+        s.put("alert", str(i), {"id": i, "ts": now - 1 + i / 10, "level": "signal", "kind": "signal", "message": f"TLT{i} (Tahvil): SAT sinyali — güven %55"})
     s.put("alert", "e", {"id": 98, "ts": now - 90000, "level": "signal", "kind": "signal", "message": "DÜN: AL sinyali"})
     s.put("alert", "k", {"id": 99, "ts": now, "level": "signal", "kind": "robot_close", "message": "gizli"})
-    n = notifier.Notifier(); n._history(); assert not S._K                    # kanal yokken gitmez
-    tg["updates"] = [dm(), chan(-1009)]; S.add_channel("-1009"); n._history(); n._sade.flush()
-    got = [x["text"] for x in tg["sent"] if x["chat_id"] == "-1009" and "text" in x][1:]
-    j = "\n".join(got)
-    assert len(got) >= 2 and all(len(x) < 4096 and S.FOOT in x for x in got) and "TLT0 " in j and "TLT79 " in j and "BUY BTC/USDT" in j and "DÜN" not in j and "gizli" not in j and p["id"]
+    n = notifier.Notifier(); n._history(); assert not S._H                    # kanal yokken gitmez
+    tg["updates"] = [dm(), chan(-1009)]; S.add_channel("-1009")
+    s.put("alert", "y", {"id": 100, "ts": time.time() + 1, "level": "signal", "kind": "signal", "message": "SONRA: AL sinyali"})
+    n._history(); assert len(S._H) == 7
+    got = lambda: [x.get("text") or x["caption"] for x in tg["sent"] if x["chat_id"] == "-1009"][1:]
+    n._sade.flush(); n._sade.flush(); assert len(got()) == 1                   # arada bekler
+    def drain(k):
+        for _ in range(k): S._HN["due"] = 0; n._sade.flush()
+    drain(2); assert len(got()) == 3
+    n = notifier.Notifier(); S._H.clear(); n._history(); drain(9)              # yeniden başlayınca kaldığı yerden
+    j = "\n".join(got())
+    assert len(got()) == 7 and all(x.startswith("Bugün saat ") and S.FOOT in x for x in got())
+    assert all(j.count(f"TLT{i} ") == 1 for i in range(6)) and j.count("BUY BTC/USDT") == 1 and not any(w in j for w in ("DÜN", "gizli", "SONRA")) and p["id"]
     assert "TLT" not in "".join(x.get("text", "") for x in tg["sent"] if x["chat_id"] == "77")
-    n._history(); notifier.Notifier()._history(); assert not S._K
+    notifier.Notifier()._history(); assert not S._H
