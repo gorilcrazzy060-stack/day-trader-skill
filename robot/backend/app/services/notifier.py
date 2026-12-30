@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from app.core import runtime
-from app.services import events, sade_kanal, telegram_link, trade_messages, whatsapp
+from app.services import acik_islem, events, sade_kanal, telegram_link, trade_messages, whatsapp
 
 
 def _env(k: str) -> str:
@@ -132,6 +132,7 @@ class Notifier:
         self._public = PublicDesk()
         self._hist = ""
         self._sade = sade_kanal.Desk(self._row)
+        self._acik = acik_islem.Desk(self._row)
         self._seen: set[str] = set()
         self._queue: list[dict] = []        # işlem ve özetler: Telegram'a ulaşılamazsa sırayla yeniden denenir
 
@@ -237,6 +238,9 @@ class Notifier:
         if sade_kanal.linked():
             for d in self._late(sade_kanal._doc().get("ts") or time.time()):
                 self._sade.add(d)
+        if telegram_link.public():
+            for d in self._late(acik_islem.since()):
+                self._acik.add(d)
         m = telegram_link.marks().get("fill_ts")
         if not m:
             return telegram_link.mark(fill_ts=time.time())
@@ -438,6 +442,10 @@ class Notifier:
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"işlem kanalı: {type(e).__name__}"])[-5:]
             try:
+                self.status["sent"] += self._acik.flush()
+            except Exception as e:
+                self.status["errors"] = (self.status["errors"] + [f"açık kanal: {type(e).__name__}"])[-5:]
+            try:
                 whatsapp.flush()
             except Exception as e:
                 self.status["errors"] = (self.status["errors"] + [f"whatsapp: {type(e).__name__}"])[-5:]
@@ -446,6 +454,7 @@ class Notifier:
                 try:
                     if ev["type"] == "fill" and (runtime.CFG.data_mode != "simulated" or _env("NOTIFY_IN_SIMULATED") == "1"):
                         self._sade.add(ev["data"])
+                        self._acik.add(ev["data"])
                         whatsapp.add(ev["data"], self._row)
                     self.handle(ev)
                 except Exception as e:

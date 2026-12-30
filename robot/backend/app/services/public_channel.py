@@ -1,6 +1,6 @@
-"""Herkese açık Telegram kanalı: ders, fiyat, sert hareket, haber ve ekonomik takvim. BUY / SELL ve kâr / zarar buraya HİÇ gitmez.
+"""Herkese açık Telegram kanalı: ders, fiyat, sert hareket, haber ve ekonomik takvim. robot işlemleri ayrı dosyadan gider (acik_islem).
 
-İşlem mesajlarının tamamı telegram_link.creds() ile özel kanala gider; bu dosyaya yalnız bilgi mesajları gelir (mirror),
+Bu dosyaya yalnız bilgi mesajları gelir (mirror),
 yön söyleyen satırlar çıkarılır (clean) ve kalan metinde yine yön varsa gönderilmez (send)."""
 from __future__ import annotations
 
@@ -124,8 +124,8 @@ ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığı
 
 def durum() -> dict:
     """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
-    from app.services import kanal_video
-    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST}
+    from app.services import acik_islem, kanal_video
+    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST}
 
 
 class PublicDesk:
