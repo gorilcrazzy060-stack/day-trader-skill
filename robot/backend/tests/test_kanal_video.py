@@ -28,7 +28,7 @@ def test_new_link_edits_the_caption_once(tg, monkeypatch):
     monkeypatch.setattr(tl, "call", lambda m, *a, **k: real(m, *a, **k) and {"message_id": 7})
     for _ in K.VIDEOS:
         K.tick(NOW)
-    assert "tiktok.com" in vids(tg)[0]["caption"] and "youtube.com" in vids(tg)[0]["caption"] and "YouTube" not in vids(tg)[3]["caption"]
+    assert "tiktok.com" in vids(tg)[0]["caption"] and "youtube.com" in vids(tg)[0]["caption"] and "BHs1W2lO5B8" in vids(tg)[3]["caption"]
     K.tick(NOW); assert len(vids(tg)) == 4                # değişen yoksa dokunulmaz
     monkeypatch.setattr(K, "VIDEOS", (*K.VIDEOS[:3], (*K.VIDEOS[3][:6], K.YT + "shorts/yeni")))
     K.tick(NOW); K.tick(NOW)

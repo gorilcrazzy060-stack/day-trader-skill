@@ -17,9 +17,9 @@ VIDEOS = (
     ("btc-2912-2", "16350783149084944469", 1080, 1920, "💥 Bitcoin: alıcı mı, satıcı mı kazandı?\n\nEn çok neyi merak ediyorsun, beklentin ne?", TT + "7724689182056041748", YT + "shorts/agNZWBMqSew"),
     ("altin-2912", "2495479634722473251", 1080, 1920, "💥 Altın 2026'da %17 düştü! Şimdi ne olur?\n\nSenin piyasa beklentin ne?", TT + "7724805145250237714", YT + "shorts/cNVMD4vKypk"),
     ("altin-uzun-2912", "3827083770672263417", 1920, 1080, "💥 Altın 2027'de ne olur? Kısa vade mi, uzun vade mi?\n\nSen hangisisin?", "", YT + "watch?v=gJWIi4S9i-U"),
-    ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?", TT + "7724994036565691649", ""),
+    ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?", TT + "7724994036565691649", YT + "shorts/BHs1W2lO5B8"),
 )
-ST: dict = {"giden": 0, "hata": None}
+ST: dict = {"giden": 0, "duzelen": 0, "hata": None}
 
 
 def _get(name: str) -> bytes:
@@ -43,6 +43,7 @@ def _fix(now: float) -> None:
         if m and m["cap"] != cap and now < TILL:
             tl.call("editMessageCaption", chat_id=m["chat"], message_id=m["id"], caption=cap)
             tl.mark(kanal_video_msg={**sent, v[0]: {**m, "cap": cap}})
+            ST["duzelen"] += 1
             return
 
 
