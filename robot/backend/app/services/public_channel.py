@@ -124,7 +124,8 @@ ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığı
 
 def durum() -> dict:
     """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
-    return {"bagli": bool(tl.public()), **ST}
+    from app.services import kanal_video
+    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST}
 
 
 class PublicDesk:
@@ -191,6 +192,9 @@ class PublicDesk:
                     tl.mark(acik_takvim=f"{d:%Y-%m-%d}")
                     done.append(t)
             done += self._flush(now)
+            from app.services import kanal_video
+            if v := kanal_video.tick(now):
+                done.append(v)
         except tl.TgError as e:
             self._at = now + max(RETRY, e.wait)
             ST["hata"] = str(e)

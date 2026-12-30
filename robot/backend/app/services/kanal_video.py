@@ -1,0 +1,54 @@
+"""Yayınlanmış videoları herkese açık kanala birer kez yollar (yalnız tl.public(); BUY / SELL kanalına gitmez).
+
+Her turda en çok bir video gider ve gönderilen işaretlenir. Yanıt gelmezse (belki ulaştı) ikinci kez yollanmaz."""
+from __future__ import annotations
+
+import urllib.request
+
+from app.services import telegram_link as tl
+
+BASE = "https://static.metricool.com/planner/202612/7732853-file-"
+TILL = 1798750800                   # 1 Ocak 2027 00:00 TSİ: sonra bağlanan kanala eski video gitmez
+END = "\n\nBilgi amaçlıdır."
+# kimlik, dosya, genişlik, yükseklik, yazı (eskiden yeniye)
+VIDEOS = (
+    ("btc-2912", "16350783149084944469", 1080, 1920, "💥 Bitcoin: alıcı mı, satıcı mı kazandı?\n\nEn çok neyi merak ediyorsun, beklentin ne?"),
+    ("altin-2912", "2495479634722473251", 1080, 1920, "💥 Altın 2026'da %17 düştü! Şimdi ne olur?\n\nSenin piyasa beklentin ne?"),
+    ("altin-uzun-2912", "3827083770672263417", 1920, 1080, "💥 Altın 2027'de ne olur? Kısa vade mi, uzun vade mi?\n\nSen hangisisin?"),
+    ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?"),
+)
+ST: dict = {"giden": 0, "hata": None}
+
+
+def _get(name: str) -> bytes:
+    with urllib.request.urlopen(f"{BASE}{name}.mp4", timeout=60) as r:  # noqa: S310 (sabit https adresi)
+        data = r.read(49_000_001)
+    if len(data) > 49_000_000 or data[4:8] != b"ftyp":
+        raise tl.TgError("Video dosyası okunamadı")
+    return data
+
+
+def tick(now: float) -> str | None:
+    """Sıradaki videoyu yollar; yollanacak bir şey yoksa None."""
+    done = tl.marks().get("kanal_video") or []
+    v = next((v for v in VIDEOS if v[0] not in done), None)
+    if not v or now >= TILL or not tl.public():
+        return None
+    key, name, w, h, text = v
+    try:
+        try:
+            data = _get(name)
+        except OSError:
+            raise tl.TgError("Video indirilemedi, birazdan tekrar denenecek") from None
+        tl.mark(kanal_video=[*done, key])
+        try:
+            tl.call("sendVideo", timeout=120, file=("video", "video.mp4", "video/mp4", data), chat_id=tl.public(), caption=text + END, width=w, height=h, supports_streaming="true")
+        except tl.TgError as e:
+            if e.code:                              # Telegram açıkça reddetti: işaret geri alınır, sonra yeniden denenir
+                tl.mark(kanal_video=done)
+            raise
+    except tl.TgError as e:
+        ST["hata"] = f"{key}: {e}"
+        raise
+    ST.update(giden=ST["giden"] + 1, hata=None)
+    return text
