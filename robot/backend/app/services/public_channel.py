@@ -125,7 +125,17 @@ ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığı
 def durum() -> dict:
     """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
     from app.services import acik_islem, kanal_video
-    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST}
+    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST, "duyuru": tl.marks().get("acik_duyuru") == DUYURU[0]}
+
+
+# kullanıcının istediği tek seferlik yazı: kimlik, son gönderim zamanı (1 Ocak 2027 00:00 TSİ), metin
+DUYURU = ("linkler-3012", 1798750800, """🦍 CrazzyGorilla'yı takip et!
+
+Telegram: https://t.me/CRZGRLA
+YouTube: https://www.youtube.com/channel/UCJWXG5iV33dwM-iH3Ziz8_Q
+TikTok: https://www.tiktok.com/@crazzygoril
+
+Bilgi amaçlıdır.""")
 
 
 class PublicDesk:
@@ -192,6 +202,10 @@ class PublicDesk:
                     tl.mark(acik_takvim=f"{d:%Y-%m-%d}")
                     done.append(t)
             done += self._flush(now)
+            if m.get("acik_duyuru") != DUYURU[0] and now < DUYURU[1]:
+                send(DUYURU[2])
+                tl.mark(acik_duyuru=DUYURU[0])
+                done.append(DUYURU[2])
             from app.services import kanal_video
             if v := kanal_video.tick(now):
                 done.append(v)

@@ -55,3 +55,11 @@ def test_failed_download_is_retried(tg, monkeypatch):
     with pytest.raises(tl.TgError):
         K.tick(NOW)
     assert not tl.marks().get("kanal_video") and not vids(tg)
+
+
+def test_links_message_goes_once(tg):
+    two(tg)
+    for _ in range(3):
+        P.PublicDesk().tick(lambda: [], NOW, TZ)
+    got = [x for x in tg["sent"] if "t.me/CRZGRLA" in x.get("text", "")]
+    assert len(got) == 1 and got[0]["chat_id"] == "-1002"
