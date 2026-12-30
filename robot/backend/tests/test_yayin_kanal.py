@@ -44,3 +44,13 @@ def test_errors(tg, feed, monkeypatch):
     with pytest.raises(tl.TgError):
         Y.tick(t + 200)
     tg["fail"] = None; assert Y.tick(t + 400) and len(out(tg)) == 1 and not Y.ST["hata"]
+
+
+def test_known_file_goes_as_video_and_past_only_if_still_live(tg, feed):
+    two(tg); t = Y.START + 9000
+    raw = XML(("0PNpJPwzV8A", "2026-12-29T21:00:05"), A).decode().replace("Borsa saatleri ⏰ #shorts", "Stop nedir? 🦍 #shorts", 1).replace("Bilgi amaçlıdır.", "Bilgi amaçlıdır, yatırım tavsiyesi değildir.", 1)
+    feed["xml"] = raw.encode(); Y.tick(t); Y.tick(t + 200); Y.tick(t + 400)
+    v = [x for x in tg["sent"] if "video" in x]
+    assert len(v) == 1 and v[0]["chat_id"] == "-1002" and Y.FILES["Stop nedir? 🦍"] in v[0]["video"] and len(v[0]["caption"]) < 1000
+    assert "/video/7724834618771393812" in v[0]["caption"] and "tavsiye" not in v[0]["caption"] and v[0]["caption"].endswith(Y.END)
+    assert len(out(tg)) == 1                                      # dosyası bilinmeyen: önizlemeli yazı

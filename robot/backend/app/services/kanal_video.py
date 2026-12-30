@@ -38,6 +38,17 @@ def _get(name: str) -> bytes:
     return data
 
 
+def send(name: str, w: int, h: int, text: str):
+    """Telegram dosyayı kendisi indirir (bildirim döngüsü beklemez); alamazsa sunucu indirip yükler."""
+    p = {"chat_id": tl.public(), "caption": text, "width": w, "height": h, "supports_streaming": "true", "note": False}
+    try:
+        return tl.call("sendVideo", timeout=60, video=_url(name), **p)
+    except tl.TgError as e:
+        if e.code != 400:
+            raise
+        return tl.call("sendVideo", timeout=120, file=("video", "video.mp4", "video/mp4", _get(name)), **p)
+
+
 def caption(v: tuple) -> str:
     links = [f"{n}: {u}" for n, u in (("🎵 TikTok", v[5]), ("▶️ YouTube", v[6])) if u]
     return "\n\n".join([v[4], *(["\n".join(links)] if links else [])]) + END
@@ -64,15 +75,9 @@ def tick(now: float) -> str | None:
             _fix(now)
         return None
     key, name, w, h, text, *_ = v
-    p = {"chat_id": tl.public(), "caption": caption(v), "width": w, "height": h, "supports_streaming": "true"}
     tl.mark(kanal_video=[*done, key])
     try:
-        try:                                        # Telegram dosyayı kendisi indirir: bildirim döngüsü beklemez
-            got = tl.call("sendVideo", timeout=60, video=_url(name), **p)
-        except tl.TgError as e:
-            if e.code != 400:
-                raise
-            got = tl.call("sendVideo", timeout=120, file=("video", "video.mp4", "video/mp4", _get(name)), **p)
+        got = send(name, w, h, caption(v))
     except (tl.TgError, OSError) as e:
         if isinstance(e, OSError) or e.code:        # kesin gitmedi: işaret geri alınır, sonra yeniden denenir
             tl.mark(kanal_video=done)
