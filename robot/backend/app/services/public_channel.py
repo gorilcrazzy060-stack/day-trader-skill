@@ -122,31 +122,10 @@ def send_lesson() -> dict:
 ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığından beri
 
 
-ACIK = "@CRZGRLA"                                         # videolarda ve yazılarda paylaşılan adres
-KIM: dict = {}
-
-
-def kontrol() -> None:
-    """Bağlı kanal, paylaşılan adresteki kanal mı? Sunucu açılınca bir kez; ad ve numara yazılmaz, yalnız evet / hayır."""
-    if KIM or not tl.public():
-        return
-    KIM["bakildi"] = True
-    from app.services import sade_kanal
-    try:
-        c = tl.call("getChat", chat_id=tl.public()) or {}
-        KIM.update(bagli_adresli=bool(c.get("username")), bagli_crazzy="crazzy" in str(c.get("title")).lower())
-        a = tl.call("getChat", chat_id=ACIK) or {}
-        KIM.update(adres_var=True, adres_turu=a.get("type"), adres_crazzy="crazzy" in str(a.get("title")).lower(), ayni=str(a.get("id")) == tl.public(), adres_ana=str(a.get("id")) == tl.creds()[1], adres_sade=str(a.get("id")) in (sade_kanal.kanal(), str(sade_kanal._doc().get("chat"))))
-        me = tl.call("getChatMember", chat_id=ACIK, user_id=tl.creds()[0].split(":")[0]) or {}
-        KIM.update(bot_durumu=me.get("status"))
-    except tl.TgError as e:
-        KIM["hata"] = str(e)
-
-
 def durum() -> dict:
     """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
     from app.services import acik_islem, kanal_video, yayin_kanal
-    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST, "yayin": yayin_kanal.ST, "kim": KIM, "duyuru": tl.marks().get("acik_duyuru") == DUYURU[0]}
+    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST, "yayin": yayin_kanal.ST, "duyuru": tl.marks().get("acik_duyuru") == DUYURU[0]}
 
 
 # kullanıcının istediği tek seferlik yazı: kimlik, son gönderim zamanı (1 Ocak 2027 00:00 TSİ), metin
@@ -198,7 +177,6 @@ class PublicDesk:
         d, m, done = datetime.fromtimestamp(now, ZoneInfo(tz)), tl.marks(), []
         week, slot = f"{d:%G-%V}", f"{d:%Y-%m-%d}/{d.hour}"
         try:
-            kontrol()
             if d.weekday() == LESSON_DAY and d.hour >= LESSON_HOUR and m.get("ders") != week:
                 i = _next()
                 send(t := lesson_text(i))

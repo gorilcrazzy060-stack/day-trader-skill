@@ -23,6 +23,7 @@ VIDEOS = (
      "🦍 Dur, kaydırma! 10 uygulama mı açıyorsun?\n\nFiyatlar piyasalardan, haberler kaynağından. Hareket olunca bildirim gelir, robot sanal parayla dener.\n\n"
      "📱 Uygulama: https://global-ai-trading.onrender.com/app/\n📣 Telegram: https://t.me/CRZGRLA\n▶️ YouTube: https://www.youtube.com/channel/UCJWXG5iV33dwM-iH3Ziz8_Q\n🎵 TikTok: https://www.tiktok.com/@crazzygoril", "", ""),
     ("sabah-3012-2", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\nİşsizlik kasımda bir ayda 0,9 puan arttı. Sırada 17.45'te ABD Chicago PMI, 22.00'de Fed tutanakları var (Türkiye saati).\n\nGoril robotu içeride işlem açınca bildirim telefona ve Telegram'a düşer 🔔\n\nSence bugün piyasayı hangisi oynatır?", TT + "7724994036565691649", YT + "shorts/BHs1W2lO5B8"),
+    ("fed-3012", "1337066724518443392", 1280, 720, "💥 Fed bu akşam ne diyecek? Dolar, altın, borsa ve Bitcoin\n\nTutanaklar saat 22.00'de açıklanıyor (Türkiye saati). Tutanak ne demek, Fed faizi neden artırıyor, kim nasıl etkilenir, tutanakta nereye bakmalı? Hepsi bu videoda.\n\nSence mesaj sert mi olur, yumuşak mı?", "", YT + "watch?v=g4VVi7YVXDI"),
 )
 ST: dict = {"giden": 0, "duzelen": 0, "kanal": None, "hata": None}
 
@@ -61,7 +62,11 @@ def _fix(now: float) -> None:
     for v in VIDEOS:
         m, cap = sent.get(v[0]), caption(v)
         if m and m["cap"] != cap and now < TILL:
-            tl.call("editMessageCaption", chat_id=m["chat"], message_id=m["id"], caption=cap)
+            try:
+                tl.call("editMessageCaption", chat_id=m["chat"], message_id=m["id"], caption=cap)
+            except tl.TgError as e:
+                if e.code != 400:                    # 400: mesaj kanaldan silinmiş, düzeltilecek bir şey yok
+                    raise
             tl.mark(kanal_video_msg={**sent, v[0]: {**m, "cap": cap}})
             ST["duzelen"] += 1
             return

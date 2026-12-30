@@ -54,3 +54,16 @@ def test_known_file_goes_as_video_and_past_only_if_still_live(tg, feed):
     assert len(v) == 1 and v[0]["chat_id"] == "-1002" and Y.FILES["Stop nedir? 🦍"] in v[0]["video"] and len(v[0]["caption"]) < 1000
     assert "/video/7724834618771393812" in v[0]["caption"] and "tavsiye" not in v[0]["caption"] and v[0]["caption"].endswith(Y.END)
     assert len(out(tg)) == 1                                      # dosyası bilinmeyen: önizlemeli yazı
+
+
+def test_no_app_link_and_planned_video_goes_once(tg, feed):
+    two(tg); t0, title, _, link = Y.PLAN[0]
+    assert Y.tick(t0 - 60) is None
+    Y._AT["t"] = 0; assert title in Y.tick(t0 + 5)
+    feed["xml"] = XML(("yyy", "2026-12-30T13:30:00"), OLD).decode().replace("Borsa saatleri ⏰ #shorts", title + " #shorts", 1).encode()
+    for i in range(1, 5):
+        Y.tick(t0 + 5 + i * 200)                                  # sonradan YouTube'a da çıkarsa ikinci kez gitmez
+    v = [x for x in tg["sent"] if "video" in x]
+    assert len(v) == 1 and Y.FILES[title] in v[0]["video"] and link in v[0]["caption"] and not out(tg)
+    m = Y.message({"id": "x", "title": "A", "url": "u", "text": f"Merhaba\nhttps://{Y.APP}/app/\nTikTok: x\nBilgi amaçlıdır."})
+    assert Y.APP not in m and "Merhaba" in m and m.count("TikTok") == 1 and all(p[1] in Y.FILES for p in Y.PLAN)

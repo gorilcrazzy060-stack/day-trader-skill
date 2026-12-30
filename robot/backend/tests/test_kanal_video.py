@@ -16,7 +16,7 @@ def files(monkeypatch):
 def test_each_video_goes_once_and_only_to_public(tg):
     link(tg); assert K.tick(NOW) is None
     two(tg)
-    for _ in range(7):                                    # her seferinde yeniden başlamış sunucu
+    for _ in range(len(K.VIDEOS) + 1):                                    # her seferinde yeniden başlamış sunucu
         P.PublicDesk().tick(lambda: [], NOW, TZ)
     got = vids(tg)
     assert [x["chat_id"] for x in got] == ["-1002"] * len(K.VIDEOS) and len({x["caption"] for x in got}) == len(K.VIDEOS)
