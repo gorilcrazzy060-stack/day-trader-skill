@@ -14,7 +14,7 @@ END = "\n\nBilgi amaçlıdır."
 TT, YT = "https://www.tiktok.com/@crazzygoril/video/", "https://www.youtube.com/"
 # kimlik, dosya, genişlik, yükseklik, yazı, TikTok, YouTube (eskiden yeniye)
 VIDEOS = (
-    ("btc-2912", "16350783149084944469", 1080, 1920, "💥 Bitcoin: alıcı mı, satıcı mı kazandı?\n\nEn çok neyi merak ediyorsun, beklentin ne?", TT + "7724689182056041748", YT + "shorts/agNZWBMqSew"),
+    ("btc-2912-2", "16350783149084944469", 1080, 1920, "💥 Bitcoin: alıcı mı, satıcı mı kazandı?\n\nEn çok neyi merak ediyorsun, beklentin ne?", TT + "7724689182056041748", YT + "shorts/agNZWBMqSew"),
     ("altin-2912", "2495479634722473251", 1080, 1920, "💥 Altın 2026'da %17 düştü! Şimdi ne olur?\n\nSenin piyasa beklentin ne?", TT + "7724805145250237714", YT + "shorts/cNVMD4vKypk"),
     ("altin-uzun-2912", "3827083770672263417", 1920, 1080, "💥 Altın 2027'de ne olur? Kısa vade mi, uzun vade mi?\n\nSen hangisisin?", "", YT + "watch?v=gJWIi4S9i-U"),
     ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?", TT + "7724994036565691649", ""),
