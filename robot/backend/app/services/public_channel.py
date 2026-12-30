@@ -124,8 +124,8 @@ ST: dict = {"giden": 0, "son": None, "hata": None}        # sunucu açıldığı
 
 def durum() -> dict:
     """Açık durum sayfası için; kanalın adı ve numarası yazılmaz."""
-    from app.services import acik_islem, kanal_video
-    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST, "duyuru": tl.marks().get("acik_duyuru") == DUYURU[0]}
+    from app.services import acik_islem, kanal_video, yayin_kanal
+    return {"bagli": bool(tl.public()), **ST, "video": kanal_video.ST, "islem": acik_islem.ST, "yayin": yayin_kanal.ST, "duyuru": tl.marks().get("acik_duyuru") == DUYURU[0]}
 
 
 # kullanıcının istediği tek seferlik yazı: kimlik, son gönderim zamanı (1 Ocak 2027 00:00 TSİ), metin
@@ -208,6 +208,9 @@ class PublicDesk:
                 done.append(DUYURU[2])
             from app.services import kanal_video
             if v := kanal_video.tick(now):
+                done.append(v)
+            from app.services import yayin_kanal
+            if v := yayin_kanal.tick(now):
                 done.append(v)
         except tl.TgError as e:
             self._at = now + max(RETRY, e.wait)

@@ -8,6 +8,13 @@ from app.services import notifier, public_channel as P, telegram_link as tl
 from tests.test_telegram_link import TOKEN, chan, link, tg  # noqa: F401
 
 TZ = "Europe/Istanbul"
+
+
+@pytest.fixture(autouse=True)
+def no_feed(monkeypatch):
+    from app.services import yayin_kanal
+    monkeypatch.setattr(yayin_kanal, "_read", lambda: b"")          # testte internete çıkılmaz
+
 ROWS = [("Bitcoin", 90000.0, 1.2, 1.5, "$"), ("Altın", 4000.0, -.4, .7, "$")]
 
 
