@@ -19,6 +19,9 @@ VIDEOS = (
     ("altin-uzun-2912", "3827083770672263417", 1920, 1080, "💥 Altın 2027'de ne olur? Kısa vade mi, uzun vade mi?\n\nSen hangisisin?", "", YT + "watch?v=gJWIi4S9i-U"),
     ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?", TT + "7724994036565691649", YT + "shorts/BHs1W2lO5B8"),
     ("kirmizi-goril-3012", "https://drive.google.com/uc?export=download&id=15bXjbG6txdY_wc6exZKngA_gPjHg6X1U", 720, 1280, "🦍 Goril robotu nasıl çalışır?\n\n60 piyasayı tarar, beş ajan onaylarsa sanal işlem açılır ve bildirim gelir.", "", ""),
+    ("kirmizi-goril-2-3012", "https://drive.google.com/uc?export=download&id=1dKLS9H_FjHeW7UsIdJxlbvs6Ji8VC3Ue", 720, 1280,
+     "🦍 Dur, kaydırma! 10 uygulama mı açıyorsun?\n\nFiyatlar piyasalardan, haberler kaynağından. Hareket olunca bildirim gelir, robot sanal parayla dener.\n\n"
+     "📱 Uygulama: https://global-ai-trading.onrender.com/app/\n📣 Telegram: https://t.me/CRZGRLA\n▶️ YouTube: https://www.youtube.com/channel/UCJWXG5iV33dwM-iH3Ziz8_Q\n🎵 TikTok: https://www.tiktok.com/@crazzygoril", "", ""),
 )
 ST: dict = {"giden": 0, "duzelen": 0, "hata": None}
 
