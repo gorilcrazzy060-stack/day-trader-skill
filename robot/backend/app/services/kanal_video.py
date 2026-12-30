@@ -22,8 +22,9 @@ VIDEOS = (
     ("kirmizi-goril-2-3012", "https://drive.google.com/uc?export=download&id=1dKLS9H_FjHeW7UsIdJxlbvs6Ji8VC3Ue", 720, 1280,
      "🦍 Dur, kaydırma! 10 uygulama mı açıyorsun?\n\nFiyatlar piyasalardan, haberler kaynağından. Hareket olunca bildirim gelir, robot sanal parayla dener.\n\n"
      "📱 Uygulama: https://global-ai-trading.onrender.com/app/\n📣 Telegram: https://t.me/CRZGRLA\n▶️ YouTube: https://www.youtube.com/channel/UCJWXG5iV33dwM-iH3Ziz8_Q\n🎵 TikTok: https://www.tiktok.com/@crazzygoril", "", ""),
+    ("sabah-3012-2", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\nİşsizlik kasımda bir ayda 0,9 puan arttı. Sırada 17.45'te ABD Chicago PMI, 22.00'de Fed tutanakları var (Türkiye saati).\n\nGoril robotu içeride işlem açınca bildirim telefona ve Telegram'a düşer 🔔\n\nSence bugün piyasayı hangisi oynatır?", TT + "7724994036565691649", YT + "shorts/BHs1W2lO5B8"),
 )
-ST: dict = {"giden": 0, "duzelen": 0, "hata": None}
+ST: dict = {"giden": 0, "duzelen": 0, "kanal": None, "hata": None}
 
 
 def _url(name: str) -> str:
@@ -85,6 +86,7 @@ def tick(now: float) -> str | None:
         ST["hata"] = f"{key}: {e}"
         raise e from None
     if isinstance(got, dict) and got.get("message_id"):
+        ST["kanal"] = (got.get("chat") or {}).get("username")      # herkese açık kanalın herkese açık adı
         tl.mark(kanal_video_msg={**(tl.marks().get("kanal_video_msg") or {}), key: {"id": got["message_id"], "chat": tl.public(), "cap": caption(v)}})
     ST.update(giden=ST["giden"] + 1, hata=None)
     return text
