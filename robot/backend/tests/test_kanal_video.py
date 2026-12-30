@@ -20,7 +20,19 @@ def test_each_video_goes_once_and_only_to_public(tg):
         P.PublicDesk().tick(lambda: [], NOW, TZ)
     got = vids(tg)
     assert [x["chat_id"] for x in got] == ["-1002"] * 4 and len({x["caption"] for x in got}) == 4
-    assert all("Bilgi amaçlıdır." in x["caption"] and not P.DIRECTION.search(x["caption"]) and tl.NOTE not in x["caption"] for x in got)
+    assert all("Bilgi amaçlıdır." in x["caption"] and not P.DIRECTION.search(P._URL.sub("", x["caption"])) and tl.NOTE not in x["caption"] for x in got)
+
+
+def test_new_link_edits_the_caption_once(tg, monkeypatch):
+    two(tg); real = tl.call
+    monkeypatch.setattr(tl, "call", lambda m, *a, **k: real(m, *a, **k) and {"message_id": 7})
+    for _ in K.VIDEOS:
+        K.tick(NOW)
+    assert "tiktok.com" in vids(tg)[0]["caption"] and "youtube.com" in vids(tg)[0]["caption"] and "YouTube" not in vids(tg)[3]["caption"]
+    K.tick(NOW); assert len(vids(tg)) == 4                # değişen yoksa dokunulmaz
+    monkeypatch.setattr(K, "VIDEOS", (*K.VIDEOS[:3], (*K.VIDEOS[3][:6], K.YT + "shorts/yeni")))
+    K.tick(NOW); K.tick(NOW)
+    assert len(vids(tg)) == 5 and vids(tg)[4]["message_id"] == "7" and "shorts/yeni" in vids(tg)[4]["caption"]
 
 
 def test_refused_is_retried_unknown_is_not(tg, monkeypatch):
@@ -39,6 +51,7 @@ def test_refused_is_retried_unknown_is_not(tg, monkeypatch):
 def test_failed_download_is_retried(tg, monkeypatch):
     two(tg)
     monkeypatch.setattr(K, "_get", lambda n: (_ for _ in ()).throw(OSError()))
+    tg["fail"] = (400, {"ok": False})                     # bağlantıyla alamadı, sunucu da indiremedi
     with pytest.raises(tl.TgError):
         K.tick(NOW)
     assert not tl.marks().get("kanal_video") and not vids(tg)
