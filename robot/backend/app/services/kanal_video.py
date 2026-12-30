@@ -18,12 +18,17 @@ VIDEOS = (
     ("altin-2912", "2495479634722473251", 1080, 1920, "💥 Altın 2026'da %17 düştü! Şimdi ne olur?\n\nSenin piyasa beklentin ne?", TT + "7724805145250237714", YT + "shorts/cNVMD4vKypk"),
     ("altin-uzun-2912", "3827083770672263417", 1920, 1080, "💥 Altın 2027'de ne olur? Kısa vade mi, uzun vade mi?\n\nSen hangisisin?", "", YT + "watch?v=gJWIi4S9i-U"),
     ("sabah-3012", "8549363367395113943", 1080, 1920, "💥 İşsizlik %9,3'e çıktı! Bugün 2 veri daha var\n\n17.45 ABD Chicago PMI, 22.00 Fed tutanakları. Sence piyasayı hangisi oynatır?", TT + "7724994036565691649", YT + "shorts/BHs1W2lO5B8"),
+    ("kirmizi-goril-3012", "https://drive.google.com/uc?export=download&id=15bXjbG6txdY_wc6exZKngA_gPjHg6X1U", 720, 1280, "🦍 Goril robotu nasıl çalışır?\n\n60 piyasayı tarar, beş ajan onaylarsa sanal işlem açılır ve bildirim gelir.", "", ""),
 )
 ST: dict = {"giden": 0, "duzelen": 0, "hata": None}
 
 
+def _url(name: str) -> str:
+    return name if name.startswith("https://") else f"{BASE}{name}.mp4"
+
+
 def _get(name: str) -> bytes:
-    with urllib.request.urlopen(f"{BASE}{name}.mp4", timeout=60) as r:  # noqa: S310 (sabit https adresi)
+    with urllib.request.urlopen(_url(name), timeout=60) as r:  # noqa: S310 (sabit https adresi)
         data = r.read(49_000_001)
     if len(data) > 49_000_000 or data[4:8] != b"ftyp":
         raise OSError("video dosyası okunamadı")
@@ -60,7 +65,7 @@ def tick(now: float) -> str | None:
     tl.mark(kanal_video=[*done, key])
     try:
         try:                                        # Telegram dosyayı kendisi indirir: bildirim döngüsü beklemez
-            got = tl.call("sendVideo", timeout=60, video=f"{BASE}{name}.mp4", **p)
+            got = tl.call("sendVideo", timeout=60, video=_url(name), **p)
         except tl.TgError as e:
             if e.code != 400:
                 raise

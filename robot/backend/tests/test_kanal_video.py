@@ -19,7 +19,7 @@ def test_each_video_goes_once_and_only_to_public(tg):
     for _ in range(7):                                    # her seferinde yeniden başlamış sunucu
         P.PublicDesk().tick(lambda: [], NOW, TZ)
     got = vids(tg)
-    assert [x["chat_id"] for x in got] == ["-1002"] * 4 and len({x["caption"] for x in got}) == 4
+    assert [x["chat_id"] for x in got] == ["-1002"] * len(K.VIDEOS) and len({x["caption"] for x in got}) == len(K.VIDEOS)
     assert all("Bilgi amaçlıdır." in x["caption"] and not P.DIRECTION.search(P._URL.sub("", x["caption"])) and tl.NOTE not in x["caption"] for x in got)
 
 
@@ -29,10 +29,10 @@ def test_new_link_edits_the_caption_once(tg, monkeypatch):
     for _ in K.VIDEOS:
         K.tick(NOW)
     assert "tiktok.com" in vids(tg)[0]["caption"] and "youtube.com" in vids(tg)[0]["caption"] and "BHs1W2lO5B8" in vids(tg)[3]["caption"]
-    K.tick(NOW); assert len(vids(tg)) == 4                # değişen yoksa dokunulmaz
-    monkeypatch.setattr(K, "VIDEOS", (*K.VIDEOS[:3], (*K.VIDEOS[3][:6], K.YT + "shorts/yeni")))
+    K.tick(NOW); assert len(vids(tg)) == len(K.VIDEOS)                # değişen yoksa dokunulmaz
+    monkeypatch.setattr(K, "VIDEOS", (*K.VIDEOS[:3], (*K.VIDEOS[3][:6], K.YT + "shorts/yeni"), *K.VIDEOS[4:]))
     K.tick(NOW); K.tick(NOW)
-    assert len(vids(tg)) == 5 and vids(tg)[4]["message_id"] == "7" and "shorts/yeni" in vids(tg)[4]["caption"]
+    assert len(vids(tg)) == len(K.VIDEOS) + 1 and vids(tg)[-1]["message_id"] == "7" and "shorts/yeni" in vids(tg)[-1]["caption"]
 
 
 def test_refused_is_retried_unknown_is_not(tg, monkeypatch):
